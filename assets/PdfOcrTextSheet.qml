@@ -109,19 +109,6 @@ Sheet {
         SystemToast {
             id: ocrToast
             body: ""
-        },
-        LayoutUpdateHandler {
-            id: ocrWebLayoutHandler
-            onLayoutFrameChanged: {
-                if (layoutFrame.width > 0) {
-                    ocrWebView.preferredWidth = layoutFrame.width;
-                    ocrWebView.minWidth = layoutFrame.width;
-                }
-                if (layoutFrame.height > 0) {
-                    ocrWebView.preferredHeight = layoutFrame.height;
-                    ocrWebView.minHeight = layoutFrame.height;
-                }
-            }
         }
     ]
 
@@ -191,7 +178,21 @@ Sheet {
                 horizontalAlignment: HorizontalAlignment.Fill
                 verticalAlignment: VerticalAlignment.Fill
                 layout: DockLayout {}
-                layoutHandlers: [ ocrWebLayoutHandler ]
+                attachedObjects: [
+                    LayoutUpdateHandler {
+                        id: ocrWebLayoutHandler
+                        onLayoutFrameChanged: {
+                            if (layoutFrame.width > 0) {
+                                ocrWebView.preferredWidth = layoutFrame.width;
+                                ocrWebView.minWidth = layoutFrame.width;
+                            }
+                            if (layoutFrame.height > 0) {
+                                ocrWebView.preferredHeight = layoutFrame.height;
+                                ocrWebView.minHeight = layoutFrame.height;
+                            }
+                        }
+                    }
+                ]
 
                 WebView {
                     id: ocrWebView

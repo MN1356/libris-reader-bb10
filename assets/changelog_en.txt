@@ -1,3 +1,6 @@
+Version 2.3.2 (Build 277) - 2026-11-28:
+- Updated to Build 277: stability improvements and build sync.
+
 Version 2.3.1 (Build 276) - 2026-11-28:
 - Added in-app GitHub Releases updater in Settings with BarInstaller handoff (auto-quits before install) powered by a native OpenSSL TLS 1.2 client (`TlsHttpWorker`) to bypass BB10 Qt 4.8.6 cipher limits.
 - Added custom scan folder picker in Settings, removed redundant per-row Select buttons, and offloaded cover extraction so full internal + SD card library scans complete reliably.

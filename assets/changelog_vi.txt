@@ -1,3 +1,6 @@
+Phiên bản 2.3.2 (Build 277) - 2026-11-28:
+- Cập nhật bản dựng Build 277: tối ưu ổn định và đồng bộ hiển thị.
+
 Phiên bản 2.3.1 (Build 276) - 2026-11-28:
 - Bổ sung kiểm tra & tải cập nhật trực tiếp qua GitHub Releases ngay trong Cài đặt (hỗ trợ BarInstaller và tự tắt app trước khi cài đặt), dùng client OpenSSL TLS 1.2 riêng vượt giới hạn Qt 4.8.6 trên BB10.
 - Bổ sung chọn thư mục quét tùy chỉnh trong Cài đặt, loại bỏ nút Chọn dư thừa trên từng dòng và tách quét ảnh bìa sang luồng nền để quét toàn bộ bộ nhớ & thẻ SD đầy đủ hơn.
