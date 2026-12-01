@@ -6,12 +6,18 @@ Sheet {
 
     property string mode: "manage" // "manage" | "assign"
     property string targetBookPath: ""
+    property variant targetBookPaths: []
     property string targetBookTitle: ""
+    property bool batchChanged: false
+
+    signal batchCompleted()
 
     function openForManage() {
         mode = "manage";
         targetBookPath = "";
+        targetBookPaths = [];
         targetBookTitle = "";
+        batchChanged = false;
         refreshModel();
         shelfManagerSheet.open();
     }
@@ -19,20 +25,47 @@ Sheet {
     function openForBook(filePath, title) {
         mode = "assign";
         targetBookPath = filePath ? filePath : "";
+        targetBookPaths = [];
         targetBookTitle = title ? title : "";
+        batchChanged = false;
         refreshModel();
         shelfManagerSheet.open();
+    }
+
+    function openForBooks(filePaths) {
+        var list = filePaths ? filePaths : [];
+        if (list.length === 0) return;
+        mode = "assign";
+        targetBookPath = "";
+        targetBookPaths = list;
+        targetBookTitle = qsTr("Đã chọn %1 sách").arg(list.length);
+        batchChanged = false;
+        refreshModel();
+        shelfManagerSheet.open();
+    }
+
+    onClosed: {
+        if (batchChanged) {
+            batchChanged = false;
+            batchCompleted();
+        }
     }
 
     function refreshModel() {
         shelvesModel.clear();
         var list = bookManager.customShelves;
+        var hasBatch = (targetBookPaths && targetBookPaths.length > 0);
         for (var i = 0; i < list.length; ++i) {
             var name = list[i];
+            var assigned = false;
+            if (mode === "assign") {
+                assigned = hasBatch ? bookManager.areAllBooksInShelf(targetBookPaths, name) :
+                           (targetBookPath !== "" ? bookManager.isBookInShelf(targetBookPath, name) : false);
+            }
             shelvesModel.append({
                 "name": name,
                 "count": bookManager.getShelfBookCount(name),
-                "isAssigned": (mode === "assign" && targetBookPath !== "") ? bookManager.isBookInShelf(targetBookPath, name) : false,
+                "isAssigned": assigned,
                 "isActiveFilter": (bookManager.categoryFilter === ("shelf:" + name))
             });
         }
@@ -256,7 +289,19 @@ Sheet {
                 onTriggered: {
                     var item = dataModel.data(indexPath);
                     if (!item || !item.name) return;
-                    if (shelfManagerSheet.mode === "assign" && shelfManagerSheet.targetBookPath !== "") {
+                    var hasBatch = (shelfManagerSheet.targetBookPaths && shelfManagerSheet.targetBookPaths.length > 0);
+                    if (shelfManagerSheet.mode === "assign" && hasBatch) {
+                        if (bookManager.areAllBooksInShelf(shelfManagerSheet.targetBookPaths, item.name)) {
+                            bookManager.batchRemoveFromShelf(shelfManagerSheet.targetBookPaths, item.name);
+                            shelfToast.body = qsTr("Đã bỏ khỏi kệ: ") + item.name;
+                        } else {
+                            bookManager.batchAddToShelf(shelfManagerSheet.targetBookPaths, item.name);
+                            shelfToast.body = qsTr("Đã thêm vào kệ: ") + item.name;
+                        }
+                        shelfManagerSheet.batchChanged = true;
+                        shelfToast.show();
+                        shelfManagerSheet.refreshModel();
+                    } else if (shelfManagerSheet.mode === "assign" && shelfManagerSheet.targetBookPath !== "") {
                         bookManager.toggleBookInShelf(shelfManagerSheet.targetBookPath, item.name);
                         shelfManagerSheet.refreshModel();
                     } else {
@@ -272,7 +317,10 @@ Sheet {
         var name = newShelfField.text ? newShelfField.text.trim() : "";
         if (name === "") return;
         if (bookManager.createShelf(name)) {
-            if (shelfManagerSheet.mode === "assign" && shelfManagerSheet.targetBookPath !== "") {
+            if (shelfManagerSheet.mode === "assign" && shelfManagerSheet.targetBookPaths && shelfManagerSheet.targetBookPaths.length > 0) {
+                bookManager.batchAddToShelf(shelfManagerSheet.targetBookPaths, name);
+                shelfManagerSheet.batchChanged = true;
+            } else if (shelfManagerSheet.mode === "assign" && shelfManagerSheet.targetBookPath !== "") {
                 bookManager.toggleBookInShelf(shelfManagerSheet.targetBookPath, name);
             }
             newShelfField.text = "";

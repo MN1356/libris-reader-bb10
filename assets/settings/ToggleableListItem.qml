@@ -18,7 +18,7 @@ Container {
     signal tapped()
 
     horizontalAlignment: HorizontalAlignment.Fill
-    background: item.pressed ? Color.create(bookManager.uiActive) : Color.Transparent
+    background: item.pressed ? Color.create(bookManager.uiActive) : (bookManager.appTheme === "dark" ? Color.create("#000000") : Color.create("#FFFFFF"))
 
     onCheckedChanged: {
         if (toggle.checked !== checked) {
@@ -97,8 +97,7 @@ Container {
     Container {
         visible: item.showDivider
         horizontalAlignment: HorizontalAlignment.Fill
-        leftMargin: bookManager.dp(16)
         preferredHeight: 1
-        background: Color.create(bookManager.uiHairline)
+        background: Color.create(bookManager.appTheme === "dark" ? "#262626" : "#E0E0E0")
     }
 }

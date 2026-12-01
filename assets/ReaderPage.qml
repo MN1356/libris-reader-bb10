@@ -19,7 +19,7 @@ Page {
             title: qsTr("Cài Đặt") + Retranslate.onLanguageChanged
             imageSource: "asset:///icons/ic_settings.png"
             onTriggered: {
-                settingsSheet.open();
+                readerPage.openSettingsSheet(false);
             }
         }
         actions: [
@@ -54,10 +54,107 @@ Page {
     property string selectedText: ""
     property string pendingSearchQuery: ""
     property int pendingSearchMatchIndex: -1
+    property bool searchOverlayOpen: false
+    property string activeOverlaySearchTerm: ""
+    property string searchOverlayScope: "full"
+    property int selectedSearchResultIdx: -1
+    property int inPageCurrent: 0
+    property int inPageTotal: 0
     property bool readingRulerEnabled: false
     property bool showShortcutsHelp: false
     property bool pdfLockHorizontal: false
+    property real cbzZoomScale: 1.0
     property variant jumpHistory: []
+    property variant activeSettingsSheet: null
+
+    function openSettingsSheet(toTts) {
+        if (!activeSettingsSheet) {
+            activeSettingsSheet = settingsSheetDef.createObject(readerPage);
+            activeSettingsSheet.closed.connect(function() {
+                readerRootContainer.requestFocus();
+            });
+        }
+        if (toTts && activeSettingsSheet.openToTts) {
+            activeSettingsSheet.openToTts();
+        } else {
+            activeSettingsSheet.open();
+        }
+    }
+
+    property variant _bookDetailSheet: null
+    property variant _tocSheet: null
+    property variant _dictSheet: null
+    property variant _pdfOcrTextSheet: null
+    property variant _highlightSheet: null
+    property variant _highlightNoteSheet: null
+    property bool _isClosing: false
+
+    function getBookDetailSheet() {
+        if (!_bookDetailSheet) {
+            _bookDetailSheet = bookDetailSheetDef.createObject(readerPage);
+            _bookDetailSheet.hideReadButton = true;
+            _bookDetailSheet.closed.connect(function() { readerRootContainer.requestFocus(); });
+        }
+        return _bookDetailSheet;
+    }
+
+    function getTocSheet() {
+        bookManager.ensureTocResolved();
+        if (!_tocSheet) {
+            _tocSheet = tocSheetDef.createObject(readerPage);
+            _tocSheet.closed.connect(function() { readerRootContainer.requestFocus(); });
+        }
+        return _tocSheet;
+    }
+
+    function getDictSheet() {
+        if (!_dictSheet) {
+            _dictSheet = dictSheetDef.createObject(readerPage);
+            _dictSheet.closed.connect(function() { readerRootContainer.requestFocus(); });
+        }
+        return _dictSheet;
+    }
+
+    function getPdfOcrTextSheet() {
+        if (!_pdfOcrTextSheet) {
+            _pdfOcrTextSheet = pdfOcrTextSheetDef.createObject(readerPage);
+            _pdfOcrTextSheet.closed.connect(function() { readerRootContainer.requestFocus(); });
+            _pdfOcrTextSheet.switchToReflowRequested.connect(function() { bookManager.setIsPdfReflow(true); });
+            _pdfOcrTextSheet.lookupRequested.connect(function(word) { readerPage.getDictSheet().openWithWord(word); });
+            _pdfOcrTextSheet.translateRequested.connect(function(text) { readerPage.getDictSheet().openWithSentence(text); });
+        }
+        return _pdfOcrTextSheet;
+    }
+
+    function getHighlightSheet() {
+        if (!_highlightSheet) {
+            _highlightSheet = highlightSheetDef.createObject(readerPage);
+            _highlightSheet.closed.connect(function() { readerRootContainer.requestFocus(); });
+            _highlightSheet.highlightJumpRequested.connect(function(highlightId) {
+                readerPage.pushJumpHistory();
+                webView.evaluateJavaScript("if (typeof scrollToHighlight === 'function') scrollToHighlight('" + highlightId + "');");
+            });
+        }
+        return _highlightSheet;
+    }
+
+    function getHighlightNoteSheet() {
+        if (!_highlightNoteSheet) {
+            _highlightNoteSheet = highlightNoteSheetDef.createObject(readerPage);
+            _highlightNoteSheet.closed.connect(function() { readerRootContainer.requestFocus(); });
+            _highlightNoteSheet.savedCallback.connect(function(highlightId, note, color) {
+                if (bookManager.isPdf && !bookManager.isPdfReflow) {
+                    pdfScrollView.refreshPdfHighlights();
+                } else {
+                    webView.evaluateJavaScript("(function(){ var els = document.querySelectorAll('mark[data-hl-id=\"" + highlightId + "\"]'); for (var i = 0; i < els.length; i++) { els[i].className = 'libris-highlight libris-hl-' + " + JSON.stringify(color) + "; els[i].setAttribute('data-hl-note', " + JSON.stringify(note) + "); } if (typeof savedChapterHighlights !== 'undefined' && savedChapterHighlights) { for (var j = 0; j < savedChapterHighlights.length; j++) { if (savedChapterHighlights[j] && savedChapterHighlights[j].id === " + JSON.stringify(highlightId) + ") { savedChapterHighlights[j].color = " + JSON.stringify(color) + "; savedChapterHighlights[j].note = " + JSON.stringify(note) + "; } } } })();");
+                }
+            });
+            _highlightNoteSheet.deletedCallback.connect(function(highlightId) {
+                webView.evaluateJavaScript("if (typeof removeHighlightFromDom === 'function') removeHighlightFromDom('" + highlightId + "');");
+            });
+        }
+        return _highlightNoteSheet;
+    }
 
     function pushJumpHistory() {
         var ch = bookManager.currentChapterIndex;
@@ -112,7 +209,7 @@ Page {
         readerPage.isScrubSyncing = true;
         if (bookManager.isPdf && !bookManager.isPdfReflow) {
             pageScrubberSlider.toValue = Math.max(2, bookManager.totalChapters);
-            pageScrubberSlider.value = Math.max(1, Math.min(pageScrubberSlider.toValue, bookManager.currentChapterIndex + 1));
+            pageScrubberSlider.value = Math.max(1, Math.min(pageScrubberSlider.toValue, bookManager.currentChapterIndex));
         } else {
             pageScrubberSlider.toValue = Math.max(2, bookManager.totalPagesInChapter);
             pageScrubberSlider.value = Math.max(1, Math.min(pageScrubberSlider.toValue, bookManager.currentPageInChapter));
@@ -120,7 +217,34 @@ Page {
         readerPage.isScrubSyncing = false;
     }
 
+    property bool fontListDirty: true
+    property variant _hudFontOptions: []
+
+    function markFontListDirty() {
+        fontListDirty = true;
+    }
+
+    function syncHudFontSelection() {
+        var cur = bookManager.fontFamily || "sans";
+        hudFontDropDown.isSyncing = true;
+        for (var i = 0; i < _hudFontOptions.length; ++i) {
+            var opt = _hudFontOptions[i];
+            if (opt) {
+                var want = (opt.value === cur || (opt.value === "sans" && cur === ""));
+                if (want) {
+                    hudFontDropDown.setSelectedOption(opt);
+                    break;
+                }
+            }
+        }
+        hudFontDropDown.isSyncing = false;
+    }
+
     function rebuildFontList() {
+        if (!fontListDirty && _hudFontOptions.length > 0) {
+            syncHudFontSelection();
+            return;
+        }
         hudFontDropDown.isSyncing = true;
         hudFontDropDown.removeAll();
         var items = [
@@ -138,6 +262,7 @@ Page {
             }
         }
         var cur = bookManager.fontFamily;
+        var built = [];
         for (var j = 0; j < items.length; ++j) {
             var opt = hudFontOptionDef.createObject();
             if (!opt) continue;
@@ -145,7 +270,10 @@ Page {
             opt.value = items[j].value;
             opt.selected = (items[j].value === cur || (items[j].value === "sans" && cur === ""));
             hudFontDropDown.add(opt);
+            built.push(opt);
         }
+        _hudFontOptions = built;
+        fontListDirty = false;
         hudFontDropDown.isSyncing = false;
     }
 
@@ -183,21 +311,23 @@ Page {
     }
 
     function dismissOpeningBook() {
-        cleanup();
-        bookManager.saveCurrentProgress();
-        bookManager.setIsReaderActive(false);
+        if (_isClosing) {
+            return;
+        }
+        _isClosing = true;
         readerPage.isRendering = false;
         bookManager.setIsLoadingBook(false);
         bookManager.stopWatchdog();
+        cleanup();
         if (ttsManager.active) {
             ttsManager.stop();
         }
-        if (navPane) {
+        if (navPane && navPane.count() > 1 && navPane.top === readerPage) {
             navPane.pop();
         }
     }
 
-    actionBarVisibility: fullscreenMode ? ChromeVisibility.Hidden : ChromeVisibility.Visible
+    actionBarVisibility: (fullscreenMode || searchOverlayOpen) ? ChromeVisibility.Hidden : ChromeVisibility.Visible
 
     function toggleFullscreen() {
         fullscreenMode = !fullscreenMode;
@@ -219,33 +349,38 @@ Page {
                 }
                 horizontalAlignment: HorizontalAlignment.Fill
                 verticalAlignment: VerticalAlignment.Fill
-                minHeight: 88
-                preferredHeight: 96
+                minHeight: bookManager.dp(56)
+                preferredHeight: bookManager.dp(60)
                 leftPadding: 0
                 rightPadding: 0
                 topPadding: 0
                 bottomPadding: 0
-                background: Color.create("#141210")
+                background: bookManager.appTheme === "dark" ? Color.create("#121212") : Color.create(bookManager.uiCard)
 
-                // 1. Back Button to exit reader (expanded, generous touch target)
+                // 1. Back Button to exit reader (compact icon, generous touch area)
                 Container {
                     id: backButtonContainer
-                    preferredWidth: bookManager.dp(100)
-                    minWidth: bookManager.dp(88)
+                    preferredWidth: bookManager.dp(70)
+                    minWidth: bookManager.dp(60)
                     verticalAlignment: VerticalAlignment.Fill
+                    focusPolicy: FocusPolicy.Touch
                     layout: DockLayout {}
+                    gestureHandlers: [
+                        TapHandler {
+                            onTapped: {
+                                dismissOpeningBook();
+                            }
+                        }
+                    ]
 
-                    ImageButton {
+                    ImageView {
                         accessibility.name: qsTr("Quay lại") + Retranslate.onLanguageChanged
                         horizontalAlignment: HorizontalAlignment.Center
                         verticalAlignment: VerticalAlignment.Center
-                        defaultImageSource: "asset:///icons/ic_previous.png"
-                        pressedImageSource: "asset:///icons/ic_previous.png"
-                        preferredWidth: bookManager.dp(88)
-                        preferredHeight: bookManager.dp(76)
-                        onClicked: {
-                            dismissOpeningBook();
-                        }
+                        imageSource: bookManager.appTheme === "dark" ? "asset:///icons/ic_previous.png" : "asset:///icons/ic_previous_dark.png"
+                        preferredWidth: bookManager.dp(34)
+                        preferredHeight: bookManager.dp(34)
+                        scalingMethod: ScalingMethod.AspectFit
                     }
                 }
 
@@ -253,8 +388,8 @@ Page {
                 Container {
                     verticalAlignment: VerticalAlignment.Center
                     preferredWidth: 2
-                    preferredHeight: 52
-                    background: Color.create("#2A251E")
+                    preferredHeight: 44
+                    background: Color.create(bookManager.uiHairline)
                 }
 
                 // 3. Clickable Book Title area navigating to Book Information
@@ -265,14 +400,14 @@ Page {
                     layoutProperties: StackLayoutProperties {
                         spaceQuota: 1.0
                     }
-                    leftPadding: 16
-                    rightPadding: 16
+                    leftPadding: 14
+                    rightPadding: 14
                     layout: DockLayout {}
 
                     gestureHandlers: [
                         TapHandler {
                             onTapped: {
-                                bookDetailSheet.open();
+                                readerPage.getBookDetailSheet().open();
                             }
                         }
                     ]
@@ -284,8 +419,46 @@ Page {
                         textStyle.base: SystemDefaults.TextStyles.TitleText
                         textStyle.fontWeight: FontWeight.W300
                         textStyle.textAlign: TextAlign.Center
-                        textStyle.color: Color.create("#F5EFE6")
+                        textStyle.color: Color.create(bookManager.uiInk)
                         autoSize.maxLineCount: 1
+                    }
+                }
+
+                // 4. Vertical Divider separating Book Title from Search button
+                Container {
+                    verticalAlignment: VerticalAlignment.Center
+                    preferredWidth: 2
+                    preferredHeight: 44
+                    background: Color.create(bookManager.uiHairline)
+                }
+
+                // 5. Search Button right beside the Book Title (compact icon, prefills selected text if any)
+                Container {
+                    preferredWidth: bookManager.dp(70)
+                    minWidth: bookManager.dp(60)
+                    verticalAlignment: VerticalAlignment.Fill
+                    focusPolicy: FocusPolicy.Touch
+                    layout: DockLayout {}
+                    gestureHandlers: [
+                        TapHandler {
+                            onTapped: {
+                                if (readerPage.searchOverlayOpen) {
+                                    readerPage.closeSearchOverlay();
+                                } else {
+                                    readerPage.openSearchOverlay(readerPage.selectedText);
+                                }
+                            }
+                        }
+                    ]
+
+                    ImageView {
+                        accessibility.name: qsTr("Tìm kiếm") + Retranslate.onLanguageChanged
+                        horizontalAlignment: HorizontalAlignment.Center
+                        verticalAlignment: VerticalAlignment.Center
+                        imageSource: bookManager.appTheme === "dark" ? "asset:///icons/ic_search.png" : "asset:///icons/ic_search_dark.png"
+                        preferredWidth: bookManager.dp(34)
+                        preferredHeight: bookManager.dp(34)
+                        scalingMethod: ScalingMethod.AspectFit
                     }
                 }
             }
@@ -323,6 +496,27 @@ Page {
         property real lastKbdTouchX: 0
         property real lastKbdTouchY: 0
         property int lastKbdTouchType: -1
+        property int lastKbdFingerId: -1
+        property int kbdF0Id: -1
+        property real kbdF0X: 0
+        property real kbdF0Y: 0
+        property real kbdF0StartX: 0
+        property real kbdF0StartY: 0
+        property int kbdF1Id: -1
+        property real kbdF1X: 0
+        property real kbdF1Y: 0
+        property real kbdF1StartX: 0
+        property real kbdF1StartY: 0
+        property int kbdPrimaryId: -1
+        property bool kbdPinchConfirmed: false
+        property real kbdPinchStartDist: 0
+        property int kbdPinchStartFontSize: 18
+        property real kbdPinchStartScale: 1.0
+        property real kbdPinchLastScale: 1.0
+        property real kbdPinchCenterX: 0
+        property real kbdPinchCenterY: 0
+        property real kbdPinchCooldownUntil: 0
+        property real kbdVelocityX: 0
         property real kbdVelocityY: 0
         property real kbdLastMoveTime: 0
 
@@ -334,15 +528,43 @@ Page {
         property real tpAccumY: 0
         property real tpAccumX: 0
         property bool tpPageTurned: false
+        property real kbdSearchAccumY: 0
+        property real tpSearchAccumY: 0
+        property real lastSearchNavTime: 0
 
         attachedObjects: [
+            Timer {
+                id: overlaySearchDebounceTimer
+                interval: 180
+                repeat: false
+                onTriggered: {
+                    readerPage.executeOverlaySearch();
+                }
+            },
             Timer {
                 id: inertiaTimer
                 interval: 16
                 repeat: true
                 onTriggered: {
+                    if (readerPage.isZoomedPanActive()) {
+                        if (Math.abs(readerRootContainer.kbdVelocityX) < 0.04 &&
+                            Math.abs(readerRootContainer.kbdVelocityY) < 0.04) {
+                            inertiaTimer.stop();
+                            readerRootContainer.kbdVelocityX = 0;
+                            readerRootContainer.kbdVelocityY = 0;
+                            return;
+                        }
+                        readerPage.panZoomedByKeyboardDelta(
+                            -readerRootContainer.kbdVelocityX * 16,
+                            -readerRootContainer.kbdVelocityY * 16
+                        );
+                        readerRootContainer.kbdVelocityX *= 0.86;
+                        readerRootContainer.kbdVelocityY *= 0.86;
+                        return;
+                    }
                     if (Math.abs(readerRootContainer.kbdVelocityY) < 0.04) {
                         inertiaTimer.stop();
+                        readerRootContainer.kbdVelocityX = 0;
                         readerRootContainer.kbdVelocityY = 0;
                         return;
                     }
@@ -420,15 +642,6 @@ Page {
                 verticalAlignment: VerticalAlignment.Fill
                 layout: DockLayout {}
 
-                animations: [
-                    FadeTransition {
-                        id: webFadeInAnim
-                        toOpacity: 1.0
-                        duration: 180
-                        easingCurve: StockCurve.CubicOut
-                    }
-                ]
-
                 attachedObjects: [
                     LayoutUpdateHandler {
                         id: webLayoutHandler
@@ -447,25 +660,21 @@ Page {
 
                 WebView {
                     id: webView
-                    html: bookManager.currentContent
                     horizontalAlignment: HorizontalAlignment.Fill
                     verticalAlignment: VerticalAlignment.Fill
                     preferredWidth: bookManager.screenWidth > 0 ? bookManager.screenWidth : 720
-                    preferredHeight: 720
                     minWidth: 320
-                    minHeight: 320
+                    minHeight: 240
                     settings.defaultFontSize: bookManager.fontSize
                     settings.zoomToFitEnabled: false
                     focusPolicy: FocusPolicy.Touch
 
-                    onFocusedChanged: {
-                        if (focused) {
+                    onTouch: {
+                        // Do NOT steal focus from WebView while text is selected or touch is active,
+                        // otherwise BB10 WebKit hides the adjustable selection cursor handles.
+                        if (event.isUp() && readerPage.selectedText === "" && !readerPage.searchOverlayOpen) {
                             readerRootContainer.requestFocus();
                         }
-                    }
-
-                    onTouch: {
-                        readerRootContainer.requestFocus();
                     }
 
                     onNavigationRequested: {
@@ -482,27 +691,32 @@ Page {
 
                     onLoadingChanged: {
                         if (loadRequest.status === WebLoadStatus.Started) {
-                            webContainer.opacity = 0.55;
+                            readerPage.cbzZoomScale = 1.0;
                         } else if (loadRequest.status === WebLoadStatus.Failed) {
                             readerPage.isRendering = false;
                             bookManager.setIsLoadingBook(false);
                             bookManager.stopWatchdog();
-                            webContainer.opacity = 1.0;
                         } else if (loadRequest.status === WebLoadStatus.Succeeded) {
                             readerPage.isRendering = false;
                             bookManager.setIsLoadingBook(false);
                             bookManager.stopWatchdog();
-                            webFadeInAnim.play();
                             readerRootContainer.requestFocus();
-                            webView.evaluateJavaScript("window.isChromeVisible = " + (!readerPage.fullscreenMode) + "; if (typeof updatePageInfo === 'function') updatePageInfo();");
-                            applyBionicLive();
-                            var pendingAnc = bookManager.consumePendingScrollAnchor();
-                            if (pendingAnc && pendingAnc !== "") {
-                                var escAnc = pendingAnc.replace(/\\/g, "\\\\").replace(new RegExp("\x27", "g"), "\\\x27");
-                                webView.evaluateJavaScript("if (typeof scrollToAnchor === 'function') scrollToAnchor('" + escAnc + "');");
-                            } else {
-                                webView.evaluateJavaScript("if (typeof readingMode !== 'undefined' && readingMode === 'scroll') { if (typeof savedTargetScroll !== 'undefined' && savedTargetScroll > 0) { var vp = document.getElementById('reader-viewport'); if (vp) vp.scrollTop = savedTargetScroll; } else if (typeof savedTargetPage !== 'undefined' && savedTargetPage > 1 && typeof goToPage === 'function') { goToPage(savedTargetPage); } } else { if (typeof savedTargetPage !== 'undefined' && savedTargetPage > 1 && typeof goToPage === 'function') { goToPage(savedTargetPage); } else if (typeof savedTargetScroll !== 'undefined' && savedTargetScroll > 0) { var vp = document.getElementById('reader-viewport'); var h = window.innerHeight || (vp ? vp.clientHeight : 0) || 720; var p = Math.floor(savedTargetScroll / h) + 1; if (typeof goToPage === 'function') goToPage(p); } }");
+                            if (bookManager.bionicReading) {
+                                applyBionicLive();
                             }
+                            var pendingHl = bookManager.consumePendingHighlightId();
+                            var pendingAnc = bookManager.consumePendingScrollAnchor();
+                            var initJs = "window.isChromeVisible = " + (!readerPage.fullscreenMode) + "; ";
+                            if (pendingHl && pendingHl !== "") {
+                                var escHl = pendingHl.replace(/\\/g, "\\\\").replace(new RegExp("\x27", "g"), "\\\x27");
+                                initJs += "if (typeof scrollToHighlight === 'function') { scrollToHighlight('" + escHl + "'); setTimeout(function() { scrollToHighlight('" + escHl + "'); }, 120); setTimeout(function() { scrollToHighlight('" + escHl + "'); }, 320); }";
+                            } else if (pendingAnc && pendingAnc !== "") {
+                                var escAnc = pendingAnc.replace(/\\/g, "\\\\").replace(new RegExp("\x27", "g"), "\\\x27");
+                                initJs += "if (typeof scrollToAnchor === 'function') scrollToAnchor('" + escAnc + "');";
+                            } else {
+                                initJs += "if (typeof readingMode !== 'undefined' && readingMode === 'scroll') { if (typeof savedTargetScroll !== 'undefined' && savedTargetScroll > 0) { var vp = document.getElementById('reader-viewport'); if (vp) vp.scrollTop = savedTargetScroll; if (typeof updatePageInfo === 'function') updatePageInfo(); } else if (typeof savedTargetPage !== 'undefined' && savedTargetPage > 1 && typeof goToPage === 'function') { goToPage(savedTargetPage); } else if (typeof updatePageInfo === 'function') { updatePageInfo(); } } else { if (typeof savedTargetPage !== 'undefined' && savedTargetPage > 1 && typeof goToPage === 'function') { goToPage(savedTargetPage); } else if (typeof savedTargetScroll !== 'undefined' && savedTargetScroll > 0) { var vp = document.getElementById('reader-viewport'); var h = window.innerHeight || (vp ? vp.clientHeight : 0) || 720; var p = Math.floor(savedTargetScroll / h) + 1; if (typeof goToPage === 'function') goToPage(p); } else if (typeof updatePageInfo === 'function') { updatePageInfo(); } }";
+                            }
+                            webView.evaluateJavaScript(initJs);
                             if (readerPage.pendingSearchQuery !== "") {
                                 var qPending = readerPage.pendingSearchQuery;
                                 var idxPending = readerPage.pendingSearchMatchIndex;
@@ -555,6 +769,9 @@ Page {
                                 readerPage.selectedText = decodeURIComponent(rawText);
                             } else {
                                 readerPage.selectedText = "";
+                                if (!readerPage.searchOverlayOpen) {
+                                    readerRootContainer.requestFocus();
+                                }
                             }
                         } else if (str.indexOf("copyText:") === 0) {
                             var rawText = str.substr(9);
@@ -572,25 +789,25 @@ Page {
                             var rawText = str.substr(11);
                             if (rawText.length > 0) {
                                 var txt = decodeURIComponent(rawText);
-                                dictSheet.openWithWord(txt);
+                                readerPage.getDictSheet().openWithWord(txt);
                             }
                         } else if (str.indexOf("translateSentence:") === 0) {
                             var rawText = str.substr(18);
                             if (rawText.length > 0) {
                                 var txt = decodeURIComponent(rawText);
-                                dictSheet.openWithSentence(txt);
+                                readerPage.getDictSheet().openWithSentence(txt);
                             }
                         } else if (str.indexOf("searchKeyword:") === 0) {
                             var rawText = str.substr(14);
                             if (rawText.length > 0) {
                                 var txt = decodeURIComponent(rawText);
-                                searchSheet.openWithQuery(txt);
+                                readerPage.openSearchOverlay(txt);
                             }
                         } else if (str.indexOf("searchStats:") === 0) {
                             var sParts = str.split(":");
                             if (sParts.length >= 3) {
-                                searchSheet.inPageCurrent = parseInt(sParts[1]);
-                                searchSheet.inPageTotal = parseInt(sParts[2]);
+                                readerPage.inPageCurrent = parseInt(sParts[1]);
+                                readerPage.inPageTotal = parseInt(sParts[2]);
                             }
                         } else if (str.indexOf("requestHighlight:") === 0) {
                             var rawHl = str.substr(17);
@@ -598,13 +815,13 @@ Page {
                                 var txtHl = decodeURIComponent(rawHl);
                                 var newHlId = bookManager.addHighlight(txtHl, "", "yellow");
                                 webView.evaluateJavaScript("if (typeof highlightTextInContainer === 'function') highlightTextInContainer(document.getElementById('reader-viewport') || document.body, " + JSON.stringify(txtHl) + ", " + JSON.stringify(newHlId) + ", 'yellow', '');");
-                                highlightNoteSheet.openForHighlight(newHlId, txtHl, "", "yellow");
+                                readerPage.getHighlightNoteSheet().openForHighlight(newHlId, txtHl, "", "yellow");
                             }
                         } else if (str.indexOf("clickedHighlight:") === 0) {
                             var clickHlId = str.substr(17);
                             var hlObj = bookManager.getHighlight(clickHlId);
                             if (hlObj && hlObj.id) {
-                                highlightNoteSheet.openForHighlight(hlObj.id, hlObj.text, hlObj.note, hlObj.color);
+                                readerPage.getHighlightNoteSheet().openForHighlight(hlObj.id, hlObj.text, hlObj.note, hlObj.color);
                             }
                         } else if (str.indexOf("showFootnote:") === 0) {
                             var fnPayload = str.substr(13);
@@ -634,28 +851,194 @@ Page {
                 }
             }
 
-            // View 2A: PDF & DJVU Continuous Vertical Stream (Default)
-            ListView {
-                id: pdfListView
-                visible: bookManager.isPdf && !bookManager.isPdfReflow && !bookManager.pdfZoomMode
+            // View 2: Unified PDF & DJVU Continuous Stream + Inline Pinch/Pan Zoom
+            ScrollView {
+                id: pdfScrollView
+                visible: bookManager.isPdf && !bookManager.isPdfReflow
                 horizontalAlignment: HorizontalAlignment.Fill
                 verticalAlignment: VerticalAlignment.Fill
-                dataModel: bookManager.pdfPagesModel
+                scrollViewProperties.scrollMode: readerPage.pdfLockHorizontal ? ScrollMode.Vertical : ScrollMode.Both
+                scrollViewProperties.pinchToZoomEnabled: true
+                scrollViewProperties.minContentScale: 1.0
+                scrollViewProperties.maxContentScale: 5.0
+                focusPolicy: FocusPolicy.Touch
                 scrollRole: ScrollRole.Main
-                focusPolicy: FocusPolicy.KeyAndTouch
-                snapMode: SnapMode.None
 
-                property real lastTapTime: 0
-                property int lastTappedPage: 1
+                property real pdfTouchStartX: 0
+                property real pdfTouchStartY: 0
+                property real pdfTouchStartTime: 0
+                property real lastPdfTapTime: 0
+                property real lastPdfTapX: 0
+                property real lastPdfTapY: 0
                 property bool suppressVisibleSync: false
+                property real pageWidth: bookManager.screenWidth > 0 ? bookManager.screenWidth : 720
+                property real pageGap: bookManager.dp(8)
+                property real totalDocHeight: 1
+                property int currentCenterPage: 1
+                property int pendingJumpPage: 0
+                property real jumpTargetY: -1
+                property variant pageHeights: [0]
+                property variant pageYOffsets: [0, 0]
+                property variant pageSlots: []
+
+                property bool selectModeActive: false
+                property int selectPage: 1
+                property int selectAnchorIdx: -1
+                property int selectFocusIdx: -1
+                property string selectedPdfText: ""
+                property string pdfHighlightSearchQuery: ""
+                property int lastPressedPage: 1
+                property real lastPressedNormX: 0.5
+                property real lastPressedNormY: 0.35
+                property variant selBars: []
+                property variant hlBars: []
+                property string draggingHandle: ""
+                property int dragFixedIdx: -1
+                property bool bubbleSuppressedByDrag: false
+                property bool bubbleSuppressedByScroll: false
+                property bool touchDownInsideSel: false
+                property real touchDownWinX: 0
+                property real touchDownWinY: 0
+                property real touchMaxDragDist: 0
+                property real selStartDocX: 0
+                property real selStartDocTopY: 0
+                property real selStartDocBotY: 0
+                property real selEndDocX: 0
+                property real selEndDocTopY: 0
+                property real selEndDocBotY: 0
+                property real selDocLeft: 0
+                property real selDocTop: 0
+                property real selDocRight: 0
+                property real selDocBottom: 0
+                property real bubbleScreenX: 16
+                property real bubbleScreenY: 120
+                property real bubbleWidth: 320
+                property real bubbleHeight: 48
+                property real lastSelEdgeScrollTime: 0
+
+                onVisibleChanged: {
+                    if (visible && bookManager.isPdf && !bookManager.isPdfReflow) {
+                        ensurePdfSlotsCreated();
+                        if (bookManager.totalChapters > 0) {
+                            if (pageHeights.length - 1 !== bookManager.totalChapters) {
+                                jumpToPage(Math.max(1, bookManager.currentChapterIndex));
+                            } else {
+                                syncVisibleWindow();
+                            }
+                        }
+                    }
+                }
+
+                onViewableAreaChanged: {
+                    if (!visible || pageSlots.length === 0) return;
+                    if (pendingJumpPage > 0 && pdfScrollView.viewableArea.height > 10) {
+                        var jp = pendingJumpPage;
+                        pendingJumpPage = 0;
+                        jumpToPage(jp);
+                        return;
+                    }
+                    if (suppressVisibleSync && jumpTargetY >= 0) {
+                        if (Math.abs(pdfScrollView.viewableArea.y - jumpTargetY) > Math.max(80, pdfScrollView.viewableArea.height * 0.5)) {
+                            return;
+                        }
+                        jumpTargetY = -1;
+                        suppressVisibleSync = false;
+                    }
+                    if (pageHeights.length > 1) {
+                        syncVisibleWindow();
+                    }
+                    if (selectModeActive) {
+                        bubbleSuppressedByScroll = true;
+                        pdfScrollSettleTimer.restart();
+                    }
+                }
+
+                function ensurePdfSlotsCreated() {
+                    if (pageSlots.length === 0) {
+                        var created = [];
+                        for (var i = 0; i < 9; ++i) {
+                            var sl = pdfPageSlotDef.createObject(pdfDocCanvas);
+                            sl.hostScrollView = pdfScrollView;
+                            pdfDocCanvas.add(sl);
+                            created.push(sl);
+                        }
+                        pageSlots = created;
+                    }
+                }
+
+                function ensurePdfHighlightBarsCreated() {
+                    if (hlBars.length === 0) {
+                        var hBars = [];
+                        for (var h = 0; h < 20; ++h) {
+                            var hb = pdfHighlightBarDef.createObject(pdfDocCanvas);
+                            pdfDocCanvas.add(hb);
+                            hBars.push(hb);
+                        }
+                        hlBars = hBars;
+                        pdfDocCanvas.remove(pdfSelStartHandle);
+                        pdfDocCanvas.add(pdfSelStartHandle);
+                        pdfDocCanvas.remove(pdfSelEndHandle);
+                        pdfDocCanvas.add(pdfSelEndHandle);
+                    }
+                }
+
+                function ensurePdfSelBarsCreated() {
+                    if (selBars.length === 0) {
+                        var sBars = [];
+                        for (var s = 0; s < 72; ++s) {
+                            var sb = pdfHighlightBarDef.createObject(pdfDocCanvas);
+                            pdfDocCanvas.add(sb);
+                            sBars.push(sb);
+                        }
+                        selBars = sBars;
+                        pdfDocCanvas.remove(pdfSelStartHandle);
+                        pdfDocCanvas.add(pdfSelStartHandle);
+                        pdfDocCanvas.remove(pdfSelEndHandle);
+                        pdfDocCanvas.add(pdfSelEndHandle);
+                    }
+                }
+
+                onCreationCompleted: {
+                    console.log("[ReaderPage] pdfScrollView onCreationCompleted");
+                    if (bookManager.isPdf && !bookManager.isPdfReflow) {
+                        ensurePdfSlotsCreated();
+                    }
+                }
 
                 attachedObjects: [
                     Timer {
-                        id: pdfListTapTimer
+                        id: pdfTapTimer
                         interval: 230
                         repeat: false
                         onTriggered: {
-                            readerPage.toggleFullscreen();
+                            if (!pdfScrollView.selectModeActive && pdfScrollView.contentScale <= 1.05) {
+                                var va = pdfScrollView.viewableArea;
+                                var vw = va.width > 10 ? va.width : pdfScrollView.pageWidth;
+                                var vh = va.height > 10 ? va.height : (bookManager.screenHeight > 0 ? bookManager.screenHeight : 720);
+                                var zone = bookManager.classifyTapZone(pdfScrollView.lastPdfTapX / vw, pdfScrollView.lastPdfTapY / vh);
+                                if (zone === "prev") {
+                                    readerPage.turnPrev();
+                                    return;
+                                }
+                                if (zone === "next") {
+                                    readerPage.turnNext();
+                                    return;
+                                }
+                            }
+                            if (!readerPage.fullscreenMode || pdfScrollView.contentScale <= 1.05) {
+                                readerPage.toggleFullscreen();
+                            }
+                        }
+                    },
+                    Timer {
+                        id: pdfScrollSettleTimer
+                        interval: 140
+                        repeat: false
+                        onTriggered: {
+                            pdfScrollView.bubbleSuppressedByScroll = false;
+                            if (pdfScrollView.selectModeActive) {
+                                pdfScrollView.positionSelectionBubble();
+                            }
                         }
                     },
                     Timer {
@@ -663,24 +1046,570 @@ Page {
                         interval: 350
                         repeat: false
                         onTriggered: {
-                            pdfListView.suppressVisibleSync = false;
+                            pdfScrollView.jumpTargetY = -1;
+                            pdfScrollView.suppressVisibleSync = false;
+                        }
+                    },
+                    LayoutUpdateHandler {
+                        id: pdfScrollLayoutHandler
+                        onLayoutFrameChanged: {
+                            if (pdfScrollView.pendingJumpPage > 0 && pdfScrollView.viewableArea.height > 10) {
+                                var jp = pdfScrollView.pendingJumpPage;
+                                pdfScrollView.pendingJumpPage = 0;
+                                pdfScrollView.jumpToPage(jp);
+                            }
+                        }
+                    },
+                    ComponentDefinition {
+                        id: pdfPageSlotDef
+                        Container {
+                            id: pageSlotRoot
+                            property int boundPage: -1
+                            property real pageWidth: 1440
+                            property real pageHeight: 2044
+                            property bool pageLoaded: false
+                            property int boundWidth: 0
+                            property variant hostScrollView
+
+                            visible: boundPage > 0
+                            preferredWidth: pageWidth
+                            minWidth: pageWidth
+                            preferredHeight: pageHeight
+                            bottomPadding: bookManager.dp(8)
+                            layout: DockLayout {}
+                            background: bookManager.theme === "dark" ? Color.create("#111111") :
+                                        (bookManager.theme === "sepia" ? Color.create("#EADFC4") : Color.create("#E0DDD6"))
+
+                            layoutProperties: AbsoluteLayoutProperties {
+                                id: slotAbsPos
+                                positionX: 0
+                                positionY: 0
+                            }
+
+                            onTouch: {
+                                if (event.isDown() && pageSlotRoot.hostScrollView && pageSlotRoot.boundPage > 0) {
+                                    pageSlotRoot.hostScrollView.noteSlotTouchDown(
+                                        pageSlotRoot.boundPage,
+                                        event.localX,
+                                        event.localY,
+                                        pageSlotRoot.pageWidth,
+                                        pageSlotRoot.pageHeight
+                                    );
+                                }
+                            }
+
+                            function bindData(pg, yPos, w, h, loaded, imgVal, imgW) {
+                                var rW = imgW ? imgW : 0;
+                                var needImgUpdate = (boundPage !== pg || pageLoaded !== loaded || (loaded && rW > boundWidth));
+                                boundPage = pg;
+                                pageWidth = w;
+                                pageHeight = h;
+                                slotAbsPos.positionY = yPos;
+                                pageLoaded = loaded;
+                                boundWidth = loaded ? rW : 0;
+                                if (needImgUpdate) {
+                                    if (loaded && imgVal) {
+                                        slotImgView.image = imgVal;
+                                    } else {
+                                        slotImgView.resetImage();
+                                    }
+                                }
+                            }
+
+                            function setPosY(yPos) {
+                                if (Math.abs(slotAbsPos.positionY - yPos) >= 0.5) {
+                                    slotAbsPos.positionY = yPos;
+                                }
+                            }
+
+                            function clearSlot() {
+                                boundPage = -1;
+                                pageLoaded = false;
+                                boundWidth = 0;
+                                slotImgView.resetImage();
+                            }
+
+                            Container {
+                                horizontalAlignment: HorizontalAlignment.Fill
+                                verticalAlignment: VerticalAlignment.Fill
+                                layout: DockLayout {}
+                                background: bookManager.theme === "dark" ? Color.create("#1A1A1A") :
+                                            (bookManager.theme === "sepia" ? Color.create("#F4ECD8") : Color.create("#FFFFFF"))
+
+                                Label {
+                                    visible: !pageSlotRoot.pageLoaded
+                                    horizontalAlignment: HorizontalAlignment.Center
+                                    verticalAlignment: VerticalAlignment.Center
+                                    text: qsTr("Trang %1").arg(pageSlotRoot.boundPage > 0 ? pageSlotRoot.boundPage : 1) + Retranslate.onLanguageChanged
+                                    textStyle.base: SystemDefaults.TextStyles.SmallText
+                                    textStyle.color: Color.create(bookManager.uiMuted)
+                                }
+
+                                ImageView {
+                                    id: slotImgView
+                                    visible: pageSlotRoot.pageLoaded
+                                    loadEffect: ImageViewLoadEffect.None
+                                    horizontalAlignment: HorizontalAlignment.Fill
+                                    verticalAlignment: VerticalAlignment.Fill
+                                    scalingMethod: ScalingMethod.AspectFit
+                                }
+                            }
+                        }
+                    },
+                    ComponentDefinition {
+                        id: pdfHighlightBarDef
+                        Container {
+                            visible: false
+                            background: Color.create("#7000A8DF")
+                            preferredWidth: 10
+                            preferredHeight: 14
+                            property string curHexColor: "#7000A8DF"
+                            property real rx: 0
+                            property real ry: 0
+                            property real rw: 0
+                            property real rh: 0
+                            layoutProperties: AbsoluteLayoutProperties {
+                                id: barAbsPos
+                                positionX: 0
+                                positionY: 0
+                            }
+                            function setRect(x, y, w, h, hexColor) {
+                                var cw = Math.max(10, w);
+                                var ch = Math.max(14, h);
+                                barAbsPos.positionX = x;
+                                barAbsPos.positionY = y;
+                                preferredWidth = cw;
+                                preferredHeight = ch;
+                                rx = x; ry = y; rw = cw; rh = ch;
+                                if (curHexColor !== hexColor) {
+                                    curHexColor = hexColor;
+                                    background = Color.create(hexColor);
+                                }
+                                visible = true;
+                            }
+                            function containsPoint(px, py, pad) {
+                                return visible &&
+                                    px >= (rx - pad) && px <= (rx + rw + pad) &&
+                                    py >= (ry - pad) && py <= (ry + rh + pad);
+                            }
+                            function hideBar() {
+                                visible = false;
+                                rw = 0;
+                                rh = 0;
+                            }
                         }
                     }
                 ]
 
-                function jumpToPage(pageNum) {
-                    console.log("[ReaderPage] pdfListView.jumpToPage:", pageNum);
-                    if (pageNum < 1) return;
-                    suppressVisibleSync = true;
-                    pdfJumpSyncGuardTimer.restart();
-                    pdfListView.scrollToItem([pageNum - 1], ScrollAnimation.None);
-                    bookManager.requestPdfStreamPage(pageNum);
-                    readerPage.isRendering = false;
-                    bookManager.stopWatchdog();
+                function fwd_openPdfOcrSheet(pg) {
+                    var targetPg = (pg && pg >= 1) ? pg : bookManager.currentChapterIndex;
+                    readerPage.getPdfOcrTextSheet().openForPage(targetPg);
                 }
 
-                function fwd_openPdfOcrSheet(pg) {
-                    pdfOcrTextSheet.openForPage(pg);
+                function noteSlotTouchDown(pg, lx, ly, pw, ph) {
+                    lastPressedPage = pg;
+                    lastPressedNormX = Math.max(0.0, Math.min(1.0, lx / Math.max(1.0, pw)));
+                    var imgH = Math.max(1.0, ph - pageGap);
+                    lastPressedNormY = Math.max(0.0, Math.min(1.0, ly / imgH));
+                }
+
+                function findPageForDocY(docY) {
+                    var totalCount = pageHeights.length - 1;
+                    if (totalCount <= 0) return 1;
+                    var lo = 1, hi = totalCount, cPg = 1;
+                    while (lo <= hi) {
+                        var mid = (lo + hi) >> 1;
+                        var topY = pageYOffsets[mid];
+                        var botY = topY + pageHeights[mid];
+                        if (docY < topY) {
+                            hi = mid - 1;
+                        } else if (docY >= botY) {
+                            lo = mid + 1;
+                        } else {
+                            return mid;
+                        }
+                    }
+                    return (docY < pageYOffsets[1]) ? 1 : totalCount;
+                }
+
+                function mergeAndDrawBoxes(pg, words, ranges, bars, hexColor) {
+                    if (!bars || bars.length === 0) return;
+                    var totalCount = pageHeights.length - 1;
+                    if (pg < 1 || pg > totalCount || !words || words.length === 0) {
+                        for (var z = 0; z < bars.length; ++z) bars[z].hideBar();
+                        return;
+                    }
+                    var pageTop = pageYOffsets[pg];
+                    var imgH = Math.max(1.0, pageHeights[pg] - pageGap);
+                    var bIdx = 0;
+
+                    for (var r = 0; r < ranges.length && bIdx < bars.length; ++r) {
+                        var lo = ranges[r].lo;
+                        var hi = ranges[r].hi;
+                        var col = ranges[r].color || hexColor;
+                        var curLine = -999999;
+                        var rx0 = 0, ry0 = 0, rx1 = 0, ry1 = 0;
+                        var hasRun = false;
+
+                        for (var i = lo; i <= hi; ++i) {
+                            var w = words[i];
+                            if (!hasRun || w.line !== curLine) {
+                                if (hasRun && bIdx < bars.length) {
+                                    bars[bIdx++].setRect(
+                                        rx0 * pageWidth,
+                                        pageTop + ry0 * imgH,
+                                        (rx1 - rx0) * pageWidth,
+                                        (ry1 - ry0) * imgH,
+                                        col
+                                    );
+                                }
+                                hasRun = true;
+                                curLine = w.line;
+                                rx0 = w.x0; ry0 = w.y0; rx1 = w.x1; ry1 = w.y1;
+                            } else {
+                                if (w.x0 < rx0) rx0 = w.x0;
+                                if (w.y0 < ry0) ry0 = w.y0;
+                                if (w.x1 > rx1) rx1 = w.x1;
+                                if (w.y1 > ry1) ry1 = w.y1;
+                            }
+                        }
+                        if (hasRun && bIdx < bars.length) {
+                            bars[bIdx++].setRect(
+                                rx0 * pageWidth,
+                                pageTop + ry0 * imgH,
+                                (rx1 - rx0) * pageWidth,
+                                (ry1 - ry0) * imgH,
+                                col
+                            );
+                        }
+                    }
+                    while (bIdx < bars.length) {
+                        bars[bIdx++].hideBar();
+                    }
+                }
+
+                function positionSelectionBubble() {
+                    var va = pdfScrollView.viewableArea;
+                    var s = Math.max(1.0, pdfScrollView.contentScale);
+                    var viewW = (va.width > 10) ? (va.width * s) : (bookManager.screenWidth > 0 ? bookManager.screenWidth : 720);
+                    var viewH = (va.height > 10) ? (va.height * s) : (bookManager.screenHeight > 0 ? bookManager.screenHeight : 720);
+                    var scrLeft = (selDocLeft - va.x) * s;
+                    var scrRight = (selDocRight - va.x) * s;
+                    var scrTop = (selDocTop - va.y) * s;
+                    var scrBottom = (selDocBottom - va.y) * s;
+                    var bW = Math.max(200, bubbleWidth);
+                    var bH = Math.max(36, bubbleHeight);
+                    var margin = bookManager.dp(8);
+
+                    var posX = (scrLeft + scrRight) * 0.5 - bW * 0.5;
+                    posX = Math.max(margin, Math.min(viewW - bW - margin, posX));
+
+                    var posY = scrTop - bH - bookManager.dp(10);
+                    if (posY < margin) {
+                        posY = scrBottom + bookManager.dp(10);
+                        if (posY + bH > viewH - margin) {
+                            posY = Math.max(margin, viewH - bH - margin);
+                        }
+                    }
+                    bubbleScreenX = Math.round(posX);
+                    bubbleScreenY = Math.round(posY);
+                }
+
+                function updateSelectionVisuals() {
+                    if (!selectModeActive || selectAnchorIdx < 0 || selectFocusIdx < 0 ||
+                        selectPage < 1 || selectPage >= pageHeights.length) {
+                        for (var z = 0; z < selBars.length; ++z) selBars[z].hideBar();
+                        selectedPdfText = "";
+                        return;
+                    }
+                    ensurePdfSelBarsCreated();
+                    var sel = bookManager.buildPdfSelection(selectPage, selectAnchorIdx, selectFocusIdx);
+                    var barsData = sel ? sel.bars : null;
+                    if (!barsData || barsData.length === 0) {
+                        for (var z2 = 0; z2 < selBars.length; ++z2) selBars[z2].hideBar();
+                        selectedPdfText = "";
+                        return;
+                    }
+
+                    var pageTop = pageYOffsets[selectPage];
+                    var imgH = Math.max(1.0, pageHeights[selectPage] - pageGap);
+                    var bIdx = 0;
+                    for (var b = 0; b < barsData.length && bIdx < selBars.length; ++b) {
+                        var r = barsData[b];
+                        selBars[bIdx++].setRect(
+                            r.x0 * pageWidth,
+                            pageTop + r.y0 * imgH,
+                            (r.x1 - r.x0) * pageWidth,
+                            (r.y1 - r.y0) * imgH,
+                            "#7000A8DF"
+                        );
+                    }
+                    while (bIdx < selBars.length) {
+                        selBars[bIdx++].hideBar();
+                    }
+
+                    selectAnchorIdx = sel.lo;
+                    selectFocusIdx = sel.hi;
+                    selectedPdfText = sel.text ? sel.text : "";
+
+                    selDocLeft = sel.minX * pageWidth;
+                    selDocTop = pageTop + sel.minY * imgH;
+                    selDocRight = sel.maxX * pageWidth;
+                    selDocBottom = pageTop + sel.maxY * imgH;
+
+                    selStartDocX = sel.loX0 * pageWidth;
+                    selStartDocTopY = pageTop + sel.loY0 * imgH;
+                    selStartDocBotY = pageTop + sel.loY1 * imgH;
+                    selEndDocX = sel.hiX1 * pageWidth;
+                    selEndDocTopY = pageTop + sel.hiY0 * imgH;
+                    selEndDocBotY = pageTop + sel.hiY1 * imgH;
+
+                    if (!bubbleSuppressedByDrag && !bubbleSuppressedByScroll) {
+                        positionSelectionBubble();
+                    }
+                }
+
+                function startDirectSelect(pg, normX, normY) {
+                    var targetPg = (pg && pg >= 1) ? pg : Math.max(1, currentCenterPage);
+                    var idx = bookManager.findNearestPdfWord(targetPg, normX, normY);
+                    console.log("[ReaderPage] startDirectSelect pg=" + targetPg + " idx=" + idx);
+                    if (idx < 0) {
+                        readerPage.getPdfOcrTextSheet().openForPage(targetPg);
+                        return false;
+                    }
+                    selectPage = targetPg;
+                    selectModeActive = true;
+                    draggingHandle = "";
+                    dragFixedIdx = -1;
+                    selectAnchorIdx = idx;
+                    selectFocusIdx = idx;
+                    updateSelectionVisuals();
+                    return true;
+                }
+
+                function exitDirectSelect() {
+                    selectModeActive = false;
+                    draggingHandle = "";
+                    dragFixedIdx = -1;
+                    bubbleSuppressedByDrag = false;
+                    bubbleSuppressedByScroll = false;
+                    pdfScrollSettleTimer.stop();
+                    touchDownInsideSel = false;
+                    selectAnchorIdx = -1;
+                    selectFocusIdx = -1;
+                    selectedPdfText = "";
+                    for (var z = 0; z < selBars.length; ++z) selBars[z].hideBar();
+                }
+
+                function handlePdfOcrCompleted(pg, success, txt) {
+                    if (readerPage._pdfOcrTextSheet && readerPage._pdfOcrTextSheet.isOpen) return;
+                    if (!selectModeActive || pg !== selectPage) return;
+                    if (success) {
+                        var idx = bookManager.findNearestPdfWord(pg, lastPressedNormX, lastPressedNormY);
+                        if (idx >= 0) {
+                            selectAnchorIdx = idx;
+                            selectFocusIdx = idx;
+                            updateSelectionVisuals();
+                        }
+                        readerToast.body = qsTr("Đã nhận diện xong OCR tiếng Việt") + Retranslate.onLanguageChanged;
+                        readerToast.show();
+                    } else {
+                        readerToast.body = qsTr("Không nhận diện được văn bản trên trang này") + Retranslate.onLanguageChanged;
+                        readerToast.show();
+                    }
+                }
+
+                function handleDirectSelectTouch(event) {
+                    if (!selectModeActive) return;
+                    var va = pdfScrollView.viewableArea;
+                    var s = Math.max(1.0, pdfScrollView.contentScale);
+                    var docX = va.x + event.localX / s;
+                    var docY = va.y + event.localY / s;
+
+                    var pg = selectPage;
+                    var totalCount = pageHeights.length - 1;
+                    if (pg < 1 || pg > totalCount) return;
+
+                    if (event.isDown()) {
+                        touchDownWinX = event.windowX;
+                        touchDownWinY = event.windowY;
+                        touchMaxDragDist = 0;
+                        draggingHandle = "";
+                        dragFixedIdx = -1;
+                        touchDownInsideSel = false;
+
+                        var hitR = bookManager.dp(46) / s;
+                        var hitR2 = hitR * hitR;
+                        var knobOffX = bookManager.dp(6) / s;
+                        var knobOffY = bookManager.dp(14) / s;
+
+                        var sx = selStartDocX - knobOffX;
+                        var sy = selStartDocBotY + knobOffY;
+                        var ex = selEndDocX + knobOffX;
+                        var ey = selEndDocBotY + knobOffY;
+
+                        var dStart2 = (docX - sx) * (docX - sx) + (docY - sy) * (docY - sy);
+                        var dEnd2 = (docX - ex) * (docX - ex) + (docY - ey) * (docY - ey);
+                        var hitStartStem = (Math.abs(docX - selStartDocX) <= hitR * 0.55 &&
+                                            docY >= selStartDocTopY - hitR * 0.35 &&
+                                            docY <= sy + hitR);
+                        var hitEndStem = (Math.abs(docX - selEndDocX) <= hitR * 0.55 &&
+                                          docY >= selEndDocTopY - hitR * 0.35 &&
+                                          docY <= ey + hitR);
+
+                        var matchStart = (dStart2 <= hitR2) || hitStartStem;
+                        var matchEnd = (dEnd2 <= hitR2) || hitEndStem;
+
+                        if (matchStart && (!matchEnd || dStart2 <= dEnd2)) {
+                            draggingHandle = "start";
+                            dragFixedIdx = Math.max(selectAnchorIdx, selectFocusIdx);
+                            bubbleSuppressedByDrag = true;
+                        } else if (matchEnd) {
+                            draggingHandle = "end";
+                            dragFixedIdx = Math.min(selectAnchorIdx, selectFocusIdx);
+                            bubbleSuppressedByDrag = true;
+                        } else {
+                            var pad = bookManager.dp(8) / s;
+                            for (var z = 0; z < selBars.length; ++z) {
+                                if (selBars[z].containsPoint(docX, docY, pad)) {
+                                    touchDownInsideSel = true;
+                                    break;
+                                }
+                            }
+                        }
+                        return;
+                    }
+
+                    if (event.isMove()) {
+                        var dist = Math.abs(event.windowX - touchDownWinX) + Math.abs(event.windowY - touchDownWinY);
+                        if (dist > touchMaxDragDist) touchMaxDragDist = dist;
+
+                        if (draggingHandle !== "" && dragFixedIdx >= 0) {
+                            var vhEdge = va.height > 100 ? va.height : 720;
+                            var edgeMargin = bookManager.dp(46);
+                            var nowEdge = new Date().getTime();
+                            if ((nowEdge - lastSelEdgeScrollTime) > 550) {
+                                if (event.localY <= edgeMargin) {
+                                    lastSelEdgeScrollTime = nowEdge;
+                                    if (va.y > pageYOffsets[pg] + 10) {
+                                        pdfScrollView.scrollToPoint(va.x, Math.max(0, va.y - Math.round(vhEdge * 0.35)), ScrollAnimation.None);
+                                    } else if (pg > 1) {
+                                        readerPage.turnPrev();
+                                    }
+                                    return;
+                                } else if (event.localY >= vhEdge - edgeMargin) {
+                                    lastSelEdgeScrollTime = nowEdge;
+                                    if (va.y + vhEdge < pageYOffsets[pg] + pageHeights[pg] - 10) {
+                                        var maxDocY = Math.max(0, totalDocHeight - vhEdge);
+                                        pdfScrollView.scrollToPoint(va.x, Math.min(maxDocY, va.y + Math.round(vhEdge * 0.35)), ScrollAnimation.None);
+                                    } else if (pg < totalCount) {
+                                        readerPage.turnNext();
+                                    }
+                                    return;
+                                }
+                            }
+                            var aimDocY = docY - bookManager.dp(16) / s;
+                            var nx = Math.max(0.0, Math.min(1.0, docX / Math.max(1.0, pageWidth)));
+                            var imgH = Math.max(1.0, pageHeights[pg] - pageGap);
+                            var ny = Math.max(0.0, Math.min(1.0, (aimDocY - pageYOffsets[pg]) / imgH));
+                            var idx = bookManager.findNearestPdfWord(pg, nx, ny);
+                            if (idx >= 0) {
+                                var newLo = Math.min(dragFixedIdx, idx);
+                                var newHi = Math.max(dragFixedIdx, idx);
+                                if (newLo !== selectAnchorIdx || newHi !== selectFocusIdx) {
+                                    selectAnchorIdx = newLo;
+                                    selectFocusIdx = newHi;
+                                    updateSelectionVisuals();
+                                }
+                            }
+                        }
+                        return;
+                    }
+
+                    if (event.isUp() || event.isCancel()) {
+                        var wasDragging = (draggingHandle !== "");
+                        draggingHandle = "";
+                        dragFixedIdx = -1;
+                        bubbleSuppressedByDrag = false;
+                        if (wasDragging && selectModeActive && !bubbleSuppressedByScroll) {
+                            positionSelectionBubble();
+                        }
+                        if (!wasDragging && event.isUp() &&
+                            touchMaxDragDist < bookManager.dp(14) &&
+                            !touchDownInsideSel) {
+                            exitDirectSelect();
+                        }
+                        touchDownInsideSel = false;
+                    }
+                }
+
+                function findPhraseRangesInWords(words, phrase, hexColor, outRanges) {
+                    if (!words || words.length === 0 || !phrase) return;
+                    var tokens = phrase.trim().toLowerCase().split(/\s+/);
+                    if (tokens.length === 0 || tokens[0] === "") return;
+
+                    var tLen = tokens.length;
+                    for (var i = 0; i <= words.length - tLen; ++i) {
+                        var first = ("" + words[i].text).toLowerCase();
+                        if (first.indexOf(tokens[0]) === -1) continue;
+                        var ok = true;
+                        for (var j = 1; j < tLen; ++j) {
+                            var wt = ("" + words[i + j].text).toLowerCase();
+                            if (wt.indexOf(tokens[j]) === -1) {
+                                ok = false;
+                                break;
+                            }
+                        }
+                        if (ok) {
+                            outRanges.push({ lo: i, hi: i + tLen - 1, color: hexColor });
+                        }
+                    }
+                }
+
+                function refreshPdfHighlights() {
+                    if (!bookManager.isPdf || bookManager.isPdfReflow) return;
+                    var pg = Math.max(1, currentCenterPage);
+                    var hasQuery = (pdfHighlightSearchQuery && pdfHighlightSearchQuery.length > 0);
+                    var hasPageHl = false;
+                    var hls = bookManager.currentBookHighlights;
+                    if (hls && hls.length > 0) {
+                        for (var k = 0; k < hls.length; ++k) {
+                            if (hls[k] && hls[k].chapter === (pg - 1) && hls[k].text) {
+                                hasPageHl = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (!hasQuery && !hasPageHl) {
+                        for (var z0 = 0; z0 < hlBars.length; ++z0) hlBars[z0].hideBar();
+                        return;
+                    }
+                    ensurePdfHighlightBarsCreated();
+                    console.log("[ReaderPage] refreshPdfHighlights pg=" + pg);
+                    var words = bookManager.getPdfWordBoxes(pg);
+                    if (!words || words.length === 0) {
+                        for (var z = 0; z < hlBars.length; ++z) hlBars[z].hideBar();
+                        return;
+                    }
+                    var ranges = [];
+                    if (hasPageHl && hls && hls.length > 0) {
+                        for (var i = 0; i < hls.length; ++i) {
+                            var h = hls[i];
+                            if (h && h.chapter === (pg - 1) && h.text) {
+                                var hex = (h.color === "green") ? "#5522C55E" :
+                                          (h.color === "blue") ? "#5538BDF8" :
+                                          (h.color === "pink") ? "#55F472B6" :
+                                          (h.color === "orange") ? "#55FB923C" :
+                                          (h.color === "purple") ? "#55C084FC" :
+                                          (h.color === "red") ? "#55F87171" : "#55EAB308";
+                                findPhraseRangesInWords(words, h.text, hex, ranges);
+                            }
+                        }
+                    }
+                    if (hasQuery) {
+                        findPhraseRangesInWords(words, pdfHighlightSearchQuery, "#77FF5722", ranges);
+                    }
+                    mergeAndDrawBoxes(pg, words, ranges, hlBars, "#55EAB308");
                 }
 
                 function fwd_startTtsOnPage(pg) {
@@ -697,211 +1626,214 @@ Page {
                     bookManager.togglePdfReflow();
                 }
 
-                function fwd_enterPdfZoomPage(pg) {
-                    bookManager.enterPdfZoomMode(pg);
+                function getPdfContentWidth() {
+                    return pageWidth;
                 }
-
-                function handlePageItemBound(pageNum, isLoaded) {
-                    console.log("[ReaderPage] handlePageItemBound pg:", pageNum, "isLoaded:", isLoaded);
-                    if (!pageNum || pageNum < 1) return;
-                    if (!isLoaded) {
-                        bookManager.requestPdfStreamPage(pageNum);
-                    }
-                    if (!suppressVisibleSync) {
-                        bookManager.setPdfVisiblePage(pageNum);
-                    }
-                }
-
-                function handlePageTap(pageNum) {
-                    var now = new Date().getTime();
-                    if (now - lastTapTime < 350 && lastTappedPage === pageNum) {
-                        pdfListTapTimer.stop();
-                        lastTapTime = 0;
-                        bookManager.enterPdfZoomMode(pageNum);
-                    } else {
-                        lastTapTime = now;
-                        lastTappedPage = pageNum;
-                        pdfListTapTimer.start();
-                    }
-                }
-
-                listItemComponents: [
-                    ListItemComponent {
-                        type: ""
-                        CustomListItem {
-                            id: pdfPageItem
-                            dividerVisible: false
-                            highlightAppearance: HighlightAppearance.None
-
-                            property real downX: 0
-                            property real downY: 0
-                            property real downTime: 0
-                            property int lastBoundPage: -1
-
-                            contextActions: [
-                                ActionSet {
-                                    title: qsTr("Trang %1").replace("%1", ListItemData && ListItemData.pageNumber ? ListItemData.pageNumber : 1) + Retranslate.onLanguageChanged
-
-                                    ActionItem {
-                                        title: qsTr("Chọn chữ (OCR)") + Retranslate.onLanguageChanged
-                                        imageSource: "asset:///icons/ic_highlight.png"
-                                        onTriggered: {
-                                            if (ListItemData && ListItemData.pageNumber) {
-                                                pdfPageItem.ListItem.view.fwd_openPdfOcrSheet(ListItemData.pageNumber);
-                                            }
-                                        }
-                                    }
-
-                                    ActionItem {
-                                        title: qsTr("Đọc từ trang này (TTS)") + Retranslate.onLanguageChanged
-                                        imageSource: "asset:///icons/ic_tts.png"
-                                        onTriggered: {
-                                            if (ListItemData && ListItemData.pageNumber) {
-                                                pdfPageItem.ListItem.view.fwd_startTtsOnPage(ListItemData.pageNumber);
-                                            }
-                                        }
-                                    }
-
-                                    ActionItem {
-                                        title: qsTr("Dàn chữ (OCR)") + Retranslate.onLanguageChanged
-                                        imageSource: "asset:///icons/ic_text_mode.png"
-                                        onTriggered: {
-                                            if (ListItemData && ListItemData.pageNumber) {
-                                                pdfPageItem.ListItem.view.fwd_togglePdfReflowPage(ListItemData.pageNumber);
-                                            }
-                                        }
-                                    }
-
-                                    ActionItem {
-                                        title: qsTr("Phóng to trang") + Retranslate.onLanguageChanged
-                                        imageSource: "asset:///icons/ic_zoom_in.png"
-                                        onTriggered: {
-                                            if (ListItemData && ListItemData.pageNumber) {
-                                                pdfPageItem.ListItem.view.fwd_enterPdfZoomPage(ListItemData.pageNumber);
-                                            }
-                                        }
-                                    }
-                                }
-                            ]
-
-                            onCreationCompleted: {
-                                if (ListItemData && ListItemData.pageNumber && lastBoundPage !== ListItemData.pageNumber) {
-                                    lastBoundPage = ListItemData.pageNumber;
-                                    ListItem.view.handlePageItemBound(ListItemData.pageNumber, ListItemData.isLoaded);
-                                }
-                            }
-
-                            ListItem.onIndexPathChanged: {
-                                if (ListItemData && ListItemData.pageNumber && lastBoundPage !== ListItemData.pageNumber) {
-                                    lastBoundPage = ListItemData.pageNumber;
-                                    ListItem.view.handlePageItemBound(ListItemData.pageNumber, ListItemData.isLoaded);
-                                }
-                            }
-
-                            Container {
-                                horizontalAlignment: HorizontalAlignment.Fill
-                                preferredWidth: bookManager.screenWidth > 0 ? bookManager.screenWidth : 720
-                                minWidth: bookManager.screenWidth > 0 ? bookManager.screenWidth : 720
-                                preferredHeight: Math.round((bookManager.screenWidth > 0 ? bookManager.screenWidth : 720) * (ListItemData.aspectRatio > 0 ? ListItemData.aspectRatio : 1.414)) + bookManager.dp(8)
-                                bottomPadding: bookManager.dp(8)
-                                layout: DockLayout {}
-                                background: bookManager.theme === "dark" ? Color.create("#111111") :
-                                            (bookManager.theme === "sepia" ? Color.create("#EADFC4") : Color.create("#E0DDD6"))
-
-                                onTouch: {
-                                    if (event.isDown()) {
-                                        pdfPageItem.downX = event.windowX;
-                                        pdfPageItem.downY = event.windowY;
-                                        pdfPageItem.downTime = new Date().getTime();
-                                    } else if (event.isUp()) {
-                                        var dx = event.windowX - pdfPageItem.downX;
-                                        var dy = event.windowY - pdfPageItem.downY;
-                                        var dt = new Date().getTime() - pdfPageItem.downTime;
-                                        if (Math.abs(dx) < 25 && Math.abs(dy) < 25 && dt < 400 && ListItemData && ListItemData.pageNumber) {
-                                            pdfPageItem.ListItem.view.handlePageTap(ListItemData.pageNumber);
-                                        }
-                                    }
-                                }
-
-                                Container {
-                                    horizontalAlignment: HorizontalAlignment.Fill
-                                    verticalAlignment: VerticalAlignment.Fill
-                                    layout: DockLayout {}
-                                    background: bookManager.theme === "dark" ? Color.create("#1A1A1A") :
-                                                (bookManager.theme === "sepia" ? Color.create("#F4ECD8") : Color.create("#FFFFFF"))
-
-                                    Label {
-                                        visible: !ListItemData.isLoaded
-                                        horizontalAlignment: HorizontalAlignment.Center
-                                        verticalAlignment: VerticalAlignment.Center
-                                        text: qsTr("Trang %1").arg(ListItemData.pageNumber) + Retranslate.onLanguageChanged
-                                        textStyle.base: SystemDefaults.TextStyles.SmallText
-                                        textStyle.color: Color.create(bookManager.uiMuted)
-                                    }
-
-                                    ImageView {
-                                        visible: ListItemData.isLoaded
-                                        horizontalAlignment: HorizontalAlignment.Fill
-                                        verticalAlignment: VerticalAlignment.Fill
-                                        image: ListItemData.image
-                                        scalingMethod: ScalingMethod.AspectFit
-                                    }
-                                }
-                            }
-                        }
-                    }
-                ]
-            }
-
-            // View 2B: PDF & DJVU Zoom Mode (Double-tap or Zoom In)
-            ScrollView {
-                id: pdfScrollView
-                visible: bookManager.isPdf && !bookManager.isPdfReflow && bookManager.pdfZoomMode
-                horizontalAlignment: HorizontalAlignment.Fill
-                verticalAlignment: VerticalAlignment.Fill
-                scrollViewProperties.scrollMode: readerPage.pdfLockHorizontal ? ScrollMode.Vertical : ScrollMode.Both
-                scrollViewProperties.pinchToZoomEnabled: true
-                scrollViewProperties.minContentScale: 1.0
-                scrollViewProperties.maxContentScale: 5.0
-                focusPolicy: FocusPolicy.KeyAndTouch
-                scrollRole: ScrollRole.Main
-
-                property real pdfTouchStartX: 0
-                property real pdfTouchStartY: 0
-                property real pdfTouchStartTime: 0
-                property real lastPdfTapTime: 0
-                property bool scrollPdfToBottomOnLoad: false
-
-                attachedObjects: [
-                    Timer {
-                        id: pdfTapTimer
-                        interval: 230
-                        repeat: false
-                        onTriggered: {
-                            if (!readerPage.fullscreenMode || pdfScrollView.contentScale <= 1.05) {
-                                readerPage.toggleFullscreen();
-                            }
-                        }
-                    }
-                ]
 
                 function getPdfContentHeight() {
-                    if (pdfLayoutHandler.layoutFrame.height > 0) {
-                        return pdfLayoutHandler.layoutFrame.height;
-                    }
-                    if (pdfImageView.preferredHeight > 0) {
-                        return pdfImageView.preferredHeight;
-                    }
-                    return pdfScrollView.viewableArea.height;
+                    return totalDocHeight;
                 }
 
-                gestureHandlers: [
-                    LongPressHandler {
-                        onLongPressed: {
-                            pdfOcrTextSheet.openForPage(bookManager.currentChapterIndex);
+                function zoomToCenter(targetScale, anim) {
+                    var va = pdfScrollView.viewableArea;
+                    if (va.width <= 10 || va.height <= 10) return;
+                    var cx = va.x + va.width * 0.5;
+                    var cy = va.y + va.height * 0.5;
+                    pdfScrollView.zoomToPoint(cx, cy, targetScale, anim);
+                }
+
+                function rebuildLayout() {
+                    var model = bookManager.pdfPagesModel;
+                    var count = model ? model.size() : 0;
+                    var w = (bookManager.screenWidth > 0) ? bookManager.screenWidth : 720;
+                    var gap = bookManager.dp(8);
+                    pageWidth = w;
+                    pageGap = gap;
+
+                    var heights = [0];
+                    var offsets = [0, 0];
+                    var y = 0;
+                    for (var i = 0; i < count; ++i) {
+                        var item = model.value(i);
+                        var ar = (item && item.aspectRatio > 0) ? item.aspectRatio : 1.414;
+                        var h = Math.round(w * ar) + gap;
+                        heights.push(h);
+                        offsets[i + 1] = y;
+                        y += h;
+                    }
+                    offsets[count + 1] = Math.max(1, y);
+                    pageHeights = heights;
+                    pageYOffsets = offsets;
+                    totalDocHeight = Math.max(1, y);
+
+                    for (var s = 0; s < pageSlots.length; ++s) {
+                        pageSlots[s].clearSlot();
+                    }
+                }
+
+                function handleBookReloaded() {
+                    if (bookManager.isPdf && !bookManager.isPdfReflow) {
+                        jumpToPage(Math.max(1, bookManager.currentChapterIndex));
+                    }
+                }
+
+                function handleModelItemUpdated(indexPath) {
+                    if (!indexPath || indexPath.length === 0) return;
+                    var pg = indexPath[0] + 1;
+                    var count = pageHeights.length - 1;
+                    if (pg < 1 || pg > count) {
+                        rebuildLayout();
+                        syncVisibleWindow();
+                        return;
+                    }
+                    var item = bookManager.pdfPagesModel.value(pg - 1);
+                    if (!item) return;
+                    var ar = (item.aspectRatio > 0) ? item.aspectRatio : 1.414;
+                    var newH = Math.round(pageWidth * ar) + pageGap;
+                    var oldH = pageHeights[pg];
+                    var deltaH = newH - oldH;
+
+                    if (Math.abs(deltaH) >= 1) {
+                        var va = pdfScrollView.viewableArea;
+                        var wasAbove = (pageYOffsets[pg] + oldH) <= (va.y + 10);
+                        var hArr = pageHeights.slice(0);
+                        var oArr = pageYOffsets.slice(0);
+                        hArr[pg] = newH;
+                        var curY = oArr[pg] + newH;
+                        for (var k = pg + 1; k <= count; ++k) {
+                            oArr[k] = curY;
+                            curY += hArr[k];
+                        }
+                        oArr[count + 1] = Math.max(1, curY);
+                        pageHeights = hArr;
+                        pageYOffsets = oArr;
+                        totalDocHeight = Math.max(1, curY);
+
+                        for (var s = 0; s < pageSlots.length; ++s) {
+                            var sl = pageSlots[s];
+                            if (sl.boundPage > pg && sl.boundPage <= count) {
+                                sl.setPosY(oArr[sl.boundPage]);
+                            }
+                        }
+                        if (wasAbove && pendingJumpPage <= 0 && va.height > 10) {
+                            pdfScrollView.scrollToPoint(va.x, Math.max(0, va.y + deltaH), ScrollAnimation.None);
                         }
                     }
-                ]
+
+                    if (pageSlots.length > 0) {
+                        var slot = pageSlots[(pg - 1) % pageSlots.length];
+                        if (slot.boundPage === pg) {
+                            var loaded = item.isLoaded ? true : false;
+                            var rW = item.renderWidth ? item.renderWidth : 0;
+                            console.log("[ReaderPage] itemUpdated pg=" + pg + " loaded=" + loaded + " w=" + rW);
+                            slot.bindData(pg, pageYOffsets[pg], pageWidth, pageHeights[pg], loaded, loaded ? item.image : null, rW);
+                        }
+                    }
+                }
+
+                function syncVisibleWindow(overrideCenterY) {
+                    if (pageSlots.length === 0) ensurePdfSlotsCreated();
+                    var totalCount = pageHeights.length - 1;
+                    if (totalCount <= 0 || pageSlots.length === 0) return;
+                    var va = pdfScrollView.viewableArea;
+                    var centerY = (overrideCenterY !== undefined)
+                        ? Math.max(0, overrideCenterY)
+                        : Math.max(0, va.y + (va.height > 0 ? va.height * 0.5 : pageHeights[1] * 0.5));
+
+                    var lo = 1;
+                    var hi = totalCount;
+                    var cPg = 1;
+                    while (lo <= hi) {
+                        var mid = (lo + hi) >> 1;
+                        var topY = pageYOffsets[mid];
+                        var botY = topY + pageHeights[mid];
+                        if (centerY < topY) {
+                            hi = mid - 1;
+                        } else if (centerY >= botY) {
+                            lo = mid + 1;
+                        } else {
+                            cPg = mid;
+                            break;
+                        }
+                    }
+                    if (lo > totalCount) cPg = totalCount;
+
+                    if (cPg !== currentCenterPage) {
+                        currentCenterPage = cPg;
+                        if (!suppressVisibleSync) {
+                            bookManager.setPdfVisiblePage(cPg);
+                        }
+                        refreshPdfHighlights();
+                    }
+
+                    var halfWin = Math.floor((pageSlots.length - 1) / 2);
+                    var startPg = Math.max(1, cPg - halfWin);
+                    var endPg = Math.min(totalCount, cPg + halfWin);
+
+                    for (var i = 0; i < pageSlots.length; ++i) {
+                        var sl = pageSlots[i];
+                        if (sl.boundPage > 0 && (sl.boundPage < startPg || sl.boundPage > endPg)) {
+                            sl.clearSlot();
+                        }
+                    }
+                    for (var pg = startPg; pg <= endPg; ++pg) {
+                        var slot = pageSlots[(pg - 1) % pageSlots.length];
+                        var item = bookManager.pdfPagesModel.value(pg - 1);
+                        var loaded = (item && item.isLoaded) ? true : false;
+                        var rW = (item && item.renderWidth) ? item.renderWidth : 0;
+                        var h = pageHeights[pg];
+                        var yPos = pageYOffsets[pg];
+                        if (slot.boundPage !== pg || slot.pageLoaded !== loaded || (loaded && rW > slot.boundWidth) || Math.abs(slot.pageHeight - h) >= 1) {
+                            slot.bindData(pg, yPos, pageWidth, h, loaded, loaded ? item.image : null, rW);
+                        } else {
+                            slot.setPosY(yPos);
+                        }
+                    }
+
+                    var prioOffsets = [0, 1, -1, 2, -2, 3, 4];
+                    var targetFullW = bookManager.screenWidth > 0 ? bookManager.screenWidth : 720;
+                    for (var p = 0; p < prioOffsets.length; ++p) {
+                        var reqPg = cPg + prioOffsets[p];
+                        if (reqPg >= startPg && reqPg <= endPg) {
+                            var reqItem = bookManager.pdfPagesModel.value(reqPg - 1);
+                            var reqW = (reqItem && reqItem.isLoaded && reqItem.renderWidth) ? reqItem.renderWidth : 0;
+                            if (!reqItem || !reqItem.isLoaded || reqW < targetFullW) {
+                                bookManager.requestPdfStreamPage(reqPg);
+                            }
+                        }
+                    }
+                }
+
+                function jumpToPage(pageNum) {
+                    ensurePdfSlotsCreated();
+                    var modelSize = bookManager.pdfPagesModel ? bookManager.pdfPagesModel.size() : 0;
+                    if (pageHeights.length - 1 !== modelSize) {
+                        rebuildLayout();
+                    }
+                    var totalCount = pageHeights.length - 1;
+                    if (totalCount <= 0) return;
+                    var pg = Math.max(1, Math.min(totalCount, pageNum));
+
+                    var va = pdfScrollView.viewableArea;
+                    if (va.height <= 10) {
+                        pendingJumpPage = pg;
+                        return;
+                    }
+                    pendingJumpPage = 0;
+                    var maxY = Math.max(0, totalDocHeight - va.height);
+                    var targetY = Math.max(0, Math.min(maxY, pageYOffsets[pg]));
+                    console.log("[ReaderPage] jumpToPage pg=" + pg + " targetY=" + targetY + " vaH=" + va.height);
+                    jumpTargetY = targetY;
+                    suppressVisibleSync = true;
+                    pdfJumpSyncGuardTimer.restart();
+                    pdfScrollView.scrollToPoint(va.x, targetY, ScrollAnimation.None);
+                    currentCenterPage = pg;
+                    bookManager.setPdfVisiblePage(pg);
+                    syncVisibleWindow(targetY + va.height * 0.5);
+                    refreshPdfHighlights();
+                    readerPage.isRendering = false;
+                    bookManager.stopWatchdog();
+                }
 
                 onTouch: {
                     if (event.isDown()) {
@@ -916,108 +1848,758 @@ Page {
                         if (Math.abs(dx) < 30 && Math.abs(dy) < 30 && dt < 450) {
                             var now = new Date().getTime();
                             if (now - lastPdfTapTime < 350) {
-                                // Double tap: cancel pending chrome toggle, reset or zoom 2x
                                 pdfTapTimer.stop();
                                 lastPdfTapTime = 0;
                                 if (pdfScrollView.contentScale > 1.05) {
-                                    pdfScrollView.resetViewableArea(ScrollAnimation.Smooth);
+                                    pdfScrollView.zoomToCenter(1.0, ScrollAnimation.Smooth);
                                 } else {
-                                    bookManager.exitPdfZoomMode();
+                                    var va = pdfScrollView.viewableArea;
+                                    var s = Math.max(1.0, pdfScrollView.contentScale);
+                                    var tx = va.x + event.localX / s;
+                                    var ty = va.y + event.localY / s;
+                                    pdfScrollView.zoomToPoint(tx, ty, 2.0, ScrollAnimation.Smooth);
                                 }
                             } else {
                                 lastPdfTapTime = now;
+                                pdfScrollView.lastPdfTapX = event.localX;
+                                pdfScrollView.lastPdfTapY = event.localY;
                                 pdfTapTimer.start();
-                            }
-                        } else if (pdfScrollView.contentScale <= 1.05) {
-                            // Cuộn liền trang kiểu truyền thống (chỉ khi không zoom)
-                            var curY = pdfScrollView.viewableArea.y;
-                            var maxScrollY = Math.max(0, getPdfContentHeight() - pdfScrollView.viewableArea.height);
-                            if (dy < -60 && curY >= maxScrollY - 10) {
-                                scrollPdfToBottomOnLoad = false;
-                                bookManager.nextChapter();
-                            } else if (dy > 60 && curY <= 10) {
-                                scrollPdfToBottomOnLoad = true;
-                                bookManager.prevChapter();
                             }
                         }
                     }
                 }
 
                 Container {
-                    id: pdfContainer
-                    horizontalAlignment: HorizontalAlignment.Fill
+                    id: pdfDocCanvas
+                    horizontalAlignment: HorizontalAlignment.Left
                     verticalAlignment: VerticalAlignment.Top
-                    topPadding: bookManager.marginTop
-                    bottomPadding: bookManager.marginBottom
-                    leftPadding: bookManager.marginLeft
-                    rightPadding: bookManager.marginRight
-                    layout: DockLayout {}
+                    preferredWidth: pdfScrollView.pageWidth
+                    minWidth: pdfScrollView.pageWidth
+                    preferredHeight: pdfScrollView.totalDocHeight
+                    minHeight: pdfScrollView.totalDocHeight
+                    layout: AbsoluteLayout {}
+                    background: bookManager.theme === "dark" ? Color.create("#111111") :
+                                (bookManager.theme === "sepia" ? Color.create("#EADFC4") : Color.create("#E0DDD6"))
 
-                    ImageView {
-                        id: pdfImageView
-                        horizontalAlignment: HorizontalAlignment.Center
-                        verticalAlignment: VerticalAlignment.Top
-                        image: bookManager.currentPdfImage
-                        scalingMethod: ScalingMethod.AspectFit
-
-                        attachedObjects: [
-                            LayoutUpdateHandler {
-                                id: pdfLayoutHandler
-                            }
-                        ]
-
-                        onImageChanged: {
-                            pdfImageView.resetPreferredWidth();
-                            pdfImageView.resetPreferredHeight();
-                            readerPage.isRendering = false;
-                            bookManager.stopWatchdog();
-                            pdfScrollView.resetViewableArea(ScrollAnimation.None);
-                            if (pdfScrollView.scrollPdfToBottomOnLoad) {
-                                var maxScroll = Math.max(0, pdfScrollView.getPdfContentHeight() - pdfScrollView.viewableArea.height);
-                                pdfScrollView.scrollToPoint(0, maxScroll, ScrollAnimation.None);
-                                pdfScrollView.scrollPdfToBottomOnLoad = false;
-                            } else {
-                                pdfScrollView.scrollToPoint(0, 0, ScrollAnimation.None);
-                            }
-                            pdfImageView.opacity = 0.7;
-                            pdfFadeInQuickAnim.play();
+                    Container {
+                        id: pdfSelStartHandle
+                        visible: pdfScrollView.selectModeActive && pdfScrollView.selectedPdfText.length > 0
+                        property real invS: 1.0 / Math.max(1.0, Math.min(3.5, pdfScrollView.contentScale))
+                        property real knobSz: Math.round(bookManager.dp(24) * invS)
+                        property real knobOffX: Math.round(bookManager.dp(6) * invS)
+                        property real stemW: Math.max(2, Math.round(bookManager.dp(2) * invS))
+                        property real lineH: Math.max(12, pdfScrollView.selStartDocBotY - pdfScrollView.selStartDocTopY)
+                        preferredWidth: knobSz + knobOffX + stemW
+                        preferredHeight: lineH + knobSz + 2
+                        layout: AbsoluteLayout {}
+                        layoutProperties: AbsoluteLayoutProperties {
+                            positionX: pdfScrollView.selStartDocX - pdfSelStartHandle.knobSz * 0.5 - pdfSelStartHandle.knobOffX
+                            positionY: pdfScrollView.selStartDocTopY
                         }
-
-                        animations: [
-                            FadeTransition {
-                                id: pdfFadeInQuickAnim
-                                toOpacity: 1.0
-                                duration: 160
-                                easingCurve: StockCurve.CubicOut
+                        Container {
+                            background: Color.create("#00A8DF")
+                            preferredWidth: pdfSelStartHandle.stemW
+                            preferredHeight: pdfSelStartHandle.lineH + 2
+                            layoutProperties: AbsoluteLayoutProperties {
+                                positionX: pdfSelStartHandle.knobSz * 0.5 + pdfSelStartHandle.knobOffX - pdfSelStartHandle.stemW * 0.5
+                                positionY: 0
                             }
-                        ]
+                        }
+                        ImageView {
+                            imageSource: "asset:///icons/ic_sel_handle.png"
+                            preferredWidth: pdfSelStartHandle.knobSz
+                            preferredHeight: pdfSelStartHandle.knobSz
+                            scalingMethod: ScalingMethod.AspectFit
+                            layoutProperties: AbsoluteLayoutProperties {
+                                positionX: 0
+                                positionY: pdfSelStartHandle.lineH
+                            }
+                        }
+                    }
+
+                    Container {
+                        id: pdfSelEndHandle
+                        visible: pdfScrollView.selectModeActive && pdfScrollView.selectedPdfText.length > 0
+                        property real invS: 1.0 / Math.max(1.0, Math.min(3.5, pdfScrollView.contentScale))
+                        property real knobSz: Math.round(bookManager.dp(24) * invS)
+                        property real knobOffX: Math.round(bookManager.dp(6) * invS)
+                        property real stemW: Math.max(2, Math.round(bookManager.dp(2) * invS))
+                        property real lineH: Math.max(12, pdfScrollView.selEndDocBotY - pdfScrollView.selEndDocTopY)
+                        preferredWidth: knobSz + knobOffX + stemW
+                        preferredHeight: lineH + knobSz + 2
+                        layout: AbsoluteLayout {}
+                        layoutProperties: AbsoluteLayoutProperties {
+                            positionX: pdfScrollView.selEndDocX - pdfSelEndHandle.knobSz * 0.5
+                            positionY: pdfScrollView.selEndDocTopY
+                        }
+                        Container {
+                            background: Color.create("#00A8DF")
+                            preferredWidth: pdfSelEndHandle.stemW
+                            preferredHeight: pdfSelEndHandle.lineH + 2
+                            layoutProperties: AbsoluteLayoutProperties {
+                                positionX: pdfSelEndHandle.knobSz * 0.5 - pdfSelEndHandle.stemW * 0.5
+                                positionY: 0
+                            }
+                        }
+                        ImageView {
+                            imageSource: "asset:///icons/ic_sel_handle.png"
+                            preferredWidth: pdfSelEndHandle.knobSz
+                            preferredHeight: pdfSelEndHandle.knobSz
+                            scalingMethod: ScalingMethod.AspectFit
+                            layoutProperties: AbsoluteLayoutProperties {
+                                positionX: pdfSelEndHandle.knobOffX
+                                positionY: pdfSelEndHandle.lineH
+                            }
+                        }
                     }
                 }
             }
 
-            // Floating exit-zoom pill when inspecting a PDF page in Zoom Mode
+            // Transparent word-drag selection layer directly over original PDF page
             Container {
-                visible: bookManager.isPdf && !bookManager.isPdfReflow && bookManager.pdfZoomMode
-                horizontalAlignment: HorizontalAlignment.Right
-                verticalAlignment: VerticalAlignment.Bottom
-                rightMargin: bookManager.dp(14)
-                bottomMargin: bookManager.dp(56)
-                background: Color.create(bookManager.uiAccent)
-                topPadding: bookManager.dp(7)
-                bottomPadding: bookManager.dp(7)
-                leftPadding: bookManager.dp(12)
-                rightPadding: bookManager.dp(12)
+                id: pdfSelectTouchLayer
+                visible: bookManager.isPdf && !bookManager.isPdfReflow && pdfScrollView.selectModeActive
+                horizontalAlignment: HorizontalAlignment.Fill
+                verticalAlignment: VerticalAlignment.Fill
                 onTouch: {
-                    if (event.isUp()) {
-                        bookManager.exitPdfZoomMode();
+                    pdfScrollView.handleDirectSelectTouch(event);
+                }
+            }
+
+            // Floating EPUB-style Selection Bubble directly above/below selected PDF text
+            Container {
+                id: pdfSelectionOverlay
+                visible: bookManager.isPdf && !bookManager.isPdfReflow && pdfScrollView.selectModeActive && pdfScrollView.selectedPdfText.length > 0 && !pdfScrollView.bubbleSuppressedByDrag && !pdfScrollView.bubbleSuppressedByScroll
+                horizontalAlignment: HorizontalAlignment.Fill
+                verticalAlignment: VerticalAlignment.Fill
+                overlapTouchPolicy: OverlapTouchPolicy.Allow
+                layout: AbsoluteLayout {}
+
+                onVisibleChanged: {
+                    if (visible) {
+                        pdfBubbleFadeIn.play();
+                        pdfBubbleScaleIn.play();
                     }
                 }
 
-                Label {
-                    text: qsTr("1x · Cuộn liên tục") + Retranslate.onLanguageChanged
-                    textStyle.base: SystemDefaults.TextStyles.SmallText
-                    textStyle.fontWeight: FontWeight.Bold
-                    textStyle.color: Color.create("#111111")
+                Container {
+                    id: pdfSelectionBar
+                    background: Color.create("#D4A359")
+                    topPadding: 2
+                    bottomPadding: 2
+                    leftPadding: 2
+                    rightPadding: 2
+                    layout: DockLayout {}
+                    layoutProperties: AbsoluteLayoutProperties {
+                        positionX: pdfScrollView.bubbleScreenX
+                        positionY: pdfScrollView.bubbleScreenY
+                    }
+
+                    animations: [
+                        FadeTransition {
+                            id: pdfBubbleFadeIn
+                            fromOpacity: 0.0
+                            toOpacity: 1.0
+                            duration: 110
+                            easingCurve: StockCurve.CubicOut
+                        },
+                        ScaleTransition {
+                            id: pdfBubbleScaleIn
+                            fromX: 0.94
+                            toX: 1.0
+                            fromY: 0.94
+                            toY: 1.0
+                            duration: 110
+                            easingCurve: StockCurve.CubicOut
+                        }
+                    ]
+
+                    attachedObjects: [
+                        LayoutUpdateHandler {
+                            onLayoutFrameChanged: {
+                                if (layoutFrame.width > 10 && layoutFrame.height > 10) {
+                                    pdfScrollView.bubbleWidth = layoutFrame.width;
+                                    pdfScrollView.bubbleHeight = layoutFrame.height;
+                                    pdfScrollView.positionSelectionBubble();
+                                }
+                            }
+                        }
+                    ]
+
+                    Container {
+                        background: Color.create("#121212")
+                        preferredHeight: bookManager.dp(42)
+                        layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
+
+                        // 1. Highlight
+                        Container {
+                            preferredHeight: bookManager.dp(42)
+                            leftPadding: bookManager.dp(11)
+                            rightPadding: bookManager.dp(11)
+                            layout: DockLayout {}
+                            background: Color.Transparent
+                            onTouch: {
+                                if (event.isDown()) {
+                                    background = Color.create("#A87932");
+                                } else if (event.isUp() || event.isCancel()) {
+                                    background = Color.Transparent;
+                                    if (event.isUp()) {
+                                        var txt = pdfScrollView.selectedPdfText;
+                                        if (txt.length > 0) {
+                                            var pg = pdfScrollView.selectPage;
+                                            var newHlId = bookManager.addHighlight(txt, "", "yellow", pg - 1, qsTr("Trang %1").arg(pg));
+                                            pdfScrollView.exitDirectSelect();
+                                            pdfScrollView.refreshPdfHighlights();
+                                            readerPage.getHighlightNoteSheet().openForHighlight(newHlId, txt, "", "yellow");
+                                        }
+                                    }
+                                }
+                            }
+                            ImageView {
+                                horizontalAlignment: HorizontalAlignment.Center
+                                verticalAlignment: VerticalAlignment.Center
+                                preferredWidth: bookManager.dp(20)
+                                preferredHeight: bookManager.dp(20)
+                                imageSource: "asset:///icons/ic_highlight.png"
+                            }
+                        }
+
+                        Container { preferredWidth: 1; verticalAlignment: VerticalAlignment.Fill; background: Color.create("#2A251E") }
+
+                        // 2. Speak (TTS)
+                        Container {
+                            preferredHeight: bookManager.dp(42)
+                            leftPadding: bookManager.dp(11)
+                            rightPadding: bookManager.dp(11)
+                            layout: DockLayout {}
+                            background: Color.Transparent
+                            onTouch: {
+                                if (event.isDown()) {
+                                    background = Color.create("#A87932");
+                                } else if (event.isUp() || event.isCancel()) {
+                                    background = Color.Transparent;
+                                    if (event.isUp()) {
+                                        var txt = pdfScrollView.selectedPdfText;
+                                        if (txt.length > 0) {
+                                            pdfScrollView.exitDirectSelect();
+                                            ttsManager.startWithText(txt, "", false);
+                                        }
+                                    }
+                                }
+                            }
+                            ImageView {
+                                horizontalAlignment: HorizontalAlignment.Center
+                                verticalAlignment: VerticalAlignment.Center
+                                preferredWidth: bookManager.dp(20)
+                                preferredHeight: bookManager.dp(20)
+                                imageSource: "asset:///icons/ic_tts.png"
+                            }
+                        }
+
+                        Container { preferredWidth: 1; verticalAlignment: VerticalAlignment.Fill; background: Color.create("#2A251E") }
+
+                        // 3. Copy
+                        Container {
+                            preferredHeight: bookManager.dp(42)
+                            leftPadding: bookManager.dp(11)
+                            rightPadding: bookManager.dp(11)
+                            layout: DockLayout {}
+                            background: Color.Transparent
+                            onTouch: {
+                                if (event.isDown()) {
+                                    background = Color.create("#A87932");
+                                } else if (event.isUp() || event.isCancel()) {
+                                    background = Color.Transparent;
+                                    if (event.isUp()) {
+                                        var txt = pdfScrollView.selectedPdfText;
+                                        if (txt.length > 0) {
+                                            bookManager.copyText(txt);
+                                            pdfScrollView.exitDirectSelect();
+                                            readerToast.body = qsTr("Đã sao chép vào bộ nhớ tạm") + Retranslate.onLanguageChanged;
+                                            readerToast.show();
+                                        }
+                                    }
+                                }
+                            }
+                            ImageView {
+                                horizontalAlignment: HorizontalAlignment.Center
+                                verticalAlignment: VerticalAlignment.Center
+                                preferredWidth: bookManager.dp(20)
+                                preferredHeight: bookManager.dp(20)
+                                imageSource: "asset:///icons/ic_copy.png"
+                            }
+                        }
+
+                        Container { preferredWidth: 1; verticalAlignment: VerticalAlignment.Fill; background: Color.create("#2A251E") }
+
+                        // 4. Dictionary
+                        Container {
+                            preferredHeight: bookManager.dp(42)
+                            leftPadding: bookManager.dp(11)
+                            rightPadding: bookManager.dp(11)
+                            layout: DockLayout {}
+                            background: Color.Transparent
+                            onTouch: {
+                                if (event.isDown()) {
+                                    background = Color.create("#A87932");
+                                } else if (event.isUp() || event.isCancel()) {
+                                    background = Color.Transparent;
+                                    if (event.isUp()) {
+                                        var txt = pdfScrollView.selectedPdfText;
+                                        if (txt.length > 0) {
+                                            pdfScrollView.exitDirectSelect();
+                                            readerPage.getDictSheet().openWithWord(txt);
+                                        }
+                                    }
+                                }
+                            }
+                            ImageView {
+                                horizontalAlignment: HorizontalAlignment.Center
+                                verticalAlignment: VerticalAlignment.Center
+                                preferredWidth: bookManager.dp(20)
+                                preferredHeight: bookManager.dp(20)
+                                imageSource: "asset:///icons/ic_book.png"
+                            }
+                        }
+
+                        Container { preferredWidth: 1; verticalAlignment: VerticalAlignment.Fill; background: Color.create("#2A251E") }
+
+                        // 5. Translate
+                        Container {
+                            preferredHeight: bookManager.dp(42)
+                            leftPadding: bookManager.dp(11)
+                            rightPadding: bookManager.dp(11)
+                            layout: DockLayout {}
+                            background: Color.Transparent
+                            onTouch: {
+                                if (event.isDown()) {
+                                    background = Color.create("#A87932");
+                                } else if (event.isUp() || event.isCancel()) {
+                                    background = Color.Transparent;
+                                    if (event.isUp()) {
+                                        var txt = pdfScrollView.selectedPdfText;
+                                        if (txt.length > 0) {
+                                            pdfScrollView.exitDirectSelect();
+                                            readerPage.getDictSheet().openWithSentence(txt);
+                                        }
+                                    }
+                                }
+                            }
+                            ImageView {
+                                horizontalAlignment: HorizontalAlignment.Center
+                                verticalAlignment: VerticalAlignment.Center
+                                preferredWidth: bookManager.dp(20)
+                                preferredHeight: bookManager.dp(20)
+                                imageSource: "asset:///icons/ic_translate.png"
+                            }
+                        }
+
+                        Container { preferredWidth: 1; verticalAlignment: VerticalAlignment.Fill; background: Color.create("#2A251E") }
+
+                        // 6. Search
+                        Container {
+                            preferredHeight: bookManager.dp(42)
+                            leftPadding: bookManager.dp(11)
+                            rightPadding: bookManager.dp(11)
+                            layout: DockLayout {}
+                            background: Color.Transparent
+                            onTouch: {
+                                if (event.isDown()) {
+                                    background = Color.create("#A87932");
+                                } else if (event.isUp() || event.isCancel()) {
+                                    background = Color.Transparent;
+                                    if (event.isUp()) {
+                                        var txt = pdfScrollView.selectedPdfText;
+                                        if (txt.length > 0) {
+                                            pdfScrollView.exitDirectSelect();
+                                            readerPage.openSearchOverlay(txt);
+                                        }
+                                    }
+                                }
+                            }
+                            ImageView {
+                                horizontalAlignment: HorizontalAlignment.Center
+                                verticalAlignment: VerticalAlignment.Center
+                                preferredWidth: bookManager.dp(20)
+                                preferredHeight: bookManager.dp(20)
+                                imageSource: "asset:///icons/ic_search.png"
+                            }
+                        }
+
+                        Container { preferredWidth: 1; verticalAlignment: VerticalAlignment.Fill; background: Color.create("#2A251E") }
+
+                        // 7. Re-run Offline Vietnamese OCR on this page image
+                        Container {
+                            preferredHeight: bookManager.dp(42)
+                            leftPadding: bookManager.dp(10)
+                            rightPadding: bookManager.dp(10)
+                            layout: DockLayout {}
+                            background: Color.Transparent
+                            onTouch: {
+                                if (event.isDown()) {
+                                    background = Color.create("#A87932");
+                                } else if (event.isUp() || event.isCancel()) {
+                                    background = Color.Transparent;
+                                    if (event.isUp() && !bookManager.pdfOcrBusy) {
+                                        readerToast.body = qsTr("Đang nhận diện OCR tiếng Việt...") + Retranslate.onLanguageChanged;
+                                        readerToast.show();
+                                        bookManager.runPdfOcrOnPage(pdfScrollView.selectPage, true);
+                                    }
+                                }
+                            }
+                            ImageView {
+                                horizontalAlignment: HorizontalAlignment.Center
+                                verticalAlignment: VerticalAlignment.Center
+                                preferredWidth: bookManager.dp(20)
+                                preferredHeight: bookManager.dp(20)
+                                imageSource: "asset:///icons/ic_ocr_scan.png"
+                            }
+                        }
+
+                        Container { preferredWidth: 1; verticalAlignment: VerticalAlignment.Fill; background: Color.create("#2A251E") }
+
+                        // 8. Close
+                        Container {
+                            preferredHeight: bookManager.dp(42)
+                            leftPadding: bookManager.dp(11)
+                            rightPadding: bookManager.dp(11)
+                            layout: DockLayout {}
+                            background: Color.Transparent
+                            onTouch: {
+                                if (event.isDown()) {
+                                    background = Color.create("#A87932");
+                                } else if (event.isUp() || event.isCancel()) {
+                                    background = Color.Transparent;
+                                    if (event.isUp()) {
+                                        pdfScrollView.exitDirectSelect();
+                                    }
+                                }
+                            }
+                            Label {
+                                horizontalAlignment: HorizontalAlignment.Center
+                                verticalAlignment: VerticalAlignment.Center
+                                text: "✕"
+                                textStyle.base: SystemDefaults.TextStyles.SmallText
+                                textStyle.fontWeight: FontWeight.Bold
+                                textStyle.color: Color.create("#E8ECF2")
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Inline Top-Edge Search Overlay with Snippet + Chapter/Page Context
+            Container {
+                id: readerSearchOverlay
+                visible: readerPage.searchOverlayOpen
+                horizontalAlignment: HorizontalAlignment.Fill
+                verticalAlignment: VerticalAlignment.Top
+                background: Color.create(bookManager.uiCard)
+                layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
+                property real rowHeightPx: bookManager.dp(82)
+
+                // 1. Top Search Bar: Input + Match Count + Up/Down + Close
+                Container {
+                    horizontalAlignment: HorizontalAlignment.Fill
+                    topPadding: bookManager.dp(6)
+                    bottomPadding: bookManager.dp(6)
+                    leftPadding: bookManager.dp(10)
+                    rightPadding: bookManager.dp(8)
+                    layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
+
+                    ImageView {
+                        preferredWidth: bookManager.dp(20)
+                        preferredHeight: bookManager.dp(20)
+                        rightMargin: bookManager.dp(6)
+                        verticalAlignment: VerticalAlignment.Center
+                        scalingMethod: ScalingMethod.AspectFit
+                        imageSource: bookManager.appTheme === "dark" ? "asset:///icons/ic_search.png" : "asset:///icons/ic_search_dark.png"
+                    }
+
+                    TextField {
+                        id: overlaySearchField
+                        verticalAlignment: VerticalAlignment.Center
+                        layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
+                        hintText: qsTr("Nhập từ khóa tìm kiếm...") + Retranslate.onLanguageChanged
+                        clearButtonVisible: true
+                        input.submitKey: SubmitKey.Search
+                        input.onSubmitted: {
+                            overlaySearchDebounceTimer.stop();
+                            var q = overlaySearchField.text.trim();
+                            if (q === readerPage.activeOverlaySearchTerm && overlayResultsModel.size() > 0) {
+                                readerPage.searchMoveSelection(+1);
+                            } else {
+                                readerPage.executeOverlaySearch();
+                            }
+                        }
+                        onTextChanging: {
+                            if (readerPage.searchOverlayOpen) {
+                                overlaySearchDebounceTimer.restart();
+                            }
+                        }
+                        eventHandlers: [
+                            TrackpadHandler {
+                                consumeTrackpadEvents: ConsumeTrackpadEvent.None
+                                onTrackpad: {
+                                    if (event.isMove() && Math.abs(event.deltaY) >= Math.abs(event.deltaX)) {
+                                        readerPage.handleTrackpad(event);
+                                    }
+                                }
+                            },
+                            NavigationHandler {
+                                consumeNavigationEvents: ConsumeNavigationEvent.None
+                                onNavigation: {
+                                    if (event.navigationEventType >= 2) {
+                                        readerPage.handleNavigation(event);
+                                    }
+                                }
+                            }
+                        ]
+                    }
+
+                    Label {
+                        visible: !bookManager.isSearching && overlayResultsModel.size() > 0
+                        verticalAlignment: VerticalAlignment.Center
+                        leftMargin: bookManager.dp(6)
+                        rightMargin: bookManager.dp(4)
+                        text: (readerPage.selectedSearchResultIdx >= 0 ? (readerPage.selectedSearchResultIdx + 1) : 1) + "/" + overlayResultsModel.size()
+                        textStyle.base: SystemDefaults.TextStyles.SmallText
+                        textStyle.fontWeight: FontWeight.W500
+                        textStyle.color: Color.create(bookManager.uiAccent)
+                    }
+
+                    Container {
+                        preferredWidth: bookManager.dp(54)
+                        minWidth: bookManager.dp(50)
+                        preferredHeight: bookManager.dp(50)
+                        minHeight: bookManager.dp(48)
+                        leftMargin: bookManager.dp(4)
+                        verticalAlignment: VerticalAlignment.Center
+                        focusPolicy: FocusPolicy.Touch
+                        layout: DockLayout {}
+                        background: Color.create(bookManager.uiSurface)
+                        onTouch: {
+                            if (event.isUp()) {
+                                readerPage.searchMoveSelection(-1);
+                            }
+                        }
+                        Label {
+                            horizontalAlignment: HorizontalAlignment.Center
+                            verticalAlignment: VerticalAlignment.Center
+                            text: "▲"
+                            textStyle.base: SystemDefaults.TextStyles.BodyText
+                            textStyle.fontWeight: FontWeight.Bold
+                            textStyle.color: Color.create(bookManager.uiInk)
+                        }
+                    }
+
+                    Container {
+                        preferredWidth: bookManager.dp(54)
+                        minWidth: bookManager.dp(50)
+                        preferredHeight: bookManager.dp(50)
+                        minHeight: bookManager.dp(48)
+                        leftMargin: bookManager.dp(6)
+                        verticalAlignment: VerticalAlignment.Center
+                        focusPolicy: FocusPolicy.Touch
+                        layout: DockLayout {}
+                        background: Color.create(bookManager.uiSurface)
+                        onTouch: {
+                            if (event.isUp()) {
+                                readerPage.searchMoveSelection(+1);
+                            }
+                        }
+                        Label {
+                            horizontalAlignment: HorizontalAlignment.Center
+                            verticalAlignment: VerticalAlignment.Center
+                            text: "▼"
+                            textStyle.base: SystemDefaults.TextStyles.BodyText
+                            textStyle.fontWeight: FontWeight.Bold
+                            textStyle.color: Color.create(bookManager.uiInk)
+                        }
+                    }
+
+                    Container {
+                        preferredWidth: bookManager.dp(54)
+                        minWidth: bookManager.dp(50)
+                        preferredHeight: bookManager.dp(50)
+                        minHeight: bookManager.dp(48)
+                        leftMargin: bookManager.dp(6)
+                        verticalAlignment: VerticalAlignment.Center
+                        focusPolicy: FocusPolicy.Touch
+                        layout: DockLayout {}
+                        background: Color.create(bookManager.uiSurface)
+                        onTouch: {
+                            if (event.isUp()) {
+                                readerPage.closeSearchOverlay();
+                            }
+                        }
+                        Label {
+                            horizontalAlignment: HorizontalAlignment.Center
+                            verticalAlignment: VerticalAlignment.Center
+                            text: "✕"
+                            textStyle.base: SystemDefaults.TextStyles.BodyText
+                            textStyle.fontWeight: FontWeight.Bold
+                            textStyle.color: Color.create(bookManager.uiInk)
+                        }
+                    }
+                }
+
+                // 2. Searching Progress Indicator (full-book results shown directly below)
+                Container {
+                    visible: bookManager.isSearching
+                    horizontalAlignment: HorizontalAlignment.Fill
+                    leftPadding: bookManager.dp(10)
+                    rightPadding: bookManager.dp(10)
+                    bottomPadding: bookManager.dp(6)
+                    layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
+
+                    ActivityIndicator {
+                        visible: bookManager.isSearching
+                        running: bookManager.isSearching
+                        verticalAlignment: VerticalAlignment.Center
+                        preferredWidth: bookManager.dp(20)
+                        preferredHeight: bookManager.dp(20)
+                        onVisibleChanged: { if (visible) start(); else stop(); }
+                    }
+
+                    Label {
+                        leftMargin: bookManager.dp(6)
+                        verticalAlignment: VerticalAlignment.Center
+                        text: qsTr("Đang tìm kiếm trong sách...") + Retranslate.onLanguageChanged
+                        textStyle.base: SystemDefaults.TextStyles.SmallText
+                        textStyle.color: Color.create(bookManager.uiMuted)
+                    }
+                }
+
+                Container {
+                    horizontalAlignment: HorizontalAlignment.Fill
+                    preferredHeight: 1
+                    background: Color.create(bookManager.uiHairline)
+                }
+
+                // 3. Dropdown Results Box (context snippet before/after match + chapter & page)
+                ListView {
+                    id: overlayResultsList
+                    visible: !bookManager.isSearching && overlayResultsModel.size() > 0
+                    focusPolicy: FocusPolicy.Touch
+                    horizontalAlignment: HorizontalAlignment.Fill
+                    preferredHeight: Math.min(4, overlayResultsModel.size()) * readerSearchOverlay.rowHeightPx
+                    maxHeight: 4 * readerSearchOverlay.rowHeightPx
+                    snapMode: SnapMode.None
+
+                    function itemType(data, indexPath) {
+                        return "item";
+                    }
+
+                    dataModel: ArrayDataModel {
+                        id: overlayResultsModel
+                    }
+
+                    listItemComponents: [
+                        ListItemComponent {
+                            type: "item"
+                            CustomListItem {
+                                dividerVisible: false
+                                highlightAppearance: HighlightAppearance.Full
+
+                                Container {
+                                    horizontalAlignment: HorizontalAlignment.Fill
+                                    preferredHeight: bookManager.dp(82)
+                                    background: ListItemData.isSelected
+                                                ? (bookManager.appTheme === "dark" ? Color.create("#2C2418") : Color.create("#E6DAC3"))
+                                                : Color.create(bookManager.uiBg)
+                                    layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
+
+                                    Container {
+                                        horizontalAlignment: HorizontalAlignment.Fill
+                                        layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
+                                        layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
+
+                                        Container {
+                                            preferredWidth: bookManager.dp(4)
+                                            verticalAlignment: VerticalAlignment.Fill
+                                            background: ListItemData.isSelected ? Color.create(bookManager.uiAccent) : Color.Transparent
+                                        }
+
+                                        Container {
+                                            layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
+                                            verticalAlignment: VerticalAlignment.Center
+                                            leftPadding: bookManager.dp(10)
+                                            rightPadding: bookManager.dp(12)
+                                            topPadding: bookManager.dp(4)
+                                            bottomPadding: bookManager.dp(4)
+                                            layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
+
+                                            Container {
+                                                horizontalAlignment: HorizontalAlignment.Fill
+                                                layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
+
+                                                Label {
+                                                    layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
+                                                    text: ListItemData.chapterTitle ? ListItemData.chapterTitle : ""
+                                                    textStyle.base: SystemDefaults.TextStyles.SmallText
+                                                    textStyle.fontWeight: FontWeight.W500
+                                                    textStyle.color: ListItemData.isSelected ? Color.create(bookManager.uiAccent) : Color.create(bookManager.uiMuted)
+                                                    autoSize.maxLineCount: 1
+                                                }
+
+                                                Label {
+                                                    leftMargin: bookManager.dp(8)
+                                                    text: (ListItemData.pageDisplay ? (ListItemData.pageDisplay + " • ") : "") + (ListItemData.rowDisplayNum ? ("#" + ListItemData.rowDisplayNum) : "")
+                                                    textStyle.base: SystemDefaults.TextStyles.SmallText
+                                                    textStyle.color: ListItemData.isSelected ? Color.create(bookManager.uiAccent) : Color.create(bookManager.uiMuted)
+                                                }
+                                            }
+
+                                            Label {
+                                                topMargin: bookManager.dp(2)
+                                                text: ListItemData.snippet ? ListItemData.snippet : ""
+                                                textFormat: TextFormat.Html
+                                                textStyle.base: SystemDefaults.TextStyles.SmallText
+                                                textStyle.color: ListItemData.isSelected ? Color.create(bookManager.uiInk) : Color.create(bookManager.uiMuted)
+                                                multiline: true
+                                                autoSize.maxLineCount: 2
+                                            }
+                                        }
+                                    }
+
+                                    Container {
+                                        horizontalAlignment: HorizontalAlignment.Fill
+                                        preferredHeight: 1
+                                        background: Color.create(bookManager.uiHairline)
+                                    }
+                                }
+                            }
+                        }
+                    ]
+
+                    onTriggered: {
+                        readerPage.selectOverlayResult(indexPath[0]);
+                    }
+                }
+
+                // 4. Compact Empty State Banner
+                Container {
+                    visible: !bookManager.isSearching && overlayResultsModel.size() === 0 && readerPage.activeOverlaySearchTerm.length > 0
+                    horizontalAlignment: HorizontalAlignment.Fill
+                    topPadding: bookManager.dp(10)
+                    bottomPadding: bookManager.dp(10)
+                    leftPadding: bookManager.dp(12)
+                    rightPadding: bookManager.dp(12)
+                    background: Color.create(bookManager.uiBg)
+
+                    Label {
+                        horizontalAlignment: HorizontalAlignment.Center
+                        text: qsTr("Không tìm thấy kết quả nào trong sách.") + Retranslate.onLanguageChanged
+                        textStyle.base: SystemDefaults.TextStyles.SmallText
+                        textStyle.color: Color.create(bookManager.uiMuted)
+                    }
+                }
+
+                Container {
+                    horizontalAlignment: HorizontalAlignment.Fill
+                    preferredHeight: 2
+                    background: Color.create(bookManager.uiAccent)
                 }
             }
 
@@ -1144,7 +2726,7 @@ Page {
                         }
                     ]
                     maxHeight: bookManager.dp(440)
-                    background: bookManager.theme === "dark" ? Color.create("#181512") :
+                    background: bookManager.theme === "dark" ? Color.create("#121212") :
                                 (bookManager.theme === "sepia" ? Color.create("#F4ECD8") : Color.create("#FFFFFF"))
                     topPadding: bookManager.dp(16)
                     bottomPadding: bookManager.dp(16)
@@ -1232,7 +2814,7 @@ Page {
                 overlapTouchPolicy: OverlapTouchPolicy.Allow
             }
 
-            // KEYBOARD SHORTCUTS HELP OVERLAY (?)
+            // KEYBOARD SHORTCUTS HELP OVERLAY (O)
             Container {
                 id: shortcutsOverlay
                 visible: readerPage.showShortcutsHelp
@@ -1266,7 +2848,7 @@ Page {
                     Label {
                         topMargin: bookManager.dp(10)
                         multiline: true
-                        text: qsTr("Space / Backspace: Trang sau / trước (hoặc TTS)\nJ / K: Trang sau / trước · N / P: Chương sau / trước\nT / B: Đầu / Cuối sách · U: Quay lại · Enter: Toàn màn hình\nZ / X: Tăng / giảm cỡ chữ · D: Đổi màu nền\nC / R / V: Cuộn / Reading Ruler / Bionic Reading\nG / F / M / H: Mục lục / Tìm / Đánh dấu / Ghi chú\nL / A / I / S: Từ điển / Đọc TTS / Thông tin / Cài đặt\nW / Q: PDF Reflow / Khóa cuộn ngang PDF · O: Bảng này") + Retranslate.onLanguageChanged
+                        text: qsTr("Space / Backspace: Trang sau / trước (hoặc TTS)\nN / P: Chương sau / trước · T / B: Đầu / Cuối\nU: Quay lại vị trí trước · Enter: Toàn màn hình\nZ / X: Tăng / giảm cỡ chữ · D: Đổi màu nền\nG / F / M / H: Mục lục / Tìm / Đánh dấu / Ghi chú\nL / A: Từ điển / Đọc TTS · O: Bảng này") + Retranslate.onLanguageChanged
                         textStyle.base: SystemDefaults.TextStyles.SmallText
                         textStyle.color: Color.create(bookManager.uiInk)
                     }
@@ -1355,7 +2937,7 @@ Page {
 
                         Label {
                             bottomMargin: bookManager.dp(6)
-                            text: qsTr("CHẾ ĐỘ ĐỌC") + Retranslate.onLanguageChanged
+                            text: qsTr("CHUYỂN TRANG") + Retranslate.onLanguageChanged
                             textStyle.base: SystemDefaults.TextStyles.SmallText
                             textStyle.fontWeight: FontWeight.W500
                             textStyle.color: Color.create(bookManager.uiMuted)
@@ -1368,11 +2950,11 @@ Page {
                                 if (!layoutPickerOverlay.isSyncingHud && selectedValue && selectedValue !== bookManager.readingMode) { bookManager.setReadingMode(selectedValue); }
                             }
                             Option { text: qsTr("Lật trang") + Retranslate.onLanguageChanged; value: "paged"; selected: bookManager.readingMode === "paged" }
-                            Option { text: qsTr("Cuộn") + Retranslate.onLanguageChanged; value: "scroll"; selected: bookManager.readingMode === "scroll" }
+                            Option { text: qsTr("Liên tục") + Retranslate.onLanguageChanged; value: "scroll"; selected: bookManager.readingMode === "scroll" }
                         }
                         Label {
                             bottomMargin: bookManager.dp(6)
-                            text: qsTr("SỐ CỘT") + Retranslate.onLanguageChanged
+                            text: qsTr("BỐ CỤC CỘT") + Retranslate.onLanguageChanged
                             textStyle.base: SystemDefaults.TextStyles.SmallText
                             textStyle.fontWeight: FontWeight.W500
                             textStyle.color: Color.create(bookManager.uiMuted)
@@ -1576,7 +3158,7 @@ Page {
                                 ]
                                 Container {
                                     horizontalAlignment: HorizontalAlignment.Fill
-                                    background: Color.create("#0E0C0A")
+                                    background: Color.create("#000000")
                                     topPadding: bookManager.dp(12)
                                     bottomPadding: bookManager.dp(12)
                                     layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
@@ -1695,333 +3277,139 @@ Page {
 
             Container {
                 horizontalAlignment: HorizontalAlignment.Fill
-                background: bookManager.theme === "dark" ? Color.create("#181512") :
-                            (bookManager.theme === "sepia" ? Color.create("#EADEC3") : Color.create("#F4EFE6"))
+                background: bookManager.theme === "dark" ? Color.create("#121212") :
+                            (bookManager.theme === "sepia" ? Color.create("#EADEC3") : Color.create("#FFFFFF"))
                 topPadding: bookManager.dp(8)
                 bottomPadding: bookManager.dp(8)
                 leftPadding: bookManager.dp(10)
                 rightPadding: bookManager.dp(10)
-                layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
+                layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
 
-                // Row 1: Sentence status + Uniform Settings & Close buttons
+                // Sentence preview & compact status on the left
                 Container {
-                    horizontalAlignment: HorizontalAlignment.Fill
-                    layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
+                    layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
+                    verticalAlignment: VerticalAlignment.Center
+                    layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
 
-                    Container {
-                        layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
-                        verticalAlignment: VerticalAlignment.Center
-                        layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
-
-                        Label {
-                            text: ttsManager.loading ?
-                                  (qsTr("Đang tải dữ liệu...") + Retranslate.onLanguageChanged) :
-                                  (ttsManager.currentSentenceText !== "" ? ("\"" + ttsManager.currentSentenceText + "\"") : qsTr("Libris TTS"))
-                            textStyle.base: (bookManager.isPdf && !bookManager.isPdfReflow) ? SystemDefaults.TextStyles.BodyText : SystemDefaults.TextStyles.SmallText
-                            textStyle.color: ttsManager.loading ? Color.create(bookManager.uiAccent) :
-                                            (bookManager.theme === "dark" ? Color.create("#F5EFE6") :
-                                             (bookManager.theme === "sepia" ? Color.create("#3E2D1D") : Color.create("#1C1916")))
-                            textStyle.fontStyle: (bookManager.isPdf && !bookManager.isPdfReflow) ? FontStyle.Normal : FontStyle.Italic
-                            multiline: (bookManager.isPdf && !bookManager.isPdfReflow)
-                            autoSize.maxLineCount: (bookManager.isPdf && !bookManager.isPdfReflow) ? 5 : 1
-                        }
-
-                        Label {
-                            topMargin: bookManager.dp(2)
-                            text: ((bookManager.isPdf && !bookManager.isPdfReflow) ? (qsTr("Trang %1/%2").replace("%1", bookManager.currentChapterIndex).replace("%2", Math.max(1, bookManager.totalChapters)) + " • ") : "") +
-                                  (ttsManager.ttsProvider === "gemini" ?
-                                   (ttsManager.geminiVoice + " • " + ttsManager.geminiModel) :
-                                   ttsManager.ttsProvider === "espeak" ? ttsManager.voiceDisplayName :
-                                   (ttsManager.voiceDisplayName !== "" ? ttsManager.voiceDisplayName : (bookManager.language === "en" ? "Google Translate" : "Google Dịch"))) +
-                                  " (" + (ttsManager.currentSentenceIndex + 1) + "/" + ttsManager.totalSentences + ")" +
-                                  (ttsManager.isSleepTimerActive ? (" • ⏱ " + ttsManager.sleepTimerDisplayStr) : "")
-                            textStyle.base: SystemDefaults.TextStyles.SmallText
-                            textStyle.color: bookManager.theme === "dark" ? Color.create("#9C9488") :
-                                             (bookManager.theme === "sepia" ? Color.create("#665544") : Color.create("#635B51"))
-                            autoSize.maxLineCount: 1
-                        }
+                    Label {
+                        text: ttsManager.loading ?
+                              (qsTr("Đang tải dữ liệu...") + Retranslate.onLanguageChanged) :
+                              (ttsManager.currentSentenceText !== "" ? ("\"" + ttsManager.currentSentenceText + "\"") : qsTr("Libris TTS"))
+                        textStyle.base: (bookManager.isPdf && !bookManager.isPdfReflow) ? SystemDefaults.TextStyles.BodyText : SystemDefaults.TextStyles.SmallText
+                        textStyle.color: ttsManager.loading ? Color.create(bookManager.uiAccent) :
+                                        (bookManager.theme === "dark" ? Color.create("#F5EFE6") :
+                                         (bookManager.theme === "sepia" ? Color.create("#3E2D1D") : Color.create("#1C1916")))
+                        textStyle.fontStyle: (bookManager.isPdf && !bookManager.isPdfReflow) ? FontStyle.Normal : FontStyle.Italic
+                        multiline: true
+                        autoSize.maxLineCount: (bookManager.isPdf && !bookManager.isPdfReflow) ? 4 : 2
                     }
 
-                    Button {
-                        visible: bookManager.isPdf && !bookManager.isPdfReflow
-                        verticalAlignment: VerticalAlignment.Center
-                        leftMargin: bookManager.dp(6)
-                        preferredHeight: bookManager.dp(40)
-                        text: qsTr("OCR") + Retranslate.onLanguageChanged
-                        onClicked: {
-                            pdfOcrTextSheet.openForPage(bookManager.currentChapterIndex);
-                        }
-                    }
-
-                    Button {
-                        accessibility.name: qsTr("Cài đặt") + Retranslate.onLanguageChanged
-                        verticalAlignment: VerticalAlignment.Center
-                        leftMargin: bookManager.dp(8)
-                        preferredWidth: bookManager.dp(46)
-                        preferredHeight: bookManager.dp(40)
-                        imageSource: bookManager.appTheme === "dark" ?
-                                     "asset:///icons/ic_settings.png" : "asset:///icons/ic_settings_dark.png"
-                        onClicked: {
-                            settingsSheet.openToTts();
-                        }
-                    }
-
-                    Button {
-                        verticalAlignment: VerticalAlignment.Center
-                        leftMargin: bookManager.dp(6)
-                        preferredHeight: bookManager.dp(40)
-                        text: qsTr("Đóng") + Retranslate.onLanguageChanged
-                        onClicked: {
-                            ttsManager.stop();
-                        }
+                    Label {
+                        topMargin: bookManager.dp(2)
+                        text: ((bookManager.isPdf && !bookManager.isPdfReflow) ? (qsTr("Trang %1/%2").replace("%1", bookManager.currentChapterIndex).replace("%2", Math.max(1, bookManager.totalChapters)) + " • ") : "") +
+                              (ttsManager.ttsProvider === "gemini" ?
+                               (ttsManager.geminiVoice + " • " + ttsManager.geminiModel) :
+                               ttsManager.ttsProvider === "espeak" ? ttsManager.voiceDisplayName :
+                               (ttsManager.voiceDisplayName !== "" ? ttsManager.voiceDisplayName : (bookManager.language === "en" ? "Google Translate" : "Google Dịch"))) +
+                              " (" + (ttsManager.currentSentenceIndex + 1) + "/" + ttsManager.totalSentences + ")" +
+                              (ttsManager.isSleepTimerActive ? (" • ⏱ " + ttsManager.sleepTimerDisplayStr) : "")
+                        textStyle.base: SystemDefaults.TextStyles.SmallText
+                        textStyle.color: bookManager.theme === "dark" ? Color.create("#9C9488") :
+                                         (bookManager.theme === "sepia" ? Color.create("#665544") : Color.create("#635B51"))
+                        autoSize.maxLineCount: 1
                     }
                 }
 
-                Container {
-                    horizontalAlignment: HorizontalAlignment.Fill
-                    preferredHeight: 1
-                    topMargin: bookManager.dp(7)
-                    bottomMargin: bookManager.dp(7)
-                    background: Color.create(bookManager.uiHairline)
-                }
-
-                // Row 2: Symmetrical Transport Controls (Prev, Play/Pause, Next, Sleep Timer)
-                Container {
-                    horizontalAlignment: HorizontalAlignment.Fill
-                    layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
-
-                    Button {
-                        accessibility.name: qsTr("Trước") + Retranslate.onLanguageChanged
-                        layoutProperties: StackLayoutProperties { spaceQuota: 0.75 }
-                        verticalAlignment: VerticalAlignment.Center
-                        preferredHeight: bookManager.dp(44)
-                        imageSource: bookManager.appTheme === "dark" ?
-                                     "asset:///icons/ic_previous.png" : "asset:///icons/ic_previous_dark.png"
-                        onClicked: {
-                            ttsManager.prevSentence();
-                        }
-                    }
-
-                    Button {
-                        layoutProperties: StackLayoutProperties { spaceQuota: 1.5 }
-                        verticalAlignment: VerticalAlignment.Center
-                        leftMargin: bookManager.dp(6)
-                        preferredHeight: bookManager.dp(44)
-                        text: (ttsManager.playing ? qsTr("Tạm dừng") : qsTr("Phát tiếp")) + Retranslate.onLanguageChanged
-                        appearance: ControlAppearance.Primary
-                        onClicked: {
-                            ttsManager.togglePlayPause();
-                        }
-                    }
-
-                    Button {
-                        accessibility.name: qsTr("Tiếp") + Retranslate.onLanguageChanged
-                        layoutProperties: StackLayoutProperties { spaceQuota: 0.75 }
-                        verticalAlignment: VerticalAlignment.Center
-                        leftMargin: bookManager.dp(6)
-                        preferredHeight: bookManager.dp(44)
-                        imageSource: bookManager.appTheme === "dark" ?
-                                     "asset:///icons/ic_next.png" : "asset:///icons/ic_next_dark.png"
-                        onClicked: {
-                            ttsManager.nextSentence();
-                        }
-                    }
-
-                    Button {
-                        layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
-                        verticalAlignment: VerticalAlignment.Center
-                        leftMargin: bookManager.dp(6)
-                        preferredHeight: bookManager.dp(44)
-                        appearance: ttsManager.isSleepTimerActive ? ControlAppearance.Primary : ControlAppearance.Default
-                        text: ttsManager.isSleepTimerActive ? ("⏱ " + ttsManager.sleepTimerDisplayStr) : (qsTr("Hẹn giờ") + Retranslate.onLanguageChanged)
-                        onClicked: {
-                            ttsManager.cycleSleepTimer();
-                            readerToast.body = ttsManager.sleepAtChapterEnd ?
-                                               (qsTr("Hẹn giờ: Dừng khi hết chương") + Retranslate.onLanguageChanged) :
-                                               (ttsManager.isSleepTimerActive ?
-                                                (qsTr("Hẹn giờ tắt: ") + ttsManager.sleepTimerMinutes + qsTr(" phút") + Retranslate.onLanguageChanged) :
-                                                (qsTr("Đã tắt hẹn giờ") + Retranslate.onLanguageChanged));
-                            readerToast.show();
-                        }
+                Button {
+                    visible: bookManager.isPdf && !bookManager.isPdfReflow
+                    verticalAlignment: VerticalAlignment.Center
+                    leftMargin: bookManager.dp(6)
+                    preferredHeight: bookManager.dp(42)
+                    text: qsTr("OCR") + Retranslate.onLanguageChanged
+                    onClicked: {
+                        readerPage.getPdfOcrTextSheet().openForPage(bookManager.currentChapterIndex);
                     }
                 }
 
-                // Row 3: Flush Equal-Width Quick Settings Chips (Speed, Source, Mode, Voice)
-                Container {
-                    topMargin: bookManager.dp(6)
-                    horizontalAlignment: HorizontalAlignment.Fill
-                    layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
-
-                    Container {
-                        layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
-                        preferredHeight: bookManager.dp(38)
-                        background: Color.create(bookManager.uiSurface)
-                        layout: DockLayout {}
-                        onTouch: {
-                            if (event.isUp()) {
-                                var steps = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
-                                var cur = ttsManager.speed;
-                                var next = steps[0];
-                                for (var i = 0; i < steps.length; ++i) {
-                                    if (steps[i] > cur + 0.01) { next = steps[i]; break; }
-                                }
-                                ttsManager.setSpeed(next);
-                            }
-                        }
-                        Label {
-                            horizontalAlignment: HorizontalAlignment.Center
-                            verticalAlignment: VerticalAlignment.Center
-                            text: ttsManager.speed.toFixed(2).replace(/0$/, "") + "x"
-                            textStyle.base: SystemDefaults.TextStyles.SmallText
-                            textStyle.fontWeight: FontWeight.Bold
-                            textStyle.color: Color.create(bookManager.uiAccent)
-                            autoSize.maxLineCount: 1
-                        }
-                    }
-
-                    Container {
-                        layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
-                        leftMargin: bookManager.dp(6)
-                        preferredHeight: bookManager.dp(38)
-                        background: Color.create(bookManager.uiSurface)
-                        layout: DockLayout {}
-                        onTouch: {
-                            if (event.isUp()) {
-                                var nxt = ttsManager.ttsProvider === "google" ? "gemini" : (ttsManager.ttsProvider === "gemini" ? "espeak" : "google");
-                                ttsManager.setTtsProvider(nxt);
-                            }
-                        }
-                        Label {
-                            horizontalAlignment: HorizontalAlignment.Center
-                            verticalAlignment: VerticalAlignment.Center
-                            text: ttsManager.ttsProvider === "gemini" ? "Gemini" : (ttsManager.ttsProvider === "espeak" ? "eSpeak" : "Google")
-                            textStyle.base: SystemDefaults.TextStyles.SmallText
-                            textStyle.fontWeight: FontWeight.Bold
-                            textStyle.color: Color.create(bookManager.uiInk)
-                            autoSize.maxLineCount: 1
-                        }
-                    }
-
-                    Container {
-                        layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
-                        leftMargin: bookManager.dp(6)
-                        preferredHeight: bookManager.dp(38)
-                        background: Color.create(bookManager.uiSurface)
-                        layout: DockLayout {}
-                        onTouch: {
-                            if (event.isUp()) {
-                                ttsManager.toggleMode();
-                                readerToast.body = (ttsManager.ttsMode === "offline" ?
-                                                    qsTr("Chế độ ngoại tuyến: đọc âm thanh đã tải hoặc eSpeak-NG") :
-                                                    qsTr("Chế độ trực tuyến")) + Retranslate.onLanguageChanged;
-                                readerToast.show();
-                            }
-                        }
-                        Label {
-                            horizontalAlignment: HorizontalAlignment.Center
-                            verticalAlignment: VerticalAlignment.Center
-                            text: (ttsManager.ttsMode === "offline" ? qsTr("Ngoại tuyến") : qsTr("Trực tuyến")) + Retranslate.onLanguageChanged
-                            textStyle.base: SystemDefaults.TextStyles.SmallText
-                            textStyle.fontWeight: FontWeight.Bold
-                            textStyle.color: Color.create(bookManager.uiInk)
-                            autoSize.maxLineCount: 1
-                        }
-                    }
-
-                    Container {
-                        visible: ttsManager.ttsProvider === "espeak"
-                        layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
-                        leftMargin: bookManager.dp(6)
-                        preferredHeight: bookManager.dp(38)
-                        background: Color.create(bookManager.uiSurface)
-                        layout: DockLayout {}
-                        onTouch: {
-                            if (event.isUp()) {
-                                var v = ["std", "f3", "f4", "m1", "m3", "klatt", "Nguyen"];
-                                var i = v.indexOf(ttsManager.espeakVariant);
-                                ttsManager.setEspeakVariant(v[(i + 1) % v.length]);
-                            }
-                        }
-                        Label {
-                            horizontalAlignment: HorizontalAlignment.Center
-                            verticalAlignment: VerticalAlignment.Center
-                            text: ttsManager.espeakVariant
-                            textStyle.base: SystemDefaults.TextStyles.SmallText
-                            textStyle.fontWeight: FontWeight.Bold
-                            textStyle.color: Color.create(bookManager.uiInk)
-                            autoSize.maxLineCount: 1
-                        }
+                // Prev / Pause / Next directly beside preview text
+                Button {
+                    accessibility.name: qsTr("Trước") + Retranslate.onLanguageChanged
+                    verticalAlignment: VerticalAlignment.Center
+                    leftMargin: bookManager.dp(8)
+                    preferredWidth: bookManager.dp(44)
+                    minWidth: bookManager.dp(44)
+                    maxWidth: bookManager.dp(44)
+                    preferredHeight: bookManager.dp(42)
+                    imageSource: bookManager.theme === "dark" ?
+                                 "asset:///icons/ic_previous.png" :
+                                 (bookManager.theme === "sepia" ? "asset:///icons/ic_previous_sepia.png" : "asset:///icons/ic_previous_dark.png")
+                    onClicked: {
+                        ttsManager.prevSentence();
                     }
                 }
-            }
-        }
 
-        // In-Page Search Floating Navigation Bar
-        Container {
-            id: inPageSearchControlPanel
-            visible: searchSheet.inPageTotal > 0 && !ttsManager.active && !readerPage.fullscreenMode && !readerPage.showDisplayHud && !readerPage.showLayoutPopup && !readerPage.showFontPopup && !readerPage.showThemePopup
-            horizontalAlignment: HorizontalAlignment.Fill
-            background: bookManager.theme === "dark" ? Color.create("#181512") :
-                        (bookManager.theme === "sepia" ? Color.create("#EADEC3") : Color.create("#F4EFE6"))
-            topPadding: bookManager.dp(8)
-            bottomPadding: bookManager.dp(8)
-            leftPadding: bookManager.dp(12)
-            rightPadding: bookManager.dp(12)
-
-            layout: StackLayout {
-                orientation: LayoutOrientation.LeftToRight
-            }
-
-            ImageView {
-                verticalAlignment: VerticalAlignment.Center
-                preferredWidth: bookManager.dp(24)
-                preferredHeight: bookManager.dp(24)
-                scalingMethod: ScalingMethod.AspectFit
-                imageSource: bookManager.theme === "dark" ? "asset:///icons/ic_search.png" :
-                             (bookManager.theme === "sepia" ? "asset:///icons/ic_search_sepia.png" : "asset:///icons/ic_search_dark.png")
-            }
-
-            Label {
-                leftMargin: bookManager.dp(8)
-                verticalAlignment: VerticalAlignment.Center
-                layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
-                text: searchSheet.activeSearchTerm + " (" + searchSheet.inPageCurrent + "/" + searchSheet.inPageTotal + ")"
-                textStyle.base: SystemDefaults.TextStyles.SmallText
-                textStyle.fontWeight: FontWeight.W500
-                textStyle.color: bookManager.theme === "dark" ? Color.create("#F5EFE6") :
-                                 (bookManager.theme === "sepia" ? Color.create("#3E2D1D") : Color.create("#1C1916"))
-                autoSize.maxLineCount: 1
-            }
-
-            Button {
-                verticalAlignment: VerticalAlignment.Center
-                text: qsTr("Trước") + Retranslate.onLanguageChanged
-                preferredHeight: bookManager.dp(40)
-                leftMargin: bookManager.dp(6)
-                onClicked: {
-                    searchSheet.inPagePrev();
+                Button {
+                    accessibility.name: (ttsManager.playing ? qsTr("Tạm dừng") : qsTr("Phát tiếp")) + Retranslate.onLanguageChanged
+                    verticalAlignment: VerticalAlignment.Center
+                    leftMargin: bookManager.dp(4)
+                    preferredWidth: bookManager.dp(46)
+                    minWidth: bookManager.dp(46)
+                    maxWidth: bookManager.dp(46)
+                    preferredHeight: bookManager.dp(42)
+                    text: ttsManager.playing ? "❚❚" : "▶"
+                    appearance: ControlAppearance.Primary
+                    onClicked: {
+                        ttsManager.togglePlayPause();
+                    }
                 }
-            }
 
-            Button {
-                verticalAlignment: VerticalAlignment.Center
-                text: qsTr("Tiếp") + Retranslate.onLanguageChanged
-                preferredHeight: bookManager.dp(40)
-                leftMargin: bookManager.dp(6)
-                onClicked: {
-                    searchSheet.inPageNext();
+                Button {
+                    accessibility.name: qsTr("Tiếp") + Retranslate.onLanguageChanged
+                    verticalAlignment: VerticalAlignment.Center
+                    leftMargin: bookManager.dp(4)
+                    preferredWidth: bookManager.dp(44)
+                    minWidth: bookManager.dp(44)
+                    maxWidth: bookManager.dp(44)
+                    preferredHeight: bookManager.dp(42)
+                    imageSource: bookManager.theme === "dark" ?
+                                 "asset:///icons/ic_next.png" :
+                                 (bookManager.theme === "sepia" ? "asset:///icons/ic_next_sepia.png" : "asset:///icons/ic_next_dark.png")
+                    onClicked: {
+                        ttsManager.nextSentence();
+                    }
                 }
-            }
 
-            Button {
-                verticalAlignment: VerticalAlignment.Center
-                text: qsTr("Đóng") + Retranslate.onLanguageChanged
-                preferredHeight: bookManager.dp(40)
-                leftMargin: bookManager.dp(6)
-                onClicked: {
-                    searchSheet.inPageClear();
-                    searchSheet.inPageTotal = 0;
-                    searchSheet.inPageCurrent = 0;
+                // Settings & Close to the right of transport controls
+                Button {
+                    accessibility.name: qsTr("Cài đặt") + Retranslate.onLanguageChanged
+                    verticalAlignment: VerticalAlignment.Center
+                    leftMargin: bookManager.dp(6)
+                    preferredWidth: bookManager.dp(44)
+                    minWidth: bookManager.dp(44)
+                    maxWidth: bookManager.dp(44)
+                    preferredHeight: bookManager.dp(42)
+                    imageSource: bookManager.theme === "dark" ?
+                                 "asset:///icons/ic_settings.png" :
+                                 (bookManager.theme === "sepia" ? "asset:///icons/ic_settings_sepia.png" : "asset:///icons/ic_settings_dark.png")
+                    onClicked: {
+                        readerPage.openSettingsSheet(true);
+                    }
+                }
+
+                Button {
+                    accessibility.name: qsTr("Đóng") + Retranslate.onLanguageChanged
+                    verticalAlignment: VerticalAlignment.Center
+                    leftMargin: bookManager.dp(4)
+                    preferredWidth: bookManager.dp(42)
+                    minWidth: bookManager.dp(42)
+                    maxWidth: bookManager.dp(42)
+                    preferredHeight: bookManager.dp(42)
+                    imageSource: bookManager.theme === "dark" ?
+                                 "asset:///icons/ic_clear.png" :
+                                 (bookManager.theme === "sepia" ? "asset:///icons/ic_clear_sepia.png" : "asset:///icons/ic_clear_dark.png")
+                    onClicked: {
+                        ttsManager.stop();
+                    }
                 }
             }
         }
@@ -2060,20 +3448,20 @@ Page {
             visible: (bookManager.showFooterChapter || bookManager.showFooterProgress || bookManager.showFooterBattery || bookManager.showFooterClock)
             horizontalAlignment: HorizontalAlignment.Fill
             preferredHeight: 1
-            background: bookManager.theme == "dark" ? Color.create("#221E1A") :
+            background: bookManager.theme == "dark" ? Color.create("#262626") :
                         (bookManager.theme == "sepia" ? Color.create("#DDD0B8") : Color.create("#D4CEC3"))
         }
 
         // Dedicated bottom progress & chapter status bar (NEVER overlaps reading content)
         Container {
             id: bottomStatusBar
-            visible: (bookManager.showFooterChapter || bookManager.showFooterProgress || bookManager.showFooterBattery || bookManager.showFooterClock)
+            visible: !readerPage.searchOverlayOpen && (bookManager.showFooterChapter || bookManager.showFooterProgress || bookManager.showFooterBattery || bookManager.showFooterClock)
             horizontalAlignment: HorizontalAlignment.Fill
             preferredHeight: bookManager.dp(38)
             minHeight: bookManager.dp(36)
             maxHeight: bookManager.dp(48)
             background: bookManager.theme == "dark" ? Color.create("#000000") : 
-                        (bookManager.theme == "sepia" ? Color.create("#F4ECD8") : Color.create("#F2F0EC"))
+                        (bookManager.theme == "sepia" ? Color.create("#F4ECD8") : Color.create("#FFFFFF"))
             leftPadding: bookManager.marginLeft
             rightPadding: bookManager.marginRight
 
@@ -2085,7 +3473,9 @@ Page {
                 visible: bookManager.showFooterChapter
                 rightMargin: 12
                 verticalAlignment: VerticalAlignment.Center
-                text: bookManager.currentChapterTitle
+                text: bookManager.isPdf
+                      ? ((bookManager.currentPageInChapter >= 0 && bookManager.tocList.length >= 0) ? bookManager.currentChapterTitle : bookManager.currentBookTitle)
+                      : bookManager.currentChapterTitle
                 textStyle.base: SystemDefaults.TextStyles.SmallText
                 textStyle.color: bookManager.theme == "dark" ? Color.create("#AAAAAA") : Color.create("#403020")
                 autoSize.maxLineCount: 1
@@ -2141,7 +3531,7 @@ Page {
         // =====================================================================
         Container {
             id: quickDisplayHud
-            visible: !readerPage.fullscreenMode && readerPage.showDisplayHud && !ttsManager.active
+            visible: !readerPage.fullscreenMode && readerPage.showDisplayHud && !ttsManager.active && !readerPage.searchOverlayOpen
             horizontalAlignment: HorizontalAlignment.Fill
             background: Color.create(bookManager.uiAccent)
             topPadding: bookManager.dp(2)
@@ -2225,7 +3615,7 @@ Page {
                                      "asset:///icons/ic_settings.png" : "asset:///icons/ic_settings_dark.png"
                         onClicked: {
                             readerPage.showDisplayHud = false;
-                            settingsSheet.open();
+                            readerPage.openSettingsSheet(false);
                         }
                     }
                 }
@@ -2292,7 +3682,7 @@ Page {
                                      "asset:///icons/ic_highlight.png" : "asset:///icons/ic_highlight_dark.png"
                         onClicked: {
                             readerPage.showDisplayHud = false;
-                            pdfOcrTextSheet.openForPage(bookManager.currentChapterIndex);
+                            readerPage.getPdfOcrTextSheet().openForPage(bookManager.currentChapterIndex);
                         }
                     }
 
@@ -2327,7 +3717,7 @@ Page {
                                      "asset:///icons/ic_settings.png" : "asset:///icons/ic_settings_dark.png"
                         onClicked: {
                             readerPage.showDisplayHud = false;
-                            settingsSheet.open();
+                            readerPage.openSettingsSheet(false);
                         }
                     }
                 }
@@ -2395,8 +3785,8 @@ Page {
 
             Container {
                 horizontalAlignment: HorizontalAlignment.Fill
-                background: bookManager.theme === "dark" ? Color.create("#181512") :
-                            (bookManager.theme === "sepia" ? Color.create("#EADEC3") : Color.create("#F4EFE6"))
+                background: bookManager.theme === "dark" ? Color.create("#121212") :
+                            (bookManager.theme === "sepia" ? Color.create("#EADEC3") : Color.create("#FFFFFF"))
                 topPadding: bookManager.dp(6)
                 bottomPadding: bookManager.dp(6)
                 leftPadding: bookManager.dp(12)
@@ -2454,10 +3844,10 @@ Page {
         // =====================================================================
         Container {
             id: scrubberBar
-            visible: !readerPage.fullscreenMode && !readerPage.showDisplayHud && !ttsManager.active && searchSheet.inPageTotal === 0
+            visible: !readerPage.fullscreenMode && !readerPage.showDisplayHud && !ttsManager.active && !readerPage.searchOverlayOpen
             horizontalAlignment: HorizontalAlignment.Fill
-            background: bookManager.theme === "dark" ? Color.create("#181512") :
-                        (bookManager.theme === "sepia" ? Color.create("#EADEC3") : Color.create("#F4EFE6"))
+            background: bookManager.theme === "dark" ? Color.create("#121212") :
+                        (bookManager.theme === "sepia" ? Color.create("#EADEC3") : Color.create("#FFFFFF"))
             topPadding: bookManager.dp(4)
             bottomPadding: bookManager.dp(4)
             leftPadding: bookManager.dp(10)
@@ -2495,7 +3885,7 @@ Page {
                     readerPage.pushJumpHistory();
                     var target = Math.max(1, Math.round(value));
                     if (bookManager.isPdf && !bookManager.isPdfReflow) {
-                        if (target !== (bookManager.currentChapterIndex + 1)) {
+                        if (target !== bookManager.currentChapterIndex) {
                             bookManager.goToChapter(target);
                         }
                     } else {
@@ -2512,7 +3902,7 @@ Page {
                 rightMargin: bookManager.dp(6)
                 verticalAlignment: VerticalAlignment.Center
                 text: (bookManager.isPdf && !bookManager.isPdfReflow) ?
-                      ((bookManager.currentChapterIndex + 1) + "/" + Math.max(1, bookManager.totalChapters)) :
+                      (bookManager.currentChapterIndex + "/" + Math.max(1, bookManager.totalChapters)) :
                       (bookManager.currentPageInChapter + "/" + Math.max(1, bookManager.totalPagesInChapter))
                 textStyle.base: SystemDefaults.TextStyles.SmallText
                 textStyle.fontWeight: FontWeight.W500
@@ -2561,9 +3951,26 @@ Page {
         var pRight = bookManager.marginRight;
         var pIndent = bookManager.paragraphIndent === "none" ? "0" : (bookManager.paragraphIndent === "deep" ? "2.2em" : "1.5em");
         var pSpace = bookManager.paragraphSpacing === "compact" ? "0.25em 0" : (bookManager.paragraphSpacing === "wide" ? "1.0em 0" : "0.5em 0");
+        var hlCss = "#reader-viewport mark.libris-highlight { cursor: pointer; border-radius: 3px; padding: 1px 2px; text-decoration: none !important; } " +
+                    "#reader-viewport mark.libris-highlight * { color: inherit !important; background-color: transparent !important; } " +
+                    (bookManager.theme === "dark" ?
+                     "#reader-viewport mark.libris-highlight.libris-hl-yellow { background-color: rgba(250, 204, 21, 0.38) !important; color: #FEF08A !important; border-bottom: 2px solid #FACC15 !important; } " +
+                     "#reader-viewport mark.libris-highlight.libris-hl-green { background-color: rgba(34, 197, 94, 0.38) !important; color: #BBF7D0 !important; border-bottom: 2px solid #4ADE80 !important; } " +
+                     "#reader-viewport mark.libris-highlight.libris-hl-blue { background-color: rgba(56, 189, 248, 0.38) !important; color: #BAE6FD !important; border-bottom: 2px solid #38BDF8 !important; } " +
+                     "#reader-viewport mark.libris-highlight.libris-hl-pink { background-color: rgba(244, 114, 182, 0.40) !important; color: #FBCFE8 !important; border-bottom: 2px solid #F472B6 !important; } " +
+                     "#reader-viewport mark.libris-highlight.libris-hl-orange { background-color: rgba(251, 146, 60, 0.40) !important; color: #FED7AA !important; border-bottom: 2px solid #FB923C !important; } " +
+                     "#reader-viewport mark.libris-highlight.libris-hl-purple { background-color: rgba(192, 132, 252, 0.40) !important; color: #E9D5FF !important; border-bottom: 2px solid #C084FC !important; } " +
+                     "#reader-viewport mark.libris-highlight.libris-hl-red { background-color: rgba(248, 113, 113, 0.42) !important; color: #FECACA !important; border-bottom: 2px solid #F87171 !important; } " :
+                     "#reader-viewport mark.libris-highlight.libris-hl-yellow { background-color: #FDE047 !important; color: #1E293B !important; border-bottom: 2px solid #CA8A04 !important; } " +
+                     "#reader-viewport mark.libris-highlight.libris-hl-green { background-color: #86EFAC !important; color: #064E3B !important; border-bottom: 2px solid #16A34A !important; } " +
+                     "#reader-viewport mark.libris-highlight.libris-hl-blue { background-color: #7DD3FC !important; color: #0C4A6E !important; border-bottom: 2px solid #0284C7 !important; } " +
+                     "#reader-viewport mark.libris-highlight.libris-hl-pink { background-color: #F9A8D4 !important; color: #831843 !important; border-bottom: 2px solid #DB2777 !important; } " +
+                     "#reader-viewport mark.libris-highlight.libris-hl-orange { background-color: #FDBA74 !important; color: #7C2D12 !important; border-bottom: 2px solid #EA580C !important; } " +
+                     "#reader-viewport mark.libris-highlight.libris-hl-purple { background-color: #D8B4FE !important; color: #4C1D95 !important; border-bottom: 2px solid #9333EA !important; } " +
+                     "#reader-viewport mark.libris-highlight.libris-hl-red { background-color: #FCA5A5 !important; color: #7F1D1D !important; border-bottom: 2px solid #DC2626 !important; } ");
         var bodyCss = "body { background-color: " + bg + " !important; color: " + fg + " !important; font-size: " + fs + "px; font-weight: " + bookManager.readerFontWeight + "; line-height: " + lh + "; " + fontCss + "} " +
                       "p:not([class]) { text-indent: " + pIndent + "; margin: " + pSpace + "; } " +
-                      "p, li { text-align: " + (bookManager.textAlign === "left" ? "left" : "justify") + " !important; } ";
+                      "p, li { text-align: " + (bookManager.textAlign ? bookManager.textAlign : "justify") + " !important; } " + hlCss;
         var js = "(function() { " +
                  "  var styleEl = document.getElementById('dynamic-theme-style'); " +
                  "  if (!styleEl) { " +
@@ -2631,21 +4038,96 @@ Page {
         var t = event.touchType;
         var curY = event.screenY;
         var curX = event.screenX;
+        var fid = (event.fingerId !== undefined) ? event.fingerId : 0;
 
-        // Deduplicate events that bubble from child controls in the same tick (< 25ms)
-        if (readerRootContainer.lastKbdTouchType === t &&
+        // Deduplicate events that bubble from child controls in the same tick (< 20ms)
+        if (readerRootContainer.lastKbdFingerId === fid &&
+            readerRootContainer.lastKbdTouchType === t &&
             Math.abs(readerRootContainer.lastKbdTouchY - curY) < 0.01 &&
             Math.abs(readerRootContainer.lastKbdTouchX - curX) < 0.01 &&
-            (now - readerRootContainer.lastKbdTouchTime < 25)) {
+            (now - readerRootContainer.lastKbdTouchTime < 20)) {
             return;
         }
+        readerRootContainer.lastKbdFingerId = fid;
         readerRootContainer.lastKbdTouchType = t;
         readerRootContainer.lastKbdTouchY = curY;
         readerRootContainer.lastKbdTouchX = curX;
         readerRootContainer.lastKbdTouchTime = now;
 
+        // When inline search overlay is open, Passport touch keyboard swipes up/down through results
+        if (readerPage.searchOverlayOpen) {
+            if (t === 0) {
+                readerRootContainer.kbdSearchAccumY = 0;
+                readerRootContainer.kbdTouchLastY = curY;
+                readerRootContainer.kbdTouchLastX = curX;
+            } else if (t === 1) {
+                if (readerRootContainer.kbdTouchLastY > 0) {
+                    var sY = curY - readerRootContainer.kbdTouchLastY;
+                    if (sY > 80) sY = 80;
+                    else if (sY < -80) sY = -80;
+                    readerRootContainer.kbdSearchAccumY += sY;
+                    if (readerRootContainer.kbdSearchAccumY >= 65) {
+                        readerRootContainer.kbdSearchAccumY = 0;
+                        readerPage.searchMoveSelection(+1);
+                    } else if (readerRootContainer.kbdSearchAccumY <= -65) {
+                        readerRootContainer.kbdSearchAccumY = 0;
+                        readerPage.searchMoveSelection(-1);
+                    }
+                }
+                readerRootContainer.kbdTouchLastY = curY;
+                readerRootContainer.kbdTouchLastX = curX;
+            } else {
+                readerRootContainer.kbdSearchAccumY = 0;
+                readerRootContainer.kbdTouchLastY = 0;
+                readerRootContainer.kbdTouchLastX = 0;
+            }
+            return;
+        }
+
         // TouchType: 0 = Down, 1 = Move, 2 = Up, 3 = Cancel
         if (t === 0) {
+            if (readerRootContainer.kbdF0Id === -1 || readerRootContainer.kbdF0Id === fid) {
+                readerRootContainer.kbdF0Id = fid;
+                readerRootContainer.kbdF0X = curX;
+                readerRootContainer.kbdF0Y = curY;
+                readerRootContainer.kbdF0StartX = curX;
+                readerRootContainer.kbdF0StartY = curY;
+            } else if (readerRootContainer.kbdF1Id === -1 || readerRootContainer.kbdF1Id === fid) {
+                readerRootContainer.kbdF1Id = fid;
+                readerRootContainer.kbdF1X = curX;
+                readerRootContainer.kbdF1Y = curY;
+                readerRootContainer.kbdF1StartX = curX;
+                readerRootContainer.kbdF1StartY = curY;
+            }
+
+            if (readerRootContainer.kbdF0Id !== -1 && readerRootContainer.kbdF1Id !== -1) {
+                // Two fingers present: prepare pinch candidate without halting active scroll until real pinch is confirmed
+                readerRootContainer.kbdPinchConfirmed = false;
+                readerRootContainer.kbdF0StartX = readerRootContainer.kbdF0X;
+                readerRootContainer.kbdF0StartY = readerRootContainer.kbdF0Y;
+                readerRootContainer.kbdF1StartX = readerRootContainer.kbdF1X;
+                readerRootContainer.kbdF1StartY = readerRootContainer.kbdF1Y;
+                readerRootContainer.kbdPinchStartDist = Math.sqrt(
+                    Math.pow(readerRootContainer.kbdF1X - readerRootContainer.kbdF0X, 2) +
+                    Math.pow(readerRootContainer.kbdF1Y - readerRootContainer.kbdF0Y, 2)
+                );
+                readerRootContainer.kbdPinchStartFontSize = bookManager.fontSize;
+                if (bookManager.isPdf && !bookManager.isPdfReflow) {
+                    readerRootContainer.kbdPinchStartScale = pdfScrollView.contentScale;
+                } else if (bookManager.currentFormat === "cbz") {
+                    readerRootContainer.kbdPinchStartScale = readerPage.cbzZoomScale;
+                } else {
+                    readerRootContainer.kbdPinchStartScale = 1.0;
+                }
+                readerRootContainer.kbdPinchLastScale = readerRootContainer.kbdPinchStartScale;
+                return;
+            }
+
+            if (now < readerRootContainer.kbdPinchCooldownUntil) {
+                return;
+            }
+            readerRootContainer.kbdPrimaryId = fid;
+            readerRootContainer.kbdPinchConfirmed = false;
             readerRootContainer.kbdTouchStartY = curY;
             readerRootContainer.kbdTouchStartX = curX;
             readerRootContainer.kbdTouchLastY = curY;
@@ -2653,10 +4135,134 @@ Page {
             readerRootContainer.kbdTouchAccumY = 0;
             readerRootContainer.kbdTouchAccumX = 0;
             readerRootContainer.kbdPageTurnedInGesture = false;
+            readerRootContainer.kbdVelocityX = 0;
             readerRootContainer.kbdVelocityY = 0;
             readerRootContainer.kbdLastMoveTime = now;
             inertiaTimer.stop();
         } else if (t === 1) {
+            if (fid === readerRootContainer.kbdF0Id) {
+                readerRootContainer.kbdF0X = curX;
+                readerRootContainer.kbdF0Y = curY;
+            } else if (fid === readerRootContainer.kbdF1Id) {
+                readerRootContainer.kbdF1X = curX;
+                readerRootContainer.kbdF1Y = curY;
+            } else if (readerRootContainer.kbdF0Id === -1) {
+                readerRootContainer.kbdF0Id = fid;
+                readerRootContainer.kbdF0X = curX;
+                readerRootContainer.kbdF0Y = curY;
+                readerRootContainer.kbdF0StartX = curX;
+                readerRootContainer.kbdF0StartY = curY;
+                if (readerRootContainer.kbdPrimaryId === -1) {
+                    readerRootContainer.kbdPrimaryId = fid;
+                }
+            }
+
+            if (readerRootContainer.kbdF0Id !== -1 && readerRootContainer.kbdF1Id !== -1) {
+                var dist = Math.sqrt(
+                    Math.pow(readerRootContainer.kbdF1X - readerRootContainer.kbdF0X, 2) +
+                    Math.pow(readerRootContainer.kbdF1Y - readerRootContainer.kbdF0Y, 2)
+                );
+
+                if (!readerRootContainer.kbdPinchConfirmed) {
+                    if (readerRootContainer.kbdPinchStartDist < 40) {
+                        if (dist >= 40) {
+                            readerRootContainer.kbdF0StartX = readerRootContainer.kbdF0X;
+                            readerRootContainer.kbdF0StartY = readerRootContainer.kbdF0Y;
+                            readerRootContainer.kbdF1StartX = readerRootContainer.kbdF1X;
+                            readerRootContainer.kbdF1StartY = readerRootContainer.kbdF1Y;
+                            readerRootContainer.kbdPinchStartDist = dist;
+                        }
+                    } else {
+                        var v0x = readerRootContainer.kbdF0X - readerRootContainer.kbdF0StartX;
+                        var v0y = readerRootContainer.kbdF0Y - readerRootContainer.kbdF0StartY;
+                        var v1x = readerRootContainer.kbdF1X - readerRootContainer.kbdF1StartX;
+                        var v1y = readerRootContainer.kbdF1Y - readerRootContainer.kbdF1StartY;
+                        var m0 = Math.sqrt(v0x * v0x + v0y * v0y);
+                        var m1 = Math.sqrt(v1x * v1x + v1y * v1y);
+                        var dot = v0x * v1x + v0y * v1y;
+                        var rawDeltaDist = dist - readerRootContainer.kbdPinchStartDist;
+                        var deltaXSpan = Math.abs(readerRootContainer.kbdF1X - readerRootContainer.kbdF0X) -
+                                         Math.abs(readerRootContainer.kbdF1StartX - readerRootContainer.kbdF0StartX);
+
+                        // Confirm pinch ONLY when both fingers actively move opposite horizontally/diagonally;
+                        // blocks alternating thumb scrolling ("one up, one down") & parallel scrolling.
+                        if (m0 >= 16 && m1 >= 16 &&
+                            dot < -0.15 * m0 * m1 &&
+                            Math.abs(rawDeltaDist) >= 70 &&
+                            Math.abs(deltaXSpan) >= 48) {
+                            readerRootContainer.kbdPinchConfirmed = true;
+                            readerRootContainer.kbdPinchStartDist = dist;
+                            readerRootContainer.kbdPinchStartFontSize = bookManager.fontSize;
+                            readerRootContainer.kbdPageTurnedInGesture = true;
+                            if (bookManager.isPdf && !bookManager.isPdfReflow) {
+                                var initVa = pdfScrollView.viewableArea;
+                                if (initVa.width > 10 && initVa.height > 10) {
+                                    readerRootContainer.kbdPinchCenterX = initVa.x + initVa.width * 0.5;
+                                    readerRootContainer.kbdPinchCenterY = initVa.y + initVa.height * 0.5;
+                                } else {
+                                    readerRootContainer.kbdPinchCenterX = 0;
+                                    readerRootContainer.kbdPinchCenterY = 0;
+                                }
+                            }
+                            inertiaTimer.stop();
+                            return;
+                        }
+                    }
+                }
+
+                if (readerRootContainer.kbdPinchConfirmed) {
+                    var deltaDist = dist - readerRootContainer.kbdPinchStartDist;
+                    var ratio = dist / readerRootContainer.kbdPinchStartDist;
+
+                    if (bookManager.isPdf && !bookManager.isPdfReflow) {
+                        var targetPdfScale = Math.max(1.0, Math.min(5.0, readerRootContainer.kbdPinchStartScale * ratio));
+                        if (targetPdfScale <= 1.02) targetPdfScale = 1.0;
+                        if (Math.abs(targetPdfScale - readerRootContainer.kbdPinchLastScale) >= 0.04 ||
+                            (targetPdfScale === 1.0 && readerRootContainer.kbdPinchLastScale > 1.0)) {
+                            readerRootContainer.kbdPinchLastScale = targetPdfScale;
+                            var va = pdfScrollView.viewableArea;
+                            if (va.width > 10 && va.height > 10) {
+                                if (readerRootContainer.kbdPinchCenterX <= 0 && readerRootContainer.kbdPinchCenterY <= 0) {
+                                    readerRootContainer.kbdPinchCenterX = va.x + va.width * 0.5;
+                                    readerRootContainer.kbdPinchCenterY = va.y + va.height * 0.5;
+                                }
+                                pdfScrollView.zoomToPoint(readerRootContainer.kbdPinchCenterX, readerRootContainer.kbdPinchCenterY, targetPdfScale, ScrollAnimation.None);
+                                readerToast.body = qsTr("Thu phóng: %1%").arg(Math.round(targetPdfScale * 100)) + Retranslate.onLanguageChanged;
+                                readerToast.show();
+                            }
+                        }
+                    } else if (bookManager.currentFormat === "cbz") {
+                        var targetCbz = Math.max(1.0, Math.min(3.5, readerRootContainer.kbdPinchStartScale * ratio));
+                        if (targetCbz < 1.05) targetCbz = 1.0;
+                        if (Math.abs(targetCbz - readerRootContainer.kbdPinchLastScale) >= 0.05 || (targetCbz === 1.0 && readerRootContainer.kbdPinchLastScale > 1.0)) {
+                            readerRootContainer.kbdPinchLastScale = targetCbz;
+                            readerPage.cbzZoomScale = targetCbz;
+                            readerPage.applyCbzZoom(targetCbz);
+                            readerToast.body = qsTr("Thu phóng: %1%").arg(Math.round(targetCbz * 100)) + Retranslate.onLanguageChanged;
+                            readerToast.show();
+                        }
+                    } else {
+                        var stepFs = Math.round(deltaDist / 45);
+                        var targetFs = Math.max(10, Math.min(36, readerRootContainer.kbdPinchStartFontSize + stepFs));
+                        if (targetFs !== bookManager.fontSize) {
+                            bookManager.setFontSize(targetFs);
+                            readerToast.body = qsTr("Cỡ chữ: ") + targetFs + " px";
+                            readerToast.show();
+                        }
+                    }
+                    return;
+                }
+            }
+
+            if (readerRootContainer.kbdPinchConfirmed || now < readerRootContainer.kbdPinchCooldownUntil) {
+                return;
+            }
+
+            // Isolate single-finger scroll/swipe strictly to kbdPrimaryId so alternating fingers never jump
+            if (readerRootContainer.kbdPrimaryId !== -1 && fid !== readerRootContainer.kbdPrimaryId) {
+                return;
+            }
+
             var dt = now - readerRootContainer.kbdLastMoveTime;
             if (dt <= 0) dt = 16;
             readerRootContainer.kbdLastMoveTime = now;
@@ -2674,12 +4280,21 @@ Page {
 
             if (stepY > 80) stepY = 80;
             else if (stepY < -80) stepY = -80;
+            if (stepX > 80) stepX = 80;
+            else if (stepX < -80) stepX = -80;
 
             // Velocity tracking for kinetic momentum coasting
             var instVelocityY = -stepY / dt;
+            var instVelocityX = -stepX / dt;
             readerRootContainer.kbdVelocityY = 0.60 * instVelocityY + 0.40 * readerRootContainer.kbdVelocityY;
+            readerRootContainer.kbdVelocityX = 0.60 * instVelocityX + 0.40 * readerRootContainer.kbdVelocityX;
 
-            if (bookManager.readingMode === "scroll" || (bookManager.isPdf && !bookManager.isPdfReflow)) {
+            if (readerPage.isZoomedPanActive()) {
+                // Single-finger 2D pan across zoomed PDF/CBZ page without flipping chapters
+                if (Math.abs(stepX) >= 0.5 || Math.abs(stepY) >= 0.5) {
+                    readerPage.panZoomedByKeyboardDelta(stepX, stepY);
+                }
+            } else if (bookManager.readingMode === "scroll" || (bookManager.isPdf && !bookManager.isPdfReflow)) {
                 // Swiping UP (stepY < 0) advances DOWN into content (scrollDelta > 0)
                 // Swiping DOWN (stepY > 0) scrolls UP into earlier content (scrollDelta < 0)
                 // Passport touchkeyboard: giảm nhạy theo phương dọc
@@ -2721,14 +4336,65 @@ Page {
                 }
             }
         } else if (t === 2 || t === 3) {
+            if (fid === readerRootContainer.kbdF0Id) {
+                readerRootContainer.kbdF0Id = -1;
+            } else if (fid === readerRootContainer.kbdF1Id) {
+                readerRootContainer.kbdF1Id = -1;
+            } else {
+                readerRootContainer.kbdF0Id = -1;
+                readerRootContainer.kbdF1Id = -1;
+            }
+
+            if (readerRootContainer.kbdPinchConfirmed) {
+                readerRootContainer.kbdPinchCooldownUntil = now + 180;
+                readerRootContainer.kbdTouchLastY = 0;
+                readerRootContainer.kbdTouchLastX = 0;
+                readerRootContainer.kbdTouchAccumY = 0;
+                readerRootContainer.kbdTouchAccumX = 0;
+                readerRootContainer.kbdPageTurnedInGesture = false;
+                if (readerRootContainer.kbdF0Id === -1 && readerRootContainer.kbdF1Id === -1) {
+                    readerRootContainer.kbdPinchConfirmed = false;
+                    readerRootContainer.kbdPrimaryId = -1;
+                    readerRootContainer.kbdPinchStartDist = 0;
+                    readerRootContainer.kbdPinchCenterX = 0;
+                    readerRootContainer.kbdPinchCenterY = 0;
+                }
+                return;
+            }
+
+            // Seamless thumb-handoff if alternating fingers ("one up, one down") without pinching
+            var remId = (readerRootContainer.kbdF0Id !== -1) ? readerRootContainer.kbdF0Id : readerRootContainer.kbdF1Id;
+            if (remId !== -1) {
+                if (fid === readerRootContainer.kbdPrimaryId) {
+                    var remX = (remId === readerRootContainer.kbdF0Id) ? readerRootContainer.kbdF0X : readerRootContainer.kbdF1X;
+                    var remY = (remId === readerRootContainer.kbdF0Id) ? readerRootContainer.kbdF0Y : readerRootContainer.kbdF1Y;
+                    readerRootContainer.kbdPrimaryId = remId;
+                    readerRootContainer.kbdTouchStartX = remX;
+                    readerRootContainer.kbdTouchStartY = remY;
+                    readerRootContainer.kbdTouchLastX = remX;
+                    readerRootContainer.kbdTouchLastY = remY;
+                    readerRootContainer.kbdTouchAccumX = 0;
+                    readerRootContainer.kbdTouchAccumY = 0;
+                    readerRootContainer.kbdVelocityX = 0;
+                    readerRootContainer.kbdVelocityY = 0;
+                    readerRootContainer.kbdPageTurnedInGesture = false;
+                }
+                return;
+            }
+
+            readerRootContainer.kbdPrimaryId = -1;
             readerRootContainer.kbdTouchLastY = 0;
             readerRootContainer.kbdTouchLastX = 0;
             readerRootContainer.kbdTouchAccumY = 0;
             readerRootContainer.kbdTouchAccumX = 0;
             readerRootContainer.kbdPageTurnedInGesture = false;
 
-            // Start kinetic inertia coasting if flicked with velocity in scroll mode
-            if (bookManager.readingMode === "scroll" || (bookManager.isPdf && !bookManager.isPdfReflow)) {
+            // Start kinetic inertia coasting if flicked with velocity (zoomed 2D pan or vertical scroll)
+            if (readerPage.isZoomedPanActive()) {
+                if (Math.abs(readerRootContainer.kbdVelocityX) > 0.18 || Math.abs(readerRootContainer.kbdVelocityY) > 0.18) {
+                    inertiaTimer.start();
+                }
+            } else if (bookManager.readingMode === "scroll" || (bookManager.isPdf && !bookManager.isPdfReflow)) {
                 if (Math.abs(readerRootContainer.kbdVelocityY) > 0.25) {
                     inertiaTimer.start();
                 }
@@ -2759,8 +4425,35 @@ Page {
         readerRootContainer.lastTrackpadIsMove = isM;
         readerRootContainer.lastTrackpadTime = now;
 
+        // When inline search overlay is open, Q20 trackpad swipes up/down through results
+        if (readerPage.searchOverlayOpen) {
+            if (isM) {
+                readerRootContainer.tpSearchAccumY += dy;
+                if (readerRootContainer.tpSearchAccumY >= 14) {
+                    readerRootContainer.tpSearchAccumY = 0;
+                    readerRootContainer.lastSearchNavTime = now;
+                    readerPage.searchMoveSelection(+1);
+                } else if (readerRootContainer.tpSearchAccumY <= -14) {
+                    readerRootContainer.tpSearchAccumY = 0;
+                    readerRootContainer.lastSearchNavTime = now;
+                    readerPage.searchMoveSelection(-1);
+                }
+            } else if (event.isEnd()) {
+                readerRootContainer.tpSearchAccumY = 0;
+            } else if (event.isPressed()) {
+                if (overlaySearchField.focused) {
+                    readerRootContainer.requestFocus();
+                } else {
+                    readerPage.searchMoveSelection(+1);
+                }
+            }
+            return;
+        }
+
         if (isM) {
-            if (bookManager.readingMode === "scroll" || (bookManager.isPdf && !bookManager.isPdfReflow)) {
+            if (readerPage.isZoomedPanActive()) {
+                readerPage.panZoomedByKeyboardDelta(-dx * 2.5, -dy * 2.5);
+            } else if (bookManager.readingMode === "scroll" || (bookManager.isPdf && !bookManager.isPdfReflow)) {
                 // Swiping UP on Passport/Classic keyboard has deltaY < 0.
                 // In reading, swiping UP advances DOWN into content (positive scrollDelta).
                 var scrollDelta = -dy * 2.0;
@@ -2800,23 +4493,43 @@ Page {
             readerRootContainer.tpPageTurned = false;
             flushPendingScroll();
         } else if (event.isPressed()) {
-            turnNext();
+            if (!(bookManager.isPdf && !bookManager.isPdfReflow)) {
+                turnNext();
+            }
         }
     }
 
     function handleNavigation(event) {
         var now = new Date().getTime();
-        // If trackpad move was handled very recently, ignore navigation duplicate
-        if (now - readerRootContainer.lastTrackpadTime < 150) {
+        var t = event.navigationEventType;
+
+        if (readerPage.searchOverlayOpen) {
+            if (t === 4) {
+                readerPage.closeSearchOverlay();
+                return;
+            }
+            if (now - readerRootContainer.lastTrackpadTime < 150) {
+                return;
+            }
+            if ((t === 2 || t === 3) && (now - readerRootContainer.lastSearchNavTime >= 110)) {
+                readerRootContainer.lastSearchNavTime = now;
+                readerPage.searchMoveSelection(t === 3 ? +1 : -1);
+            }
             return;
         }
 
-        var t = event.navigationEventType;
+        // Ignore OS-synthesized navigation duplicates when touch keyboard or trackpad already handled input
+        if (t !== 4 && ((now - readerRootContainer.lastTrackpadTime < 150) || (now - readerRootContainer.lastKbdTouchTime < 350))) {
+            return;
+        }
+
         var mult = event.multiplier > 0 ? event.multiplier : 1;
 
         // NavigationEventType: Left = 0, Right = 1, Up = 2, Down = 3, Cancel = 4
         if (t === 4) {
-            if (readerPage.showShortcutsHelp) {
+            if (pdfScrollView.selectModeActive) {
+                pdfScrollView.exitDirectSelect();
+            } else if (readerPage.showShortcutsHelp) {
                 readerPage.showShortcutsHelp = false;
             } else if (footnoteOverlayContainer.visible) {
                 footnoteOverlayContainer.visible = false;
@@ -2852,6 +4565,29 @@ Page {
     function handleHardwareKey(event) {
         var k = event.key;
         var u = ("" + event.unicode).toLowerCase();
+
+        if (readerPage.searchOverlayOpen) {
+            if (k === 61271 || k === 61481 || k === 61273 || k === 61483) {
+                readerPage.searchMoveSelection(+1);
+                return;
+            }
+            if (k === 61270 || k === 61480 || k === 61272 || k === 61482) {
+                readerPage.searchMoveSelection(-1);
+                return;
+            }
+            if (overlaySearchField.focused) {
+                return;
+            }
+            if (k === 27 || u === "f" || k === 70 || k === 102) {
+                readerPage.closeSearchOverlay();
+            }
+            return;
+        }
+
+        if (k === 27 && pdfScrollView.selectModeActive) {
+            pdfScrollView.exitDirectSelect();
+            return;
+        }
 
         // 1. Space or Shift+Space (supports TTS play/pause)
         if (k === 32 || u === " ") {
@@ -2919,17 +4655,7 @@ Page {
             return;
         }
 
-        // 7. J / K: Line Down / Line Up in scroll mode or turn in paged mode
-        if (u === "j" || k === 74 || k === 106) {
-            scrollLineDown();
-            return;
-        }
-        if (u === "k" || k === 75 || k === 107) {
-            scrollLineUp();
-            return;
-        }
-
-        // 8. T: Jump to Top (First Chapter / Page 1)
+        // 7. T: Jump to Top (First Chapter / Page 1)
         if (u === "t" || k === 84 || k === 116) {
             if (bookManager.isPdf && !bookManager.isPdfReflow) {
                 bookManager.goToChapter(1);
@@ -2941,7 +4667,7 @@ Page {
             return;
         }
 
-        // 9. B: Jump to Bottom (Last Chapter / Last Page)
+        // 8. B: Jump to Bottom (Last Chapter / Last Page)
         if (u === "b" || k === 66 || k === 98) {
             if (bookManager.isPdf && !bookManager.isPdfReflow) {
                 bookManager.goToChapter(bookManager.totalChapters);
@@ -2953,6 +4679,12 @@ Page {
             return;
         }
 
+        // 9. U: Jump back to previous reading position
+        if (u === "u" || k === 85 || k === 117) {
+            jumpBack();
+            return;
+        }
+
         // 10. M: Toggle Bookmark at current position
         if (u === "m" || k === 77 || k === 109) {
             var isBmAdded = bookManager.toggleBookmarkCurrentPosition();
@@ -2961,19 +4693,19 @@ Page {
             return;
         }
 
-        // 10b. H: Open Highlights & Bookmarks sheet
+        // 11. H: Open Highlights & Bookmarks sheet
         if (u === "h" || k === 72 || k === 104) {
-            highlightSheet.open();
+            readerPage.getHighlightSheet().open();
             return;
         }
 
-        // 11. F: Open Search
+        // 12. F: Open Inline Search Overlay
         if (u === "f" || k === 70 || k === 102) {
-            searchSheet.open();
+            readerPage.openSearchOverlay("");
             return;
         }
 
-        // 12. D: Cycle Reading Theme (Dark -> Sepia -> Light -> Dark)
+        // 13. D: Cycle Reading Theme (Dark -> Sepia -> Light -> Dark)
         if (u === "d" || k === 68 || k === 100) {
             var curTheme = bookManager.theme;
             var nextTheme = "dark";
@@ -2987,23 +4719,10 @@ Page {
             return;
         }
 
-        // 13. A: Toggle Text-to-Speech (TTS)
+        // 14. A: Toggle Text-to-Speech (TTS)
         if (u === "a" || k === 65 || k === 97) {
             if (bookManager.currentFormat !== "cbz") {
                 bookManager.toggleTts();
-            }
-            return;
-        }
-
-        // 14. C: Toggle Reading Mode (Paged <-> Scroll)
-        if (u === "c" || k === 67 || k === 99) {
-            if (!bookManager.isPdf || bookManager.isPdfReflow) {
-                var nextMode = bookManager.readingMode === "scroll" ? "paged" : "scroll";
-                bookManager.setReadingMode(nextMode);
-                readerToast.body = nextMode === "scroll" ?
-                                   (qsTr("Đã chuyển sang chế độ Cuộn liên tục") + Retranslate.onLanguageChanged) :
-                                   (qsTr("Đã chuyển sang chế độ Vuốt lật trang") + Retranslate.onLanguageChanged);
-                readerToast.show();
             }
             return;
         }
@@ -3026,93 +4745,21 @@ Page {
             return;
         }
 
-        // 17. S: Open Settings
-        if (u === "s" || k === 83 || k === 115) {
-            settingsSheet.open();
-            return;
-        }
-
-        // 18. G: Open Table of Contents (TOC)
+        // 17. G: Open Table of Contents (TOC)
         if (u === "g" || k === 71 || k === 103) {
-            tocSheet.open();
+            readerPage.getTocSheet().open();
             return;
         }
 
-        // 19. L: Open Dictionary
+        // 18. L: Open Dictionary
         if (u === "l" || k === 76 || k === 108) {
-            dictSheet.open();
+            readerPage.getDictSheet().open();
             return;
         }
 
-        // 20. I: Book Info
-        if (u === "i" || k === 73 || k === 105) {
-            bookDetailSheet.open();
-            return;
-        }
-
-        // 21. R: Rotate PDF (if PDF) or Toggle Reading Ruler
-        if (u === "r" || k === 82 || k === 114) {
-            if (bookManager.isPdf && !bookManager.isPdfReflow) {
-                bookManager.rotatePdf();
-            } else {
-                readerPage.readingRulerEnabled = !readerPage.readingRulerEnabled;
-                readerToast.body = readerPage.readingRulerEnabled ? qsTr("Đã bật thước kẻ đọc") : qsTr("Đã tắt thước kẻ đọc");
-                readerToast.show();
-            }
-            return;
-        }
-
-        // 21b. O : Toggle Keyboard Shortcuts Help Overlay
-        if (u === "o" || k === 79 || k === 111) {
+        // 19. O (or ?): Toggle Keyboard Shortcuts Help Overlay
+        if (u === "o" || u === "?" || k === 79 || k === 111) {
             readerPage.showShortcutsHelp = !readerPage.showShortcutsHelp;
-            return;
-        }
-
-        // 21c. U: Jump back to previous reading position
-        if (u === "u" || k === 85 || k === 117) {
-            jumpBack();
-            return;
-        }
-
-        // 22. W: Toggle PDF Reflow (if PDF)
-        if (u === "w" || k === 87 || k === 119) {
-            if (bookManager.isPdf) bookManager.togglePdfReflow();
-            return;
-        }
-
-        // 22b. Q: Lock/Unlock PDF Horizontal Scroll
-        if (u === "q" || k === 81 || k === 113) {
-            if (bookManager.isPdf && !bookManager.isPdfReflow) {
-                readerPage.pdfLockHorizontal = !readerPage.pdfLockHorizontal;
-                readerToast.body = readerPage.pdfLockHorizontal ? qsTr("Đã khóa cuộn ngang PDF") : qsTr("Đã mở khóa cuộn ngang PDF");
-                readerToast.show();
-            }
-            return;
-        }
-
-        // 22c. V: Toggle Bionic Reading
-        if (u === "v" || k === 86 || k === 118) {
-            if (!bookManager.isPdf || bookManager.isPdfReflow) {
-                bookManager.setBionicReading(!bookManager.bionicReading);
-                readerToast.body = bookManager.bionicReading ? qsTr("Đã bật Bionic Reading") : qsTr("Đã tắt Bionic Reading");
-                readerToast.show();
-            }
-            return;
-        }
-
-        // 23. Number keys 1-9: Jump to percentage (10% - 90%)
-        if (k >= 49 && k <= 57) {
-            var pctVal = (k - 48) * 0.10;
-            if (bookManager.isPdf && !bookManager.isPdfReflow) {
-                var targetPg = Math.max(1, Math.min(bookManager.totalChapters, Math.round(bookManager.totalChapters * pctVal)));
-                bookManager.goToChapter(targetPg);
-                readerToast.body = qsTr("Chuyển đến trang ") + targetPg + "/" + bookManager.totalChapters;
-                readerToast.show();
-            } else if (bookManager.readingMode === "paged") {
-                webView.evaluateJavaScript("if (typeof totalPages !== 'undefined' && totalPages > 1 && typeof goToPage === 'function') { var targetP = Math.max(1, Math.min(totalPages, Math.round(totalPages * " + pctVal + "))); goToPage(targetP); }");
-            } else {
-                webView.evaluateJavaScript("var vp = document.getElementById('reader-viewport'); if (vp) { var maxS = Math.max(0, vp.scrollHeight - vp.clientHeight); vp.scrollTop = Math.round(maxS * " + pctVal + "); updatePageInfo(); }");
-            }
             return;
         }
     }
@@ -3136,6 +4783,14 @@ Page {
         if (anchor && anchor !== "") {
             var escAnc = anchor.replace(/\\/g, "\\\\").replace(new RegExp("\x27", "g"), "\\\x27");
             webView.evaluateJavaScript("if (typeof scrollToAnchor === 'function') scrollToAnchor('" + escAnc + "');");
+        }
+    }
+
+    function handleRequestScrollToHighlight(highlightId) {
+        if (highlightId && highlightId !== "" && webView.loadProgress >= 100) {
+            bookManager.consumePendingHighlightId();
+            var escHl = highlightId.replace(/\\/g, "\\\\").replace(new RegExp("\x27", "g"), "\\\x27");
+            webView.evaluateJavaScript("if (typeof scrollToHighlight === 'function') scrollToHighlight('" + escHl + "');");
         }
     }
 
@@ -3189,11 +4844,11 @@ Page {
     function handleTtsCurrentSentenceChanged(index, text) {
         if (!bookManager.isPdf || bookManager.isPdfReflow) {
             webView.evaluateJavaScript("if (typeof highlightTtsSentence === 'function') highlightTtsSentence(" + JSON.stringify(text) + ");");
-        } else if (pdfOcrTextSheet && pdfOcrTextSheet.isOpen) {
-            if (pdfOcrTextSheet.pageNumber !== bookManager.currentChapterIndex) {
-                pdfOcrTextSheet.openForPage(bookManager.currentChapterIndex);
+        } else if (readerPage._pdfOcrTextSheet && readerPage._pdfOcrTextSheet.isOpen) {
+            if (readerPage._pdfOcrTextSheet.pageNumber !== bookManager.currentChapterIndex) {
+                readerPage._pdfOcrTextSheet.openForPage(bookManager.currentChapterIndex);
             } else {
-                pdfOcrTextSheet.syncTtsSentence(text);
+                readerPage._pdfOcrTextSheet.syncTtsSentence(text);
             }
         }
     }
@@ -3214,7 +4869,166 @@ Page {
         }
     }
 
+    function openSearchOverlay(initialQuery) {
+        readerPage.searchOverlayOpen = true;
+        readerRootContainer.kbdSearchAccumY = 0;
+        readerRootContainer.tpSearchAccumY = 0;
+        if (initialQuery && initialQuery.length > 0) {
+            overlaySearchDebounceTimer.stop();
+            overlaySearchField.text = initialQuery;
+            executeOverlaySearch();
+        } else if (overlaySearchField.text.trim().length > 0 && overlayResultsModel.size() > 0) {
+            var idx = Math.max(0, Math.min(overlayResultsModel.size() - 1, readerPage.selectedSearchResultIdx));
+            selectOverlayResult(idx);
+        }
+        overlaySearchField.requestFocus();
+    }
+
+    function closeSearchOverlay() {
+        overlaySearchDebounceTimer.stop();
+        readerPage.searchOverlayOpen = false;
+        readerRootContainer.kbdSearchAccumY = 0;
+        readerRootContainer.tpSearchAccumY = 0;
+        clearOverlayHighlights();
+        readerRootContainer.requestFocus();
+    }
+
+    function clearOverlayHighlights() {
+        readerPage.pendingSearchQuery = "";
+        readerPage.pendingSearchMatchIndex = -1;
+        readerPage.inPageCurrent = 0;
+        readerPage.inPageTotal = 0;
+        if (!bookManager.isPdf || bookManager.isPdfReflow) {
+            webView.evaluateJavaScript("window._librisLastSearchTerm='';if(typeof clearInPageSearch==='function')clearInPageSearch();");
+        } else {
+            pdfScrollView.pdfHighlightSearchQuery = "";
+            pdfScrollView.refreshPdfHighlights();
+        }
+    }
+
+    function executeOverlaySearch() {
+        var q = overlaySearchField.text.trim();
+        readerPage.activeOverlaySearchTerm = q;
+        if (q.length === 0) {
+            overlayResultsModel.clear();
+            readerPage.selectedSearchResultIdx = -1;
+            clearOverlayHighlights();
+            return;
+        }
+        bookManager.searchBook(q, "full");
+        if (!bookManager.isPdf || bookManager.isPdfReflow) {
+            var escQ = q.replace(/\\/g, "\\\\").replace(new RegExp("\x27", "g"), "\\\x27");
+            webView.evaluateJavaScript("window._librisLastSearchTerm='" + escQ + "';if(typeof searchInPage==='function'){searchInPage('" + escQ + "',false);}");
+        }
+    }
+
+    function handleSearchResultsUpdated() {
+        if (!readerPage.searchOverlayOpen) return;
+        overlayResultsModel.clear();
+        var raw = bookManager.searchResults;
+        var count = raw ? raw.length : 0;
+        if (count === 0) {
+            readerPage.selectedSearchResultIdx = -1;
+            clearOverlayHighlights();
+            return;
+        }
+        var mapped = [];
+        var defaultIdx = 0;
+        var foundCurrentChapter = false;
+        var pagePrefix = qsTr("Trang ");
+        for (var i = 0; i < count; ++i) {
+            var r = raw[i];
+            var pgDisp = "";
+            if (r.approxPage && r.approxPage > 0) {
+                pgDisp = (r.approxTotalPages && r.approxTotalPages > 1)
+                    ? (pagePrefix + "~" + r.approxPage + "/" + r.approxTotalPages)
+                    : (pagePrefix + r.approxPage);
+            }
+            var item = {
+                chapterIndex: r.chapterIndex,
+                matchIndex: r.matchIndex,
+                matchNum: r.matchNum,
+                chapterTitle: r.chapterTitle,
+                pageDisplay: pgDisp,
+                snippet: r.snippet,
+                matchWord: r.matchWord,
+                isSelected: false,
+                rowDisplayNum: i + 1
+            };
+            mapped.push(item);
+            if (!foundCurrentChapter && r.chapterIndex === bookManager.currentChapterIndex) {
+                defaultIdx = i;
+                foundCurrentChapter = true;
+            }
+        }
+        overlayResultsModel.append(mapped);
+        readerPage.selectedSearchResultIdx = -1;
+        selectOverlayResult(defaultIdx);
+    }
+
+    function searchMoveSelection(delta) {
+        var total = overlayResultsModel.size();
+        if (total <= 0) return;
+        var cur = readerPage.selectedSearchResultIdx;
+        var next = (cur < 0) ? 0 : ((cur + delta + total) % total);
+        selectOverlayResult(next);
+    }
+
+    function selectOverlayResult(idx) {
+        var total = overlayResultsModel.size();
+        if (idx < 0 || idx >= total) return;
+        var prev = readerPage.selectedSearchResultIdx;
+        if (prev >= 0 && prev < total && prev !== idx) {
+            var oldItem = overlayResultsModel.value(prev);
+            if (oldItem) {
+                oldItem.isSelected = false;
+                overlayResultsModel.replace(prev, oldItem);
+            }
+        }
+        var newItem = overlayResultsModel.value(idx);
+        if (!newItem) return;
+        if (!newItem.isSelected) {
+            newItem.isSelected = true;
+            overlayResultsModel.replace(idx, newItem);
+        }
+        readerPage.selectedSearchResultIdx = idx;
+        overlayResultsList.scrollToItem([idx], ScrollAnimation.Smooth);
+        activateSearchResultHighlight(newItem);
+    }
+
+    function activateSearchResultHighlight(item) {
+        if (!item) return;
+        var q = readerPage.activeOverlaySearchTerm;
+        if (!q || q.length === 0) return;
+        var mIdx = (typeof item.matchIndex !== "undefined" && item.matchIndex !== null) ? item.matchIndex : 0;
+
+        if (bookManager.isPdf && !bookManager.isPdfReflow) {
+            pdfScrollView.pdfHighlightSearchQuery = q;
+            pdfScrollView.jumpToPage(item.chapterIndex);
+            pdfScrollView.refreshPdfHighlights();
+            return;
+        }
+        if (item.chapterIndex !== bookManager.currentChapterIndex) {
+            readerPage.pushJumpHistory();
+            readerPage.pendingSearchQuery = q;
+            readerPage.pendingSearchMatchIndex = mIdx;
+            bookManager.goToChapter(item.chapterIndex);
+        } else {
+            var escQ = q.replace(/\\/g, "\\\\").replace(new RegExp("\x27", "g"), "\\\x27");
+            webView.evaluateJavaScript(
+                "if (typeof totalMatches === 'undefined' || totalMatches === 0 || window._librisLastSearchTerm !== '" + escQ + "') {" +
+                "  window._librisLastSearchTerm = '" + escQ + "';" +
+                "  if (typeof searchInPage === 'function') searchInPage('" + escQ + "', false);" +
+                "}" +
+                "if (typeof jumpToMatch === 'function') jumpToMatch(" + mIdx + ");"
+            );
+        }
+    }
+
     function cleanup() {
+        if (overlaySearchDebounceTimer) {
+            overlaySearchDebounceTimer.stop();
+        }
         if (pdfTapTimer) {
             pdfTapTimer.stop();
         }
@@ -3245,20 +5059,30 @@ Page {
                 bookManager.overridePublisherCssChanged.disconnect(readerPage.handleCurrentChapterChanged);
                 bookManager.pageRenderTimeout.disconnect(readerPage.handlePageRenderTimeout);
                 bookManager.requestScrollToAnchor.disconnect(readerPage.handleRequestScrollToAnchor);
+                bookManager.requestScrollToHighlight.disconnect(readerPage.handleRequestScrollToHighlight);
                 bookManager.showFootnotePopup.disconnect(readerPage.handleShowFootnotePopup);
                 bookManager.currentChapterChanged.disconnect(readerPage.handleCurrentChapterChanged);
                 bookManager.readingModeChanged.disconnect(readerPage.handleReadingModeChanged);
                 bookManager.columnLayoutChanged.disconnect(readerPage.handleReadingModeChanged);
+                bookManager.tapZoneModeChanged.disconnect(readerPage.handleTapZoneChanged);
+                bookManager.tapToTurnEnabledChanged.disconnect(readerPage.handleTapZoneChanged);
                 bookManager.currentPdfImageChanged.disconnect(readerPage.handleCurrentPdfImageChanged);
                 bookManager.pdfJumpToPageRequested.disconnect(readerPage.handlePdfJumpToPageRequested);
                 bookManager.pdfOpenError.disconnect(readerPage.handlePdfOpenError);
                 bookManager.isPdfReflowChanged.disconnect(readerPage.rebuildOverflowActions);
                 bookManager.hasPdfTextChanged.disconnect(readerPage.rebuildOverflowActions);
                 bookManager.currentBookChanged.disconnect(readerPage.rebuildOverflowActions);
+                bookManager.currentBookChanged.disconnect(pdfScrollView.handleBookReloaded);
+                if (bookManager.pdfPagesModel) {
+                    bookManager.pdfPagesModel.itemUpdated.disconnect(pdfScrollView.handleModelItemUpdated);
+                }
                 bookManager.readingModeChanged.disconnect(readerPage.rebuildOverflowActions);
                 bookManager.pagePositionChanged.disconnect(readerPage.syncScrubberFromBookManager);
                 bookManager.volumePageNextRequested.disconnect(readerPage.turnNext);
                 bookManager.volumePagePrevRequested.disconnect(readerPage.turnPrev);
+                bookManager.searchResultsChanged.disconnect(readerPage.handleSearchResultsUpdated);
+                bookManager.highlightsChanged.disconnect(pdfScrollView.refreshPdfHighlights);
+                bookManager.pdfOcrCompleted.disconnect(pdfScrollView.handlePdfOcrCompleted);
             }
         } catch (e) {}
         try {
@@ -3269,20 +5093,56 @@ Page {
             }
         } catch (e) {}
         try {
-            if (searchSheet && typeof searchSheet.cleanup === "function") {
-                searchSheet.cleanup();
+            if (readerPage._dictSheet && typeof readerPage._dictSheet.cleanup === "function") {
+                readerPage._dictSheet.cleanup();
             }
         } catch (e) {}
         try {
-            if (dictSheet && typeof dictSheet.cleanup === "function") {
-                dictSheet.cleanup();
+            if (readerPage._highlightSheet && typeof readerPage._highlightSheet.cleanup === "function") {
+                readerPage._highlightSheet.cleanup();
             }
         } catch (e) {}
         try {
-            if (highlightSheet && typeof highlightSheet.cleanup === "function") {
-                highlightSheet.cleanup();
+            if (readerPage._tocSheet && typeof readerPage._tocSheet.cleanup === "function") {
+                readerPage._tocSheet.cleanup();
             }
         } catch (e) {}
+        try {
+            if (readerPage.activeSettingsSheet) {
+                if (typeof readerPage.activeSettingsSheet.cleanup === "function") {
+                    readerPage.activeSettingsSheet.cleanup();
+                }
+                readerPage.activeSettingsSheet.destroy();
+                readerPage.activeSettingsSheet = null;
+            }
+        } catch (e) {}
+        try {
+            if (typeof bookManager !== "undefined" && bookManager) {
+                bookManager.customFontsChanged.disconnect(readerPage.markFontListDirty);
+                bookManager.languageChanged.disconnect(readerPage.markFontListDirty);
+                bookManager.screenSizeChanged.disconnect(readerPage.handleScreenSizeChanged);
+                if (bookManager.isLandscape) {
+                    bookManager.setReaderLandscape(false);
+                }
+            }
+        } catch (e) {}
+    }
+
+    function handleScreenSizeChanged() {
+        if (bookManager.isPdf && !bookManager.isPdfReflow) {
+            pdfScrollView.pageWidth = (bookManager.screenWidth > 0) ? bookManager.screenWidth : 720;
+            pdfScrollView.rebuildLayout();
+            pdfScrollView.jumpToPage(Math.max(1, bookManager.currentChapterIndex));
+        } else {
+            webView.preferredWidth = (bookManager.screenWidth > 0) ? bookManager.screenWidth : 720;
+            webView.evaluateJavaScript("if (window.updatePageInfo) { window.updatePageInfo(); if (window.readingMode === 'paged' && window.goToPage && typeof curPage === 'number') { window.goToPage(curPage); } }");
+        }
+    }
+
+    function handleTapZoneChanged() {
+        if (!bookManager.isPdf || bookManager.isPdfReflow) {
+            webView.evaluateJavaScript("window.tapZoneMode='" + bookManager.tapZoneMode + "';window.tapToTurnEnabled=" + (bookManager.tapToTurnEnabled ? "true" : "false") + ";");
+        }
     }
 
     function handleFocusModeChanged() {
@@ -3303,6 +5163,7 @@ Page {
             }
         } else {
             readerPage.isRendering = false;
+            webView.html = bookManager.currentContent;
         }
 
         var bm = bookManager;
@@ -3319,25 +5180,38 @@ Page {
         bm.overridePublisherCssChanged.connect(rp.handleCurrentChapterChanged);
         bm.pageRenderTimeout.connect(rp.handlePageRenderTimeout);
         bm.requestScrollToAnchor.connect(rp.handleRequestScrollToAnchor);
+        bm.requestScrollToHighlight.connect(rp.handleRequestScrollToHighlight);
         bm.showFootnotePopup.connect(rp.handleShowFootnotePopup);
         bm.currentChapterChanged.connect(rp.handleCurrentChapterChanged);
         bm.readingModeChanged.connect(rp.handleReadingModeChanged);
         bm.columnLayoutChanged.connect(rp.handleReadingModeChanged);
+        bm.tapZoneModeChanged.connect(rp.handleTapZoneChanged);
+        bm.tapToTurnEnabledChanged.connect(rp.handleTapZoneChanged);
         bm.currentPdfImageChanged.connect(rp.handleCurrentPdfImageChanged);
         bm.pdfJumpToPageRequested.connect(rp.handlePdfJumpToPageRequested);
         bm.pdfOpenError.connect(rp.handlePdfOpenError);
         bm.isPdfReflowChanged.connect(rp.rebuildOverflowActions);
         bm.hasPdfTextChanged.connect(rp.rebuildOverflowActions);
         bm.currentBookChanged.connect(rp.rebuildOverflowActions);
+        bm.currentBookChanged.connect(pdfScrollView.handleBookReloaded);
+        if (bm.pdfPagesModel) {
+            bm.pdfPagesModel.itemUpdated.connect(pdfScrollView.handleModelItemUpdated);
+        }
         bm.readingModeChanged.connect(rp.rebuildOverflowActions);
         bm.pagePositionChanged.connect(rp.syncScrubberFromBookManager);
         bm.volumePageNextRequested.connect(rp.turnNext);
         bm.volumePagePrevRequested.connect(rp.turnPrev);
+        bm.searchResultsChanged.connect(rp.handleSearchResultsUpdated);
+        bm.highlightsChanged.connect(pdfScrollView.refreshPdfHighlights);
+        bm.pdfOcrCompleted.connect(pdfScrollView.handlePdfOcrCompleted);
+        bm.customFontsChanged.connect(rp.markFontListDirty);
+        bm.languageChanged.connect(rp.markFontListDirty);
+        bm.screenSizeChanged.connect(rp.handleScreenSizeChanged);
         rp.syncScrubberFromBookManager();
         rp.rebuildOverflowActions();
 
-        if (bookManager.isPdf && !bookManager.isPdfReflow && !bookManager.pdfZoomMode && bookManager.totalChapters > 0) {
-            pdfListView.jumpToPage(Math.max(1, bookManager.currentChapterIndex));
+        if (bookManager.isPdf && !bookManager.isPdfReflow && bookManager.totalChapters > 0) {
+            pdfScrollView.jumpToPage(Math.max(1, bookManager.currentChapterIndex));
         }
 
         ttsManager.currentSentenceChanged.connect(rp.handleTtsCurrentSentenceChanged);
@@ -3347,8 +5221,8 @@ Page {
 
     function rebuildOverflowActions() {
         var allOverflow = [
-            pdfReflowAction, pdfSelectTextAction, pdfCropAction, pdfRotateAction, pdfInvertAction, pdfZoomToggleAction,
-            mangaModeActionItem, searchAction, highlightsAction, ttsAction, autoScrollAction,
+            pdfReflowAction, pdfSelectTextAction, pdfCropAction, pdfRotateAction, screenRotateAction, pdfInvertAction, pdfZoomToggleAction,
+            mangaModeActionItem, highlightsAction, ttsAction, autoScrollAction,
             dictAction, focusModeActionItem, bionicAction, favActionItem, nextSeriesActionItem, infoAction
         ];
         for (var i = 0; i < allOverflow.length; ++i) {
@@ -3374,14 +5248,12 @@ Page {
             readerPage.addAction(pdfRotateAction, ActionBarPlacement.InOverflow);
             readerPage.addAction(pdfInvertAction, ActionBarPlacement.InOverflow);
             readerPage.addAction(pdfZoomToggleAction, ActionBarPlacement.InOverflow);
-            readerPage.addAction(searchAction, ActionBarPlacement.InOverflow);
             readerPage.addAction(dictAction, ActionBarPlacement.InOverflow);
             readerPage.addAction(highlightsAction, ActionBarPlacement.InOverflow);
             readerPage.addAction(favActionItem, ActionBarPlacement.InOverflow);
             readerPage.addAction(infoAction, ActionBarPlacement.InOverflow);
         } else if (isPdfReflowMode) {
             readerPage.addAction(pdfReflowAction, ActionBarPlacement.InOverflow);
-            readerPage.addAction(searchAction, ActionBarPlacement.InOverflow);
             readerPage.addAction(highlightsAction, ActionBarPlacement.InOverflow);
             readerPage.addAction(ttsAction, ActionBarPlacement.InOverflow);
             if (bookManager.readingMode === "scroll") {
@@ -3401,7 +5273,6 @@ Page {
             readerPage.addAction(infoAction, ActionBarPlacement.InOverflow);
         } else {
             // Reflowable text formats: EPUB, MOBI/AZW3, FB2, TXT, Markdown, HTML
-            readerPage.addAction(searchAction, ActionBarPlacement.InOverflow);
             readerPage.addAction(highlightsAction, ActionBarPlacement.InOverflow);
             readerPage.addAction(ttsAction, ActionBarPlacement.InOverflow);
             if (bookManager.readingMode === "scroll") {
@@ -3416,10 +5287,13 @@ Page {
             }
             readerPage.addAction(infoAction, ActionBarPlacement.InOverflow);
         }
+        if (!bookManager.isSquareScreen) {
+            readerPage.addAction(screenRotateAction, ActionBarPlacement.InOverflow);
+        }
     }
 
     function handlePdfJumpToPageRequested(pageNumber) {
-        pdfListView.jumpToPage(pageNumber);
+        pdfScrollView.jumpToPage(pageNumber);
     }
 
     function turnNext() {
@@ -3427,7 +5301,6 @@ Page {
             footnoteOverlayContainer.visible = false;
         }
         if (bookManager.isPdf && !bookManager.isPdfReflow) {
-            pdfScrollView.scrollPdfToBottomOnLoad = false;
             bookManager.nextChapter();
         } else if (bookManager.readingMode === "paged") {
             webView.evaluateJavaScript("if (typeof nextPage === 'function') nextPage();");
@@ -3441,7 +5314,6 @@ Page {
             footnoteOverlayContainer.visible = false;
         }
         if (bookManager.isPdf && !bookManager.isPdfReflow) {
-            pdfScrollView.scrollPdfToBottomOnLoad = true;
             bookManager.prevChapter();
         } else if (bookManager.readingMode === "paged") {
             webView.evaluateJavaScript("if (typeof prevPage === 'function') prevPage();");
@@ -3450,36 +5322,72 @@ Page {
         }
     }
 
+    function isZoomedPanActive() {
+        if (bookManager.isPdf && !bookManager.isPdfReflow) {
+            return pdfScrollView.contentScale > 1.05;
+        }
+        if (bookManager.currentFormat === "cbz") {
+            return readerPage.cbzZoomScale > 1.02;
+        }
+        return false;
+    }
+
+    function cbzHelperJs() {
+        return "(function(){var c=window.__librisCbz||(window.__librisCbz={scale:1,panX:0,panY:0});" +
+               "var vp=document.getElementById('reader-viewport')||document.body;" +
+               "var imgs=document.querySelectorAll('.comic-img,img');if(!vp||!imgs.length)return null;" +
+               "var img=imgs[0],vw=vp.clientWidth||window.innerWidth||720,vh=vp.clientHeight||window.innerHeight||720;" +
+               "var bw=img.offsetWidth||img.naturalWidth||vw,bh=img.offsetHeight||img.naturalHeight||vh;" +
+               "c.apply=function(){" +
+               "var mx=Math.max(0,(bw*c.scale-vw)*0.5),my=Math.max(0,(bh*c.scale-vh)*0.5);" +
+               "if(c.panX>mx)c.panX=mx;if(c.panX<-mx)c.panX=-mx;" +
+               "if(c.panY>my)c.panY=my;if(c.panY<-my)c.panY=-my;" +
+               "var tr=(c.scale<=1.01)?'none':'translate3d('+c.panX.toFixed(1)+'px,'+c.panY.toFixed(1)+'px,0) scale('+c.scale.toFixed(3)+')';" +
+               "vp.style.overflow=(c.scale>1.01)?'hidden':'';" +
+               "for(var i=0;i<imgs.length;i++){imgs[i].style.webkitTransformOrigin='50% 50%';imgs[i].style.transformOrigin='50% 50%';imgs[i].style.webkitTransform=tr;imgs[i].style.transform=tr;}" +
+               "};c.vw=vw;return c;})()";
+    }
+
+    function applyCbzZoom(targetScale) {
+        webView.evaluateJavaScript(
+            "var _c=" + cbzHelperJs() + ";if(_c){" +
+            "var ps=_c.scale>0?_c.scale:1.0;_c.scale=" + targetScale.toFixed(3) + ";" +
+            "if(_c.scale<=1.01){_c.scale=1.0;_c.panX=0;_c.panY=0;}else{var k=_c.scale/ps;_c.panX*=k;_c.panY*=k;}" +
+            "_c.apply();}"
+        );
+    }
+
+    function panZoomedByKeyboardDelta(stepX, stepY) {
+        if (bookManager.isPdf && !bookManager.isPdfReflow) {
+            var va = pdfScrollView.viewableArea;
+            if (va.width <= 10 || va.height <= 10) return;
+            var scale = Math.max(1.0, pdfScrollView.contentScale);
+            var dx = (-stepX * 0.38) / scale;
+            var dy = (-stepY * 0.38) / scale;
+            var maxX = Math.max(0, pdfScrollView.getPdfContentWidth() - va.width);
+            var maxY = Math.max(0, pdfScrollView.getPdfContentHeight() - va.height);
+            var targetX = Math.max(0, Math.min(maxX, va.x + dx));
+            var targetY = Math.max(0, Math.min(maxY, va.y + dy));
+            pdfScrollView.scrollToPoint(targetX, targetY, ScrollAnimation.None);
+        } else if (bookManager.currentFormat === "cbz" && readerPage.cbzZoomScale > 1.02) {
+            var kbdW = (typeof bookManager !== "undefined" && bookManager.screenWidth > 0) ? bookManager.screenWidth : 1440;
+            var dxFrac = (stepX * 0.65) / kbdW;
+            var dyFrac = (stepY * 0.65) / kbdW;
+            webView.evaluateJavaScript(
+                "var _c=" + cbzHelperJs() + ";if(_c&&_c.scale>1.01){" +
+                "_c.panX+=" + dxFrac.toFixed(5) + "*_c.vw;" +
+                "_c.panY+=" + dyFrac.toFixed(5) + "*_c.vw;" +
+                "_c.apply();}"
+            );
+        }
+    }
+
     function scrollByDelta(deltaY) {
         if (bookManager.isPdf && !bookManager.isPdfReflow) {
-            if (!bookManager.pdfZoomMode) {
-                pdfListView.scroll(deltaY, ScrollAnimation.None);
-                return;
-            }
-            // PDF Zoom Mode Scroll View vertical scrolling
             var curY = pdfScrollView.viewableArea.y;
             var maxScrollY = Math.max(0, pdfScrollView.getPdfContentHeight() - pdfScrollView.viewableArea.height);
-            var targetY = curY + deltaY;
-
-            if (maxScrollY <= 15) {
-                if (deltaY > 30) {
-                    pdfScrollView.scrollPdfToBottomOnLoad = false;
-                    bookManager.nextChapter();
-                } else if (deltaY < -30) {
-                    pdfScrollView.scrollPdfToBottomOnLoad = true;
-                    bookManager.prevChapter();
-                }
-            } else {
-                if (targetY > maxScrollY + 25 && deltaY > 0) {
-                    pdfScrollView.scrollPdfToBottomOnLoad = false;
-                    bookManager.nextChapter();
-                } else if (targetY < -25 && deltaY < 0) {
-                    pdfScrollView.scrollPdfToBottomOnLoad = true;
-                    bookManager.prevChapter();
-                } else {
-                    pdfScrollView.scrollToPoint(pdfScrollView.viewableArea.x, Math.max(0, Math.min(maxScrollY, targetY)), ScrollAnimation.None);
-                }
-            }
+            var targetY = Math.max(0, Math.min(maxScrollY, curY + deltaY));
+            pdfScrollView.scrollToPoint(pdfScrollView.viewableArea.x, targetY, ScrollAnimation.None);
         } else {
             // EPUB / TXT / FB2 / PDF Reflow (WebView)
             if (bookManager.readingMode === "scroll") {
@@ -3537,79 +5445,33 @@ Page {
             id: hudFontOptionDef
             Option {}
         },
-        SettingsSheet {
-            id: settingsSheet
-            onClosed: { readerRootContainer.requestFocus(); }
+        ComponentDefinition {
+            id: settingsSheetDef
+            source: "asset:///SettingsSheet.qml"
         },
-        BookDetailSheet {
-            id: bookDetailSheet
-            hideReadButton: true
-            onClosed: { readerRootContainer.requestFocus(); }
+        ComponentDefinition {
+            id: bookDetailSheetDef
+            source: "asset:///BookDetailSheet.qml"
         },
-        TocSheet {
-            id: tocSheet
-            onClosed: { readerRootContainer.requestFocus(); }
+        ComponentDefinition {
+            id: tocSheetDef
+            source: "asset:///TocSheet.qml"
         },
-        SearchSheet {
-            id: searchSheet
-            onClosed: {
-                readerRootContainer.requestFocus();
-            }
-            onNavigateToSearchResult: {
-                readerPage.pushJumpHistory();
-                readerPage.pendingSearchQuery = query;
-                readerPage.pendingSearchMatchIndex = matchIndex;
-                bookManager.goToChapter(chapterIndex);
-            }
-            onPerformInPageSearch: {
-                var escQuery = query.replace(/\\/g, "\\\\").replace(new RegExp("\x27", "g"), "\\\x27");
-                webView.evaluateJavaScript("if (typeof searchInPage === 'function') { searchInPage('" + escQuery + "', false); } else { setTimeout(function() { if (typeof searchInPage === 'function') searchInPage('" + escQuery + "', false); }, 180); }");
-            }
-            onJumpToMatch: {
-                webView.evaluateJavaScript("if (typeof jumpToMatch === 'function' && typeof totalMatches !== 'undefined' && totalMatches > 0) { jumpToMatch(" + matchIndex + "); } else { setTimeout(function() { if (typeof jumpToMatch === 'function') jumpToMatch(" + matchIndex + "); }, 220); }");
-            }
-            onInPageNext: {
-                webView.evaluateJavaScript("if (typeof searchNext === 'function') searchNext();");
-            }
-            onInPagePrev: {
-                webView.evaluateJavaScript("if (typeof searchPrev === 'function') searchPrev();");
-            }
-            onInPageClear: {
-                readerPage.pendingSearchQuery = "";
-                readerPage.pendingSearchMatchIndex = -1;
-                webView.evaluateJavaScript("if (typeof clearInPageSearch === 'function') clearInPageSearch();");
-                searchSheet.inPageTotal = 0;
-                searchSheet.inPageCurrent = 0;
-            }
+        ComponentDefinition {
+            id: dictSheetDef
+            source: "asset:///DictTranslateSheet.qml"
         },
-        DictTranslateSheet {
-            id: dictSheet
-            onClosed: { readerRootContainer.requestFocus(); }
+        ComponentDefinition {
+            id: pdfOcrTextSheetDef
+            source: "asset:///PdfOcrTextSheet.qml"
         },
-        PdfOcrTextSheet {
-            id: pdfOcrTextSheet
-            onClosed: { readerRootContainer.requestFocus(); }
-            onSwitchToReflowRequested: { bookManager.setIsPdfReflow(true); }
-            onLookupRequested: { dictSheet.openWithWord(word); }
-            onTranslateRequested: { dictSheet.openWithSentence(text); }
+        ComponentDefinition {
+            id: highlightSheetDef
+            source: "asset:///HighlightSheet.qml"
         },
-        HighlightSheet {
-            id: highlightSheet
-            onClosed: { readerRootContainer.requestFocus(); }
-            onHighlightJumpRequested: {
-                readerPage.pushJumpHistory();
-                webView.evaluateJavaScript("if (typeof scrollToHighlight === 'function') scrollToHighlight('" + highlightId + "');");
-            }
-        },
-        HighlightNoteSheet {
-            id: highlightNoteSheet
-            onClosed: { readerRootContainer.requestFocus(); }
-            onSavedCallback: {
-                webView.evaluateJavaScript("var el = document.querySelector('mark[data-hl-id=\"" + highlightId + "\"]'); if (el) { el.className = 'libris-highlight libris-hl-' + " + JSON.stringify(color) + "; el.setAttribute('data-hl-note', " + JSON.stringify(note) + "); }");
-            }
-            onDeletedCallback: {
-                webView.evaluateJavaScript("if (typeof removeHighlightFromDom === 'function') removeHighlightFromDom('" + highlightId + "');");
-            }
+        ComponentDefinition {
+            id: highlightNoteSheetDef
+            source: "asset:///HighlightNoteSheet.qml"
         },
         ActionItem {
             id: pdfCropAction
@@ -3638,7 +5500,7 @@ Page {
             imageSource: "asset:///icons/ic_highlight.png"
             enabled: bookManager.isPdf
             onTriggered: {
-                pdfOcrTextSheet.openForPage(bookManager.currentChapterIndex);
+                readerPage.getPdfOcrTextSheet().openForPage(bookManager.currentChapterIndex);
             }
         },
         ActionItem {
@@ -3647,6 +5509,14 @@ Page {
             imageSource: "asset:///icons/ic_rotate.png"
             onTriggered: {
                 bookManager.rotatePdf();
+            }
+        },
+        ActionItem {
+            id: screenRotateAction
+            title: (bookManager.isLandscape ? qsTr("Xoay màn hình dọc") : qsTr("Xoay màn hình ngang")) + Retranslate.onLanguageChanged
+            imageSource: "asset:///icons/ic_rotate.png"
+            onTriggered: {
+                bookManager.setReaderLandscape(!bookManager.isLandscape);
             }
         },
         ActionItem {
@@ -3659,13 +5529,13 @@ Page {
         },
         ActionItem {
             id: pdfZoomToggleAction
-            title: (bookManager.pdfZoomMode ? qsTr("Cuộn liên tục") : qsTr("Phóng to trang")) + Retranslate.onLanguageChanged
+            title: (pdfScrollView.contentScale > 1.05 ? qsTr("Cuộn liên tục") : qsTr("Phóng to trang")) + Retranslate.onLanguageChanged
             imageSource: "asset:///icons/ic_zoom_in.png"
             onTriggered: {
-                if (bookManager.pdfZoomMode) {
-                    bookManager.exitPdfZoomMode();
+                if (pdfScrollView.contentScale > 1.05) {
+                    pdfScrollView.zoomToCenter(1.0, ScrollAnimation.Smooth);
                 } else {
-                    bookManager.enterPdfZoomMode(bookManager.currentChapterIndex);
+                    pdfScrollView.zoomToCenter(2.0, ScrollAnimation.Smooth);
                 }
             }
         },
@@ -3681,19 +5551,11 @@ Page {
             }
         },
         ActionItem {
-            id: searchAction
-            title: qsTr("Tìm kiếm") + Retranslate.onLanguageChanged
-            imageSource: "asset:///icons/ic_search.png"
-            onTriggered: {
-                searchSheet.open();
-            }
-        },
-        ActionItem {
             id: highlightsAction
             title: qsTr("Dấu trang & Ghi chú") + Retranslate.onLanguageChanged
             imageSource: "asset:///icons/ic_bookmarks.png"
             onTriggered: {
-                highlightSheet.open();
+                readerPage.getHighlightSheet().open();
             }
         },
         ActionItem {
@@ -3717,7 +5579,7 @@ Page {
             title: qsTr("Từ điển") + Retranslate.onLanguageChanged
             imageSource: "asset:///icons/ic_translate.png"
             onTriggered: {
-                dictSheet.open();
+                readerPage.getDictSheet().open();
             }
         },
         ActionItem {
@@ -3752,7 +5614,6 @@ Page {
         },
         ActionItem {
             id: nextSeriesActionItem
-            property variant nextBook: (bookManager.bookCount >= 0 && bookManager.totalScannedBooks >= 0) ? bookManager.nextSeriesBook(bookManager.currentFilePath) : ({})
             title: qsTr("Đọc tiếp tập kế") + Retranslate.onLanguageChanged
             imageSource: "asset:///icons/ic_next.png"
             onTriggered: {
@@ -3767,7 +5628,7 @@ Page {
             title: qsTr("Thông tin") + Retranslate.onLanguageChanged
             imageSource: "asset:///icons/ic_info.png"
             onTriggered: {
-                bookDetailSheet.open();
+                readerPage.getBookDetailSheet().open();
             }
         },
         SystemToast {
@@ -3789,7 +5650,7 @@ Page {
             ActionBar.placement: ActionBarPlacement.OnBar
             imageSource: "asset:///icons/ic_toc.png"
             onTriggered: {
-                tocSheet.open();
+                readerPage.getTocSheet().open();
             }
         },
         ActionItem {

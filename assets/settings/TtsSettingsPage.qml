@@ -21,15 +21,25 @@ Page {
             scrollRole: ScrollRole.Main
             horizontalAlignment: HorizontalAlignment.Fill
             verticalAlignment: VerticalAlignment.Fill
+            scrollViewProperties.overScrollEffectMode: OverScrollEffectMode.None
+            attachedObjects: [
+                LayoutUpdateHandler {
+                    onLayoutFrameChanged: {
+                        if (layoutFrame.height > 0) scrollContentContainer.minHeight = layoutFrame.height;
+                    }
+                }
+            ]
 
             Container {
+                id: scrollContentContainer
                 horizontalAlignment: HorizontalAlignment.Fill
+                background: Color.create(bookManager.uiBg)
                 bottomPadding: bookManager.dp(32)
 
                 // =========================================================
                 // Section 1: BỘ MÁY & GIỌNG ĐỌC
                 // =========================================================
-                Header {
+                SectionHeader {
                     title: qsTr("BỘ MÁY & GIỌNG ĐỌC") + Retranslate.onLanguageChanged
                 }
 
@@ -280,19 +290,7 @@ Page {
                         horizontalAlignment: HorizontalAlignment.Fill
 
                         DropDown {
-                            id: espeakRegionDropDown
-                            title: qsTr("Giọng vùng miền (Tiếng Việt)") + Retranslate.onLanguageChanged
-                            Option { text: qsTr("Miền Bắc") + Retranslate.onLanguageChanged; value: "vi"; selected: ttsManager.espeakViRegion === "vi" }
-                            Option { text: qsTr("Miền Nam") + Retranslate.onLanguageChanged; value: "vi-vn-x-south"; selected: ttsManager.espeakViRegion === "vi-vn-x-south" }
-                            Option { text: qsTr("Miền Trung") + Retranslate.onLanguageChanged; value: "vi-vn-x-central"; selected: ttsManager.espeakViRegion === "vi-vn-x-central" }
-                            onSelectedValueChanged: {
-                                if (selectedValue && selectedValue !== ttsManager.espeakViRegion) ttsManager.setEspeakViRegion(selectedValue);
-                            }
-                        }
-
-                        DropDown {
                             id: espeakVariantDropDown
-                            topMargin: bookManager.dp(10)
                             title: qsTr("Chất giọng eSpeak-NG") + Retranslate.onLanguageChanged
                             Option { text: qsTr("Chuẩn (mượt nhất)") + Retranslate.onLanguageChanged; value: "std"; selected: ttsManager.espeakVariant === "std" }
                             Option { text: qsTr("Nữ êm dịu") + Retranslate.onLanguageChanged; value: "f3"; selected: ttsManager.espeakVariant === "f3" }
@@ -311,7 +309,7 @@ Page {
                 // =========================================================
                 // Section 2: NGÔN NGỮ & TỐC ĐỘ
                 // =========================================================
-                Header {
+                SectionHeader {
                     title: qsTr("NGÔN NGỮ & TỐC ĐỘ") + Retranslate.onLanguageChanged
                 }
 
@@ -348,6 +346,34 @@ Page {
                             if (selectedValue && selectedValue !== ttsManager.language) {
                                 ttsManager.setLanguage(selectedValue);
                             }
+                        }
+                    }
+
+                    DropDown {
+                        id: espeakViAccentDropDown
+                        visible: (ttsManager.ttsProvider === "espeak" || ttsManager.ttsMode === "offline") &&
+                                 ((ttsManager.language === "auto" || ttsManager.language === "" ? ttsManager.detectedLanguage : ttsManager.language).indexOf("vi") === 0)
+                        topMargin: bookManager.dp(12)
+                        title: qsTr("Accent") + Retranslate.onLanguageChanged
+                        Option { text: qsTr("Miền Bắc") + Retranslate.onLanguageChanged; value: "vi"; selected: ttsManager.espeakViRegion === "vi" }
+                        Option { text: qsTr("Miền Nam") + Retranslate.onLanguageChanged; value: "vi-vn-x-south"; selected: ttsManager.espeakViRegion === "vi-vn-x-south" }
+                        Option { text: qsTr("Miền Trung") + Retranslate.onLanguageChanged; value: "vi-vn-x-central"; selected: ttsManager.espeakViRegion === "vi-vn-x-central" }
+                        onSelectedValueChanged: {
+                            if (selectedValue && selectedValue !== ttsManager.espeakViRegion) ttsManager.setEspeakViRegion(selectedValue);
+                        }
+                    }
+
+                    DropDown {
+                        id: espeakEnAccentDropDown
+                        visible: (ttsManager.ttsProvider === "espeak" || ttsManager.ttsMode === "offline") &&
+                                 ((ttsManager.language === "auto" || ttsManager.language === "" ? ttsManager.detectedLanguage : ttsManager.language).indexOf("en") === 0)
+                        topMargin: bookManager.dp(12)
+                        title: qsTr("Accent") + Retranslate.onLanguageChanged
+                        Option { text: qsTr("Giọng Mỹ (US)") + Retranslate.onLanguageChanged; value: "en-us"; selected: ttsManager.espeakEnRegion === "en-us" }
+                        Option { text: qsTr("Giọng Anh (UK)") + Retranslate.onLanguageChanged; value: "en-gb-x-rp"; selected: ttsManager.espeakEnRegion === "en-gb-x-rp" }
+                        Option { text: qsTr("Quốc tế (Standard)") + Retranslate.onLanguageChanged; value: "en"; selected: ttsManager.espeakEnRegion === "en" }
+                        onSelectedValueChanged: {
+                            if (selectedValue && selectedValue !== ttsManager.espeakEnRegion) ttsManager.setEspeakEnRegion(selectedValue);
                         }
                     }
 
@@ -405,7 +431,7 @@ Page {
                 // =========================================================
                 // Section 3: PHÁT & NGOẠI TUYẾN
                 // =========================================================
-                Header {
+                SectionHeader {
                     title: qsTr("PHÁT & NGOẠI TUYẾN") + Retranslate.onLanguageChanged
                 }
 
@@ -490,7 +516,7 @@ Page {
                 // =========================================================
                 // Section 4: HẸN GIỜ TẮT
                 // =========================================================
-                Header {
+                SectionHeader {
                     title: qsTr("HẸN GIỜ TẮT") + Retranslate.onLanguageChanged
                 }
 

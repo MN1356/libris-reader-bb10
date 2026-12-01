@@ -57,6 +57,7 @@ signals:
 private slots:
     void onNewConnection();
     void onClientReadyRead();
+    void onClientBytesWritten(qint64 bytes);
     void onClientDisconnected();
 
 private:
@@ -66,6 +67,7 @@ private:
             STATE_PART_HEADER,
             STATE_STREAMING_BODY,
             STATE_CLIP_BODY,
+            STATE_SENDING_FILE,
             STATE_DONE
         };
 
@@ -81,18 +83,22 @@ private:
         QString fileName;
         QString filePath;
         qint64 bytesWritten;
+        bool deleteFileOnAbort;
+        bool sendCompletedFileClose;
 
         ClientContext()
             : state(STATE_HEADERS)
             , contentLength(0)
             , file(NULL)
             , bytesWritten(0)
+            , deleteFileOnAbort(false)
+            , sendCompletedFileClose(false)
         {
         }
 
         ~ClientContext() {
             if (file) {
-                bool removePartial = (state != STATE_DONE);
+                bool removePartial = (deleteFileOnAbort && state != STATE_DONE);
                 if (file->isOpen()) {
                     file->close();
                 }
@@ -106,7 +112,11 @@ private:
     };
 
     void processClient(QTcpSocket *socket, ClientContext *ctx);
+    void startAsyncFileDownload(QTcpSocket *socket, ClientContext *ctx, const QString &filePath, const QString &downloadFileName);
+    void pumpAsyncFileChunk(QTcpSocket *socket, ClientContext *ctx);
+    void finishClient(QTcpSocket *socket, ClientContext *ctx, bool keepUploadedFile = true);
     void sendResponse(QTcpSocket *socket, int statusCode, const QString &statusText, const QString &contentType, const QByteArray &body);
+    bool checkPinAuthorization(const ClientContext *ctx, bool *outLocked = NULL) const;
     QString detectIpAddress() const;
     QString targetUploadDir() const;
     static QString formatSize(qint64 bytes);
@@ -119,6 +129,8 @@ private:
     QMap<QTcpSocket*, ClientContext*> m_clients;
     QVariantList m_uploadedFiles;
     QString m_accessPin;
+    mutable int m_failedPinAttempts;
+    mutable qint64 m_pinLockedUntilMs;
 
     bool isAuthorizedRequest(const ClientContext *ctx) const;
 };

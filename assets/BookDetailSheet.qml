@@ -1,5 +1,6 @@
 import bb.cascades 1.3
 import bb.system 1.2
+import "settings"
 
 Sheet {
     id: bookDetailSheet
@@ -34,9 +35,13 @@ Sheet {
     property variant nextSeriesInfo: ({})
     property int currentRating: 0
     property bool showMetaEditor: false
+    property bool _seriesPreloaded: false
 
     onOpened: {
-        nextSeriesInfo = bookManager.nextSeriesBook(displayRawPath);
+        if (!_seriesPreloaded) {
+            nextSeriesInfo = bookManager.nextSeriesBook(displayRawPath);
+        }
+        _seriesPreloaded = false;
         currentRating = bookManager.getBookRating(displayRawPath);
         reviewInput.text = bookManager.getBookReview(displayRawPath);
         editTitleField.text = displayTitle;
@@ -97,6 +102,7 @@ Sheet {
             }
         }
         nextSeriesInfo = bookManager.nextSeriesBook(bookPath !== "" ? bookPath : bookManager.currentFilePath);
+        _seriesPreloaded = true;
         bookDetailSheet.open();
     }
 
@@ -138,9 +144,19 @@ Sheet {
                 horizontalAlignment: HorizontalAlignment.Fill
                 verticalAlignment: VerticalAlignment.Fill
                 scrollViewProperties.scrollMode: ScrollMode.Vertical
+                scrollViewProperties.overScrollEffectMode: OverScrollEffectMode.None
+                attachedObjects: [
+                    LayoutUpdateHandler {
+                        onLayoutFrameChanged: {
+                            if (layoutFrame.height > 0) scrollContentContainer.minHeight = layoutFrame.height;
+                        }
+                    }
+                ]
 
                 Container {
+                    id: scrollContentContainer
                     horizontalAlignment: HorizontalAlignment.Fill
+                    background: Color.create(bookManager.uiBg)
                     bottomPadding: bookManager.dp(32)
 
                     // =========================================================
@@ -429,7 +445,7 @@ Sheet {
                     // =========================================================
                     // DESCRIPTION SECTION (Edge-to-edge Header + Card)
                     // =========================================================
-                    Header {
+                    SectionHeader {
                         title: qsTr("MÔ TẢ SÁCH") + Retranslate.onLanguageChanged
                     }
 

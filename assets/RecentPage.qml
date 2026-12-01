@@ -1,5 +1,6 @@
 import bb.cascades 1.3
 import bb.system 1.2
+import "settings"
 
 Page {
     id: recentPage
@@ -21,7 +22,7 @@ Page {
         shelfManagerSheet.openForBook(filePath, title);
     }
 
-    actionBarVisibility: ChromeVisibility.Visible
+    actionBarVisibility: ChromeVisibility.Hidden
 
     titleBar: TitleBar {
         kind: TitleBarKind.FreeForm
@@ -40,13 +41,13 @@ Page {
                     layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
                     textStyle.base: SystemDefaults.TextStyles.TitleText
                     textStyle.fontWeight: FontWeight.Bold
-                    textStyle.color: Color.create("#F5EFE6")
+                    textStyle.color: Color.create(bookManager.uiInk)
                 }
 
                 Container {
                     verticalAlignment: VerticalAlignment.Center
-                    preferredWidth: bookManager.dp(52)
-                    preferredHeight: bookManager.dp(52)
+                    preferredWidth: bookManager.dp(56)
+                    preferredHeight: bookManager.dp(54)
                     layout: DockLayout {}
                     gestureHandlers: [
                         TapHandler {
@@ -62,9 +63,11 @@ Page {
                     ImageView {
                         horizontalAlignment: HorizontalAlignment.Center
                         verticalAlignment: VerticalAlignment.Center
-                        preferredWidth: bookManager.dp(26)
-                        preferredHeight: bookManager.dp(26)
-                        imageSource: recentPage.isSearching ? "asset:///icons/ic_clear.png" : "asset:///icons/ic_search.png"
+                        preferredWidth: bookManager.dp(36)
+                        preferredHeight: bookManager.dp(36)
+                        imageSource: recentPage.isSearching
+                                     ? (bookManager.appTheme === "dark" ? "asset:///icons/ic_clear.png" : "asset:///icons/ic_clear_dark.png")
+                                     : (bookManager.appTheme === "dark" ? "asset:///icons/ic_search.png" : "asset:///icons/ic_search_dark.png")
                     }
                 }
             }
@@ -91,10 +94,24 @@ Page {
         }
         actions: [
             ActionItem {
+                title: qsTr("Nhập sách") + Retranslate.onLanguageChanged
+                imageSource: "asset:///icons/ic_import.png"
+                onTriggered: {
+                    app.switchToTab("import");
+                }
+            },
+            ActionItem {
                 title: qsTr("Trang chủ") + Retranslate.onLanguageChanged
                 imageSource: "asset:///icons/ic_home.png"
                 onTriggered: {
                     app.switchToTab("home");
+                }
+            },
+            ActionItem {
+                title: qsTr("Quét lại") + Retranslate.onLanguageChanged
+                imageSource: "asset:///icons/ic_refresh.png"
+                onTriggered: {
+                    bookManager.scanLibrary();
                 }
             },
             ActionItem {
@@ -106,69 +123,6 @@ Page {
             }
         ]
     }
-
-    actions: [
-        ActionItem {
-            title: qsTr("Tủ Sách") + Retranslate.onLanguageChanged
-            imageSource: "asset:///icons/ic_library.png"
-            ActionBar.placement: ActionBarPlacement.OnBar
-            onTriggered: {
-                app.switchToTab("shelf");
-            }
-        },
-        ActionItem {
-            title: qsTr("Mở Tệp") + Retranslate.onLanguageChanged
-            imageSource: "asset:///icons/ic_open_file.png"
-            ActionBar.placement: ActionBarPlacement.Signature
-            shortcuts: [
-                Shortcut { key: "O" },
-                Shortcut { key: "E" }
-            ]
-            onTriggered: {
-                app.openFilePicker();
-            }
-        },
-        ActionItem {
-            title: qsTr("Tiến Độ") + Retranslate.onLanguageChanged
-            imageSource: "asset:///icons/ic_calendar.png"
-            ActionBar.placement: ActionBarPlacement.OnBar
-            onTriggered: {
-                app.openReadingStats();
-            }
-        },
-        ActionItem {
-            title: qsTr("Truyền Wi-Fi") + Retranslate.onLanguageChanged
-            imageSource: "asset:///icons/ic_wifi.png"
-            ActionBar.placement: ActionBarPlacement.InOverflow
-            shortcuts: [
-                Shortcut { key: "W" }
-            ]
-            onTriggered: {
-                app.openWifiDrop();
-            }
-        },
-        ActionItem {
-            title: qsTr("Kho OPDS") + Retranslate.onLanguageChanged
-            imageSource: "asset:///icons/ic_opds.png"
-            ActionBar.placement: ActionBarPlacement.InOverflow
-            shortcuts: [
-                Shortcut { key: "K" }
-            ]
-            onTriggered: {
-                app.openOpds();
-            }
-        },
-        ActionItem {
-            title: qsTr("Quét lại") + Retranslate.onLanguageChanged
-            imageSource: "asset:///icons/ic_refresh.png"
-            ActionBar.placement: ActionBarPlacement.InOverflow
-            onTriggered: {
-                bookManager.scanLibrary();
-                recentToast.body = qsTr("Đang nạp và quét thư viện sách...") + Retranslate.onLanguageChanged;
-                recentToast.show();
-            }
-        }
-    ]
 
     Container {
         layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
@@ -266,88 +220,6 @@ Page {
                         rightPadding: bookManager.dp(14)
                         layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
 
-                        // A. Unified Daily Reading Goal Card
-                        Container {
-                            visible: !dashRoot.ListItem.view.isSearchingActive || bookManager.recentSearchQuery === ""
-                            horizontalAlignment: HorizontalAlignment.Fill
-                            bottomMargin: bookManager.dp(10)
-                            background: Color.create(bookManager.uiCard)
-                            topPadding: bookManager.dp(12)
-                            bottomPadding: bookManager.dp(12)
-                            leftPadding: bookManager.dp(14)
-                            rightPadding: bookManager.dp(14)
-                            layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
-
-                            gestureHandlers: [
-                                TapHandler {
-                                    onTapped: {
-                                        app.openReadingStats();
-                                    }
-                                }
-                            ]
-
-                            Container {
-                                horizontalAlignment: HorizontalAlignment.Fill
-                                layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
-
-                                Label {
-                                    verticalAlignment: VerticalAlignment.Center
-                                    layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
-                                    text: {
-                                        var mins = Math.floor(bookManager.todayReadingSeconds / 60);
-                                        var goal = Math.max(1, bookManager.dailyGoalMinutes);
-                                        var pct = Math.min(100, Math.round((bookManager.todayReadingSeconds / 60.0) / goal * 100));
-                                        return (qsTr("Mục tiêu hôm nay") + ": " + mins + "/" + bookManager.dailyGoalMinutes + " " + (bookManager.language === "en" ? "min" : "phút") + " (" + pct + "%)") + Retranslate.onLanguageChanged;
-                                    }
-                                    textStyle.base: SystemDefaults.TextStyles.BodyText
-                                    textStyle.fontWeight: FontWeight.Bold
-                                    textStyle.color: Color.create(bookManager.uiInk)
-                                }
-
-                                Container {
-                                    verticalAlignment: VerticalAlignment.Center
-                                    background: Color.create(bookManager.uiAccent)
-                                    leftPadding: bookManager.dp(10)
-                                    rightPadding: bookManager.dp(10)
-                                    topPadding: bookManager.dp(3)
-                                    bottomPadding: bookManager.dp(3)
-
-                                    Label {
-                                        text: (bookManager.currentStreak + " " + (bookManager.language === "en" ? (bookManager.currentStreak === 1 ? "day" : "days") : qsTr("ngày"))) + Retranslate.onLanguageChanged
-                                        textStyle.base: SystemDefaults.TextStyles.SmallText
-                                        textStyle.fontWeight: FontWeight.Bold
-                                        textStyle.color: bookManager.appTheme === "dark" ? Color.create("#0E0C0A") : Color.White
-                                    }
-                                }
-                            }
-
-                            Container {
-                                topMargin: bookManager.dp(8)
-                                horizontalAlignment: HorizontalAlignment.Fill
-                                preferredHeight: bookManager.dp(4)
-                                minHeight: bookManager.dp(4)
-                                background: Color.create(bookManager.uiSurface)
-                                layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
-
-                                Container {
-                                    verticalAlignment: VerticalAlignment.Fill
-                                    background: Color.create("#D4A359")
-                                    visible: bookManager.todayReadingSeconds > 0
-                                    layoutProperties: StackLayoutProperties {
-                                        spaceQuota: Math.max(0.001, Math.min(100, Math.round((bookManager.todayReadingSeconds / 60.0) / Math.max(1, bookManager.dailyGoalMinutes) * 100)))
-                                    }
-                                }
-                                Container {
-                                    verticalAlignment: VerticalAlignment.Fill
-                                    background: Color.Transparent
-                                    visible: Math.round((bookManager.todayReadingSeconds / 60.0) / Math.max(1, bookManager.dailyGoalMinutes) * 100) < 100
-                                    layoutProperties: StackLayoutProperties {
-                                        spaceQuota: Math.max(0.001, 100 - Math.min(100, Math.round((bookManager.todayReadingSeconds / 60.0) / Math.max(1, bookManager.dailyGoalMinutes) * 100)))
-                                    }
-                                }
-                            }
-                        }
-
                         // B. Editorial Continue Reading Hero Card
                         Container {
                             visible: bookManager.hasLastBook && (!dashRoot.ListItem.view.isSearchingActive || bookManager.recentSearchQuery === "" ||
@@ -444,13 +316,16 @@ Page {
 
                             // Cover Thumbnail
                             Container {
-                                preferredWidth: bookManager.dp(106)
-                                preferredHeight: bookManager.dp(152)
-                                minWidth: bookManager.dp(106)
-                                maxWidth: bookManager.dp(106)
-                                minHeight: bookManager.dp(152)
-                                maxHeight: bookManager.dp(152)
-                                verticalAlignment: VerticalAlignment.Center
+                                id: heroCoverBox
+                                property real coverRatio: bookManager.coverAspectRatio(bookManager.lastBookCover)
+                                property real targetW: Math.min(bookManager.dp(188), Math.max(bookManager.dp(120), Math.round(heroRightCol.heroRightHeight * coverRatio)))
+                                preferredWidth: targetW
+                                preferredHeight: heroRightCol.heroRightHeight
+                                minWidth: targetW
+                                maxWidth: targetW
+                                minHeight: heroRightCol.heroRightHeight
+                                maxHeight: heroRightCol.heroRightHeight
+                                verticalAlignment: VerticalAlignment.Top
                                 layout: DockLayout {}
                                 background: Color.create(bookManager.uiSurface)
 
@@ -503,10 +378,25 @@ Page {
 
                             // Hero Metadata & Action
                             Container {
+                                id: heroRightCol
+                                property real heroRightHeight: bookManager.dp(190)
                                 leftMargin: bookManager.dp(14)
                                 horizontalAlignment: HorizontalAlignment.Fill
                                 layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
-                                verticalAlignment: VerticalAlignment.Center
+                                verticalAlignment: VerticalAlignment.Top
+
+                                attachedObjects: [
+                                    LayoutUpdateHandler {
+                                        onLayoutFrameChanged: {
+                                            if (layoutFrame.height > bookManager.dp(100)) {
+                                                var nextH = Math.round(layoutFrame.height);
+                                                if (Math.abs(nextH - heroRightCol.heroRightHeight) >= 2) {
+                                                    heroRightCol.heroRightHeight = nextH;
+                                                }
+                                            }
+                                        }
+                                    }
+                                ]
 
                                 Container {
                                     horizontalAlignment: HorizontalAlignment.Fill
@@ -610,22 +500,166 @@ Page {
                             }
                         }
 
-                        // C. Daily Highlight Recall Card
+                        // C. Daily Highlight Recall (Single Card when 1 quote, Horizontal Swipe Carousel when 2-4 quotes)
                         Container {
-                            visible: !dashRoot.ListItem.view.isSearchingActive && bookManager.totalHighlightCount > 0 && bookManager.dailyRecallQuote.text !== undefined && bookManager.dailyRecallQuote.text !== ""
+                            visible: !dashRoot.ListItem.view.isSearchingActive && bookManager.dailyRecallQuoteCount > 0
                             horizontalAlignment: HorizontalAlignment.Fill
                             bottomMargin: bookManager.dp(4)
-                            background: Color.create(bookManager.uiCard)
-                            topPadding: bookManager.dp(12)
-                            bottomPadding: bookManager.dp(12)
-                            leftPadding: bookManager.dp(14)
-                            rightPadding: bookManager.dp(14)
-                            layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
+                            layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
 
-                            gestureHandlers: [
-                                TapHandler {
-                                    onTapped: {
-                                        var q = bookManager.dailyRecallQuote;
+                            // Single Quote Card (when only 1 highlight exists)
+                            Container {
+                                visible: bookManager.dailyRecallQuoteCount === 1 && bookManager.dailyRecallQuote.text !== undefined && bookManager.dailyRecallQuote.text !== ""
+                                horizontalAlignment: HorizontalAlignment.Fill
+                                background: Color.create(bookManager.uiCard)
+                                topPadding: bookManager.dp(12)
+                                bottomPadding: bookManager.dp(12)
+                                leftPadding: bookManager.dp(14)
+                                rightPadding: bookManager.dp(14)
+                                layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
+
+                                gestureHandlers: [
+                                    TapHandler {
+                                        onTapped: {
+                                            var q = bookManager.dailyRecallQuote;
+                                            if (q && q.filePath) {
+                                                app.openBook(q.filePath);
+                                                if (q.id) {
+                                                    bookManager.jumpToHighlight(q.id);
+                                                }
+                                            }
+                                        }
+                                    }
+                                ]
+
+                                Container {
+                                    preferredWidth: bookManager.dp(3)
+                                    verticalAlignment: VerticalAlignment.Fill
+                                    background: Color.create(bookManager.dailyRecallQuote.color === "green" ? "#22C55E" : (bookManager.dailyRecallQuote.color === "blue" ? "#38BDF8" : (bookManager.dailyRecallQuote.color === "pink" ? "#F472B6" : (bookManager.dailyRecallQuote.color === "orange" ? "#FB923C" : (bookManager.dailyRecallQuote.color === "purple" ? "#C084FC" : (bookManager.dailyRecallQuote.color === "red" ? "#F87171" : "#D4A359"))))))
+                                    rightMargin: bookManager.dp(12)
+                                }
+
+                                Container {
+                                    layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
+                                    layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
+
+                                    Label {
+                                        text: qsTr("TRÍCH DẪN HÔM NAY") + Retranslate.onLanguageChanged
+                                        textStyle.base: SystemDefaults.TextStyles.SmallText
+                                        textStyle.fontWeight: FontWeight.Bold
+                                        textStyle.color: Color.create(bookManager.uiAccent)
+                                    }
+
+                                    Label {
+                                        topMargin: bookManager.dp(4)
+                                        text: bookManager.dailyRecallQuote.text ? ("\"" + bookManager.dailyRecallQuote.text + "\"") : ""
+                                        textStyle.base: SystemDefaults.TextStyles.BodyText
+                                        textStyle.fontStyle: FontStyle.Italic
+                                        textStyle.lineHeight: 1.25
+                                        textStyle.color: Color.create(bookManager.uiInk)
+                                        multiline: true
+                                        autoSize.maxLineCount: 3
+                                    }
+
+                                    Label {
+                                        topMargin: bookManager.dp(4)
+                                        text: bookManager.dailyRecallQuote.bookTitle ? bookManager.dailyRecallQuote.bookTitle : ""
+                                        textStyle.base: SystemDefaults.TextStyles.SmallText
+                                        textStyle.color: Color.create(bookManager.uiMuted)
+                                        autoSize.maxLineCount: 1
+                                    }
+                                }
+                            }
+
+                            // Multiple Quotes Horizontal Carousel (2 to 4 highlights, max 1 per book when multiple books)
+                            Container {
+                                visible: bookManager.dailyRecallQuoteCount > 1
+                                horizontalAlignment: HorizontalAlignment.Fill
+                                layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
+
+                                Label {
+                                    bottomMargin: bookManager.dp(6)
+                                    text: (qsTr("TRÍCH DẪN HÔM NAY") + " (" + bookManager.dailyRecallQuoteCount + ")") + Retranslate.onLanguageChanged
+                                    textStyle.base: SystemDefaults.TextStyles.SmallText
+                                    textStyle.fontWeight: FontWeight.Bold
+                                    textStyle.color: Color.create(bookManager.uiAccent)
+                                }
+
+                                ListView {
+                                    id: recallQuotesList
+                                    property int quoteCardW: Math.round((bookManager.screenWidth - bookManager.dp(28)) * 0.84)
+
+                                    horizontalAlignment: HorizontalAlignment.Fill
+                                    preferredHeight: bookManager.dp(134)
+                                    minHeight: bookManager.dp(134)
+                                    maxHeight: bookManager.dp(134)
+                                    scrollRole: ScrollRole.None
+                                    snapMode: SnapMode.LeadingEdge
+                                    dataModel: bookManager.dailyRecallQuoteCount > 1 ? bookManager.dailyRecallQuotesModel : null
+
+                                    layout: StackListLayout {
+                                        orientation: LayoutOrientation.LeftToRight
+                                    }
+
+                                    listItemComponents: [
+                                        ListItemComponent {
+                                            type: ""
+                                            Container {
+                                                id: quoteItemRoot
+                                                preferredWidth: quoteItemRoot.ListItem.view.quoteCardW
+                                                minWidth: quoteItemRoot.ListItem.view.quoteCardW
+                                                maxWidth: quoteItemRoot.ListItem.view.quoteCardW
+                                                verticalAlignment: VerticalAlignment.Fill
+                                                rightPadding: bookManager.dp(10)
+
+                                                Container {
+                                                    horizontalAlignment: HorizontalAlignment.Fill
+                                                    verticalAlignment: VerticalAlignment.Fill
+                                                    background: Color.create(bookManager.uiCard)
+                                                    topPadding: bookManager.dp(12)
+                                                    bottomPadding: bookManager.dp(12)
+                                                    leftPadding: bookManager.dp(12)
+                                                    rightPadding: bookManager.dp(12)
+                                                    layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
+
+                                                    Container {
+                                                        preferredWidth: bookManager.dp(3)
+                                                        verticalAlignment: VerticalAlignment.Fill
+                                                        background: Color.create(ListItemData.color === "green" ? "#22C55E" : (ListItemData.color === "blue" ? "#38BDF8" : (ListItemData.color === "pink" ? "#F472B6" : (ListItemData.color === "orange" ? "#FB923C" : (ListItemData.color === "purple" ? "#C084FC" : (ListItemData.color === "red" ? "#F87171" : "#D4A359"))))))
+                                                        rightMargin: bookManager.dp(10)
+                                                    }
+
+                                                    Container {
+                                                        layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
+                                                        verticalAlignment: VerticalAlignment.Fill
+                                                        layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
+
+                                                        Label {
+                                                            layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
+                                                            text: ListItemData.text ? ("\"" + ListItemData.text + "\"") : ""
+                                                            textStyle.base: SystemDefaults.TextStyles.BodyText
+                                                            textStyle.fontStyle: FontStyle.Italic
+                                                            textStyle.lineHeight: 1.25
+                                                            textStyle.color: Color.create(bookManager.uiInk)
+                                                            multiline: true
+                                                            autoSize.maxLineCount: 3
+                                                        }
+
+                                                        Label {
+                                                            topMargin: bookManager.dp(4)
+                                                            text: ListItemData.bookTitle ? ListItemData.bookTitle : ""
+                                                            textStyle.base: SystemDefaults.TextStyles.SmallText
+                                                            textStyle.color: Color.create(bookManager.uiAccent)
+                                                            autoSize.maxLineCount: 1
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+
+                                    onTriggered: {
+                                        var q = dataModel.data(indexPath);
                                         if (q && q.filePath) {
                                             app.openBook(q.filePath);
                                             if (q.id) {
@@ -633,44 +667,6 @@ Page {
                                             }
                                         }
                                     }
-                                }
-                            ]
-
-                            Container {
-                                preferredWidth: bookManager.dp(3)
-                                verticalAlignment: VerticalAlignment.Fill
-                                background: Color.create("#D4A359")
-                                rightMargin: bookManager.dp(12)
-                            }
-
-                            Container {
-                                layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
-                                layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
-
-                                Label {
-                                    text: qsTr("TRÍCH DẪN HÔM NAY") + Retranslate.onLanguageChanged
-                                    textStyle.base: SystemDefaults.TextStyles.SmallText
-                                    textStyle.fontWeight: FontWeight.Bold
-                                    textStyle.color: Color.create(bookManager.uiAccent)
-                                }
-
-                                Label {
-                                    topMargin: bookManager.dp(4)
-                                    text: bookManager.dailyRecallQuote.text ? ("\"" + bookManager.dailyRecallQuote.text + "\"") : ""
-                                    textStyle.base: SystemDefaults.TextStyles.BodyText
-                                    textStyle.fontStyle: FontStyle.Italic
-                                    textStyle.lineHeight: 1.25
-                                    textStyle.color: Color.create(bookManager.uiInk)
-                                    multiline: true
-                                    autoSize.maxLineCount: 3
-                                }
-
-                                Label {
-                                    topMargin: bookManager.dp(4)
-                                    text: bookManager.dailyRecallQuote.bookTitle ? bookManager.dailyRecallQuote.bookTitle : ""
-                                    textStyle.base: SystemDefaults.TextStyles.SmallText
-                                    textStyle.color: Color.create(bookManager.uiMuted)
-                                    autoSize.maxLineCount: 1
                                 }
                             }
                         }
@@ -680,7 +676,7 @@ Page {
                 // 2. FULL-BLEED SECTION HEADER
                 ListItemComponent {
                     type: "section"
-                    Header {
+                    SectionHeader {
                         title: (ListItem.view.isSearchingActive && bookManager.recentSearchQuery !== "") ?
                                ((qsTr("KẾT QUẢ TÌM KIẾM (%1)").arg(bookManager.recentHistoryCount)) + Retranslate.onLanguageChanged) :
                                ((bookManager.hasLastBook ? qsTr("Sách khác gần đây") : qsTr("SÁCH GẦN ĐÂY")) + Retranslate.onLanguageChanged)
@@ -964,6 +960,282 @@ Page {
                                         textStyle.base: SystemDefaults.TextStyles.SmallText
                                         textStyle.fontWeight: FontWeight.Bold
                                         textStyle.color: (ListItemData.isCompleted || ListItemData.progress >= 100) ? Color.create(bookManager.uiAccent) : Color.create(bookManager.uiInk)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+
+                // 5. HORIZONTAL MOSAIC CAROUSEL FOR OTHER RECENT BOOKS (1:1 Screen when Quotes Exist)
+                ListItemComponent {
+                    type: "otherRecentMosaic"
+                    Container {
+                        id: mosaicStripRoot
+                        horizontalAlignment: HorizontalAlignment.Fill
+                        preferredWidth: bookManager.screenWidth
+                        minWidth: bookManager.screenWidth
+                        topPadding: bookManager.dp(4)
+                        bottomPadding: bookManager.dp(10)
+                        leftPadding: bookManager.dp(10)
+                        rightPadding: bookManager.dp(10)
+
+                        ListView {
+                            id: otherRecentMosaicList
+                            property int cardW: Math.round((bookManager.screenWidth - bookManager.dp(20)) / (bookManager.isHiRes ? 4.3 : 3.2))
+                            property int coverH: Math.round(cardW * 1.28)
+                            property int stripH: coverH + bookManager.dp(56)
+
+                            function fwdToast(msg) {
+                                mosaicStripRoot.ListItem.view.fwdToast(msg);
+                            }
+                            function fwd_showBookDetail(item) {
+                                mosaicStripRoot.ListItem.view.fwd_showBookDetail(item);
+                            }
+                            function fwd_openShelfAssign(path, title) {
+                                mosaicStripRoot.ListItem.view.fwd_openShelfAssign(path, title);
+                            }
+
+                            horizontalAlignment: HorizontalAlignment.Fill
+                            preferredHeight: stripH
+                            minHeight: stripH
+                            maxHeight: stripH
+                            scrollRole: ScrollRole.None
+                            snapMode: SnapMode.LeadingEdge
+                            dataModel: bookManager.otherRecentBooksModel
+
+                            layout: StackListLayout {
+                                orientation: LayoutOrientation.LeftToRight
+                            }
+
+                            listItemComponents: [
+                                ListItemComponent {
+                                    type: ""
+                                    CustomListItem {
+                                        id: mosaicRecentCell
+                                        preferredWidth: mosaicRecentCell.ListItem.view.cardW
+                                        minWidth: mosaicRecentCell.ListItem.view.cardW
+                                        maxWidth: mosaicRecentCell.ListItem.view.cardW
+                                        dividerVisible: false
+                                        highlightAppearance: HighlightAppearance.Frame
+
+                                        contextActions: [
+                                            ActionSet {
+                                                title: ListItemData.title ? ListItemData.title : ""
+                                                subtitle: ListItemData.author ? ListItemData.author : ""
+
+                                                ActionItem {
+                                                    title: qsTr("Đọc sách") + Retranslate.onLanguageChanged
+                                                    imageSource: "asset:///icons/ic_open.png"
+                                                    onTriggered: {
+                                                        var path = ListItemData.filePath ? ListItemData.filePath : ListItemData.path;
+                                                        app.openBook(path);
+                                                    }
+                                                }
+
+                                                ActionItem {
+                                                    title: qsTr("Thông tin sách") + Retranslate.onLanguageChanged
+                                                    imageSource: "asset:///icons/ic_info.png"
+                                                    onTriggered: {
+                                                        mosaicRecentCell.ListItem.view.fwd_showBookDetail(ListItemData);
+                                                    }
+                                                }
+
+                                                ActionItem {
+                                                    title: (ListItemData.isFavorite ? qsTr("Bỏ yêu thích") : qsTr("Yêu thích")) + Retranslate.onLanguageChanged
+                                                    imageSource: ListItemData.isFavorite ? "asset:///icons/ic_star_filled.png" : "asset:///icons/ic_star.png"
+                                                    onTriggered: {
+                                                        var path = ListItemData.filePath ? ListItemData.filePath : ListItemData.path;
+                                                        var newState = bookManager.toggleFavorite(path);
+                                                        mosaicRecentCell.ListItem.view.fwdToast(newState ? (qsTr("Đã thêm vào yêu thích: ") + ListItemData.title) : (qsTr("Đã bỏ yêu thích: ") + ListItemData.title));
+                                                    }
+                                                }
+
+                                                ActionItem {
+                                                    title: (ListItemData.isReadingList ? qsTr("Bỏ khỏi DS đọc") : qsTr("Thêm vào danh sách đọc")) + Retranslate.onLanguageChanged
+                                                    imageSource: "asset:///icons/ic_book.png"
+                                                    onTriggered: {
+                                                        var path = ListItemData.filePath ? ListItemData.filePath : ListItemData.path;
+                                                        var newState = bookManager.toggleReadingList(path);
+                                                        mosaicRecentCell.ListItem.view.fwdToast(newState ? (qsTr("Đã thêm vào DS đọc: ") + ListItemData.title) : (qsTr("Đã bỏ khỏi DS đọc: ") + ListItemData.title));
+                                                    }
+                                                }
+
+                                                ActionItem {
+                                                    title: qsTr("Thêm vào kệ...") + Retranslate.onLanguageChanged
+                                                    imageSource: "asset:///icons/ic_library.png"
+                                                    onTriggered: {
+                                                        var path = ListItemData.filePath ? ListItemData.filePath : ListItemData.path;
+                                                        mosaicRecentCell.ListItem.view.fwd_openShelfAssign(path, ListItemData.title);
+                                                    }
+                                                }
+
+                                                ActionItem {
+                                                    title: (ListItemData.isCompleted || ListItemData.progress >= 100 ? qsTr("Đánh dấu chưa đọc") : qsTr("Đánh dấu đã đọc xong")) + Retranslate.onLanguageChanged
+                                                    imageSource: "asset:///icons/ic_done.png"
+                                                    onTriggered: {
+                                                        var path = ListItemData.filePath ? ListItemData.filePath : ListItemData.path;
+                                                        var isCompleted = bookManager.toggleBookCompleted(path);
+                                                        mosaicRecentCell.ListItem.view.fwdToast(isCompleted ? (qsTr("Đã đánh dấu đã đọc xong: ") + ListItemData.title) : (qsTr("Đã đánh dấu chưa đọc: ") + ListItemData.title));
+                                                    }
+                                                }
+
+                                                DeleteActionItem {
+                                                    title: qsTr("Xóa khỏi gần đây") + Retranslate.onLanguageChanged
+                                                    onTriggered: {
+                                                        var path = ListItemData.filePath ? ListItemData.filePath : ListItemData.path;
+                                                        bookManager.removeFromRecent(path);
+                                                        mosaicRecentCell.ListItem.view.fwdToast(qsTr("Đã xóa khỏi gần đây: ") + (ListItemData.title ? ListItemData.title : path));
+                                                    }
+                                                }
+                                            }
+                                        ]
+
+                                        Container {
+                                            horizontalAlignment: HorizontalAlignment.Fill
+                                            verticalAlignment: VerticalAlignment.Fill
+                                            leftPadding: bookManager.dp(4)
+                                            rightPadding: bookManager.dp(4)
+                                            topPadding: bookManager.dp(2)
+                                            bottomPadding: bookManager.dp(4)
+                                            layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
+
+                                            // Book Cover Box
+                                            Container {
+                                                horizontalAlignment: HorizontalAlignment.Fill
+                                                preferredHeight: mosaicRecentCell.ListItem.view.coverH
+                                                minHeight: mosaicRecentCell.ListItem.view.coverH
+                                                maxHeight: mosaicRecentCell.ListItem.view.coverH
+                                                background: Color.create(bookManager.uiCard)
+                                                layout: DockLayout {}
+
+                                                ImageView {
+                                                    visible: ListItemData.cover !== undefined && ListItemData.cover !== ""
+                                                    horizontalAlignment: HorizontalAlignment.Fill
+                                                    verticalAlignment: VerticalAlignment.Fill
+                                                    imageSource: (ListItemData.cover !== undefined && ListItemData.cover !== "") ? ("file://" + ListItemData.cover) : ""
+                                                    scalingMethod: ScalingMethod.AspectFill
+                                                }
+
+                                                Container {
+                                                    visible: ListItemData.cover === undefined || ListItemData.cover === ""
+                                                    horizontalAlignment: HorizontalAlignment.Fill
+                                                    verticalAlignment: VerticalAlignment.Fill
+                                                    layout: DockLayout {}
+
+                                                    ImageView {
+                                                        horizontalAlignment: HorizontalAlignment.Fill
+                                                        verticalAlignment: VerticalAlignment.Fill
+                                                        imageSource: {
+                                                            var fmt = ListItemData.format ? ListItemData.format.toLowerCase() : "epub";
+                                                            if (fmt === "azw" || fmt === "azw3" || fmt === "kf8" || fmt === "prc") fmt = "mobi";
+                                                            if (fmt !== "pdf" && fmt !== "epub" && fmt !== "mobi" && fmt !== "fb2" && fmt !== "cbz" && fmt !== "djvu" && fmt !== "txt") fmt = "epub";
+                                                            return "asset:///icons/default_cover_" + fmt + ".png";
+                                                        }
+                                                        scalingMethod: ScalingMethod.AspectFill
+                                                    }
+
+                                                    Container {
+                                                        horizontalAlignment: HorizontalAlignment.Center
+                                                        verticalAlignment: VerticalAlignment.Center
+                                                        leftPadding: bookManager.dp(6)
+                                                        rightPadding: bookManager.dp(6)
+                                                        bottomPadding: bookManager.dp(10)
+
+                                                        Label {
+                                                            horizontalAlignment: HorizontalAlignment.Center
+                                                            text: ListItemData.title ? ListItemData.title : ""
+                                                            textStyle.base: SystemDefaults.TextStyles.SmallText
+                                                            textStyle.fontWeight: FontWeight.Normal
+                                                            textStyle.textAlign: TextAlign.Center
+                                                            textStyle.color: Color.create("#F5EFE6")
+                                                            multiline: true
+                                                            autoSize.maxLineCount: 3
+                                                        }
+                                                    }
+                                                }
+
+                                                // Format Badge (top-right)
+                                                Container {
+                                                    visible: ListItemData.formatBadge !== undefined && ListItemData.formatBadge !== ""
+                                                    horizontalAlignment: HorizontalAlignment.Right
+                                                    verticalAlignment: VerticalAlignment.Top
+                                                    topMargin: bookManager.dp(4)
+                                                    rightMargin: bookManager.dp(4)
+                                                    background: Color.create("#CC141210")
+                                                    leftPadding: bookManager.dp(5)
+                                                    rightPadding: bookManager.dp(5)
+                                                    topPadding: bookManager.dp(2)
+                                                    bottomPadding: bookManager.dp(2)
+
+                                                    Label {
+                                                        text: ListItemData.formatBadge ? ListItemData.formatBadge : ""
+                                                        textStyle.base: SystemDefaults.TextStyles.SmallText
+                                                        textStyle.fontWeight: FontWeight.Bold
+                                                        textStyle.color: Color.create("#F5EFE6")
+                                                    }
+                                                }
+
+                                                // Slim Progress Scrim (bottom)
+                                                Container {
+                                                    visible: ListItemData.progress !== undefined && ListItemData.progress > 0
+                                                    horizontalAlignment: HorizontalAlignment.Fill
+                                                    verticalAlignment: VerticalAlignment.Bottom
+                                                    background: Color.create("#BF0E0C0A")
+                                                    leftPadding: bookManager.dp(5)
+                                                    rightPadding: bookManager.dp(5)
+                                                    topPadding: bookManager.dp(3)
+                                                    bottomPadding: bookManager.dp(3)
+                                                    layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
+
+                                                    Container {
+                                                        verticalAlignment: VerticalAlignment.Center
+                                                        layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
+                                                        preferredHeight: bookManager.dp(3)
+                                                        background: Color.create("#40FFFFFF")
+                                                        layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
+
+                                                        Container {
+                                                            verticalAlignment: VerticalAlignment.Fill
+                                                            background: Color.create("#D4A359")
+                                                            layoutProperties: StackLayoutProperties {
+                                                                spaceQuota: Math.max(0.001, ListItemData.progress ? ListItemData.progress : 0)
+                                                            }
+                                                        }
+                                                        Container {
+                                                            visible: (ListItemData.progress === undefined || ListItemData.progress < 100)
+                                                            verticalAlignment: VerticalAlignment.Fill
+                                                            background: Color.Transparent
+                                                            layoutProperties: StackLayoutProperties {
+                                                                spaceQuota: Math.max(0.001, 100 - (ListItemData.progress ? ListItemData.progress : 0))
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+
+                                            // Clean Non-Bold Title
+                                            Label {
+                                                topMargin: bookManager.dp(5)
+                                                horizontalAlignment: HorizontalAlignment.Fill
+                                                text: ListItemData.title ? ListItemData.title : (qsTr("Chưa có tiêu đề") + Retranslate.onLanguageChanged)
+                                                textStyle.base: SystemDefaults.TextStyles.SmallText
+                                                textStyle.fontWeight: FontWeight.W300
+                                                textStyle.color: Color.create(bookManager.uiInk)
+                                                multiline: true
+                                                autoSize.maxLineCount: 2
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+
+                            onTriggered: {
+                                var item = dataModel.data(indexPath);
+                                if (item) {
+                                    var path = item.filePath ? item.filePath : item.path;
+                                    if (path) {
+                                        app.openBook(path);
                                     }
                                 }
                             }

@@ -28,17 +28,142 @@ void SearchWorker::cancel()
 
 static QString escapeHtmlSnippet(const QString &str)
 {
-    QString res = str;
-    res.replace("&", "&amp;");
-    res.replace("<", "&lt;");
-    res.replace(">", "&gt;");
-    res.replace("\"", "&quot;");
+    QString res;
+    res.reserve(str.length() + 16);
+    for (int i = 0; i < str.length(); ++i) {
+        const QChar c = str.at(i);
+        if (c == QLatin1Char('&')) res += QLatin1String("&amp;");
+        else if (c == QLatin1Char('<')) res += QLatin1String("&lt;");
+        else if (c == QLatin1Char('>')) res += QLatin1String("&gt;");
+        else if (c == QLatin1Char('"')) res += QLatin1String("&quot;");
+        else res += c;
+    }
     return res;
+}
+
+static bool matchAsciiTagCI(const QChar *buf, int len, int pos, const char *tagLower, int tagLen)
+{
+    if (pos + tagLen > len) return false;
+    for (int i = 0; i < tagLen; ++i) {
+        if (buf[pos + i].toLower().unicode() != (ushort)tagLower[i]) return false;
+    }
+    if (pos + tagLen < len) {
+        QChar next = buf[pos + tagLen];
+        if (next.isLetterOrNumber()) return false;
+    }
+    return true;
+}
+
+static int findClosingTagCI(const QChar *buf, int len, int startPos, const char *closeTagLower, int tagLen)
+{
+    for (int i = startPos; i + tagLen <= len; ++i) {
+        bool eq = true;
+        for (int j = 0; j < tagLen; ++j) {
+            if (buf[i + j].toLower().unicode() != (ushort)closeTagLower[j]) {
+                eq = false;
+                break;
+            }
+        }
+        if (eq) {
+            int gt = i + tagLen;
+            while (gt < len && buf[gt] != QLatin1Char('>')) ++gt;
+            return (gt < len) ? (gt + 1) : len;
+        }
+    }
+    return len;
+}
+
+static void appendSpaceIfNeeded(QString &out)
+{
+    if (!out.isEmpty() && !out.at(out.length() - 1).isSpace()) {
+        out.append(QLatin1Char(' '));
+    }
+}
+
+static QString fastStripHtmlForSearch(const QString &html, bool stripScriptsAndStyles)
+{
+    const int len = html.length();
+    if (len == 0) return QString();
+
+    QString out;
+    out.reserve(len);
+    const QChar *buf = html.constData();
+
+    for (int i = 0; i < len; ++i) {
+        const QChar c = buf[i];
+        if (c == QLatin1Char('<')) {
+            if (stripScriptsAndStyles) {
+                if (matchAsciiTagCI(buf, len, i + 1, "style", 5)) {
+                    i = findClosingTagCI(buf, len, i + 6, "</style", 7) - 1;
+                    continue;
+                }
+                if (matchAsciiTagCI(buf, len, i + 1, "script", 6)) {
+                    i = findClosingTagCI(buf, len, i + 7, "</script", 8) - 1;
+                    continue;
+                }
+            }
+            // Add spacing across block boundaries while keeping inline formatting (e.g. <b>) joined
+            bool isBlock = false;
+            int t = i + 1;
+            if (t < len && buf[t] == QLatin1Char('/')) ++t;
+            if (t < len) {
+                ushort u = buf[t].toLower().unicode();
+                if (u == 'p' && (t + 1 >= len || !buf[t + 1].isLetterOrNumber())) {
+                    isBlock = true;
+                } else if (u == 'd' || u == 'l' || u == 'h' || u == 't' || u == 'b') {
+                    if (matchAsciiTagCI(buf, len, t, "div", 3) ||
+                        matchAsciiTagCI(buf, len, t, "br", 2) ||
+                        matchAsciiTagCI(buf, len, t, "li", 2) ||
+                        matchAsciiTagCI(buf, len, t, "tr", 2) ||
+                        matchAsciiTagCI(buf, len, t, "td", 2) ||
+                        matchAsciiTagCI(buf, len, t, "th", 2) ||
+                        matchAsciiTagCI(buf, len, t, "hr", 2) ||
+                        matchAsciiTagCI(buf, len, t, "blockquote", 10) ||
+                        (u == 'h' && t + 1 < len && buf[t + 1] >= QLatin1Char('1') && buf[t + 1] <= QLatin1Char('6'))) {
+                        isBlock = true;
+                    }
+                }
+            }
+            while (i + 1 < len && buf[i + 1] != QLatin1Char('>')) {
+                ++i;
+            }
+            if (i + 1 < len && buf[i + 1] == QLatin1Char('>')) {
+                ++i;
+            }
+            if (isBlock) appendSpaceIfNeeded(out);
+        } else if (c == QLatin1Char('&')) {
+            int rem = len - i;
+            if (rem >= 6 && html.midRef(i, 6) == QLatin1String("&nbsp;")) {
+                out.append(QLatin1Char(' '));
+                i += 5;
+            } else if (rem >= 5 && html.midRef(i, 5) == QLatin1String("&amp;")) {
+                out.append(QLatin1Char('&'));
+                i += 4;
+            } else if (rem >= 4 && html.midRef(i, 4) == QLatin1String("&lt;")) {
+                out.append(QLatin1Char('<'));
+                i += 3;
+            } else if (rem >= 4 && html.midRef(i, 4) == QLatin1String("&gt;")) {
+                out.append(QLatin1Char('>'));
+                i += 3;
+            } else if (rem >= 6 && html.midRef(i, 6) == QLatin1String("&quot;")) {
+                out.append(QLatin1Char('"'));
+                i += 5;
+            } else if (rem >= 6 && html.midRef(i, 6) == QLatin1String("&apos;")) {
+                out.append(QLatin1Char('\''));
+                i += 5;
+            } else {
+                out.append(c);
+            }
+        } else {
+            out.append(c);
+        }
+    }
+    return out;
 }
 
 QString SearchWorker::extractSnippet(const QString &text, int matchPos, int matchLen, const QString &query)
 {
-    const int snippetContext = 45;
+    const int snippetContext = 55;
     int start = qMax(0, matchPos - snippetContext);
     int end = qMin(text.length(), matchPos + matchLen + snippetContext);
 
@@ -49,8 +174,22 @@ QString SearchWorker::extractSnippet(const QString &text, int matchPos, int matc
         end++;
     }
 
-    QString rawSnippet = text.mid(start, end - start).trimmed();
-    rawSnippet.replace(QRegExp("[\\r\\n\\t]+"), " ");
+    QString raw = text.mid(start, end - start).trimmed();
+    QString rawSnippet;
+    rawSnippet.reserve(raw.length());
+    bool prevSpace = false;
+    for (int i = 0; i < raw.length(); ++i) {
+        const QChar c = raw.at(i);
+        if (c == QLatin1Char('\r') || c == QLatin1Char('\n') || c == QLatin1Char('\t')) {
+            if (!prevSpace) {
+                rawSnippet.append(QLatin1Char(' '));
+                prevSpace = true;
+            }
+        } else {
+            rawSnippet.append(c);
+            prevSpace = false;
+        }
+    }
 
     QString needle = query.trimmed();
     if (needle.isEmpty() && matchLen > 0) {
@@ -58,14 +197,13 @@ QString SearchWorker::extractSnippet(const QString &text, int matchPos, int matc
     }
     QString snippet;
     if (!needle.isEmpty()) {
-        QRegExp rx(QRegExp::escape(needle), Qt::CaseInsensitive);
+        snippet.reserve(rawSnippet.length() + 24);
         int pos = 0, last = 0;
-        while ((pos = rx.indexIn(rawSnippet, last)) != -1) {
-            int len = rx.matchedLength();
-            if (len <= 0) break;
+        const int nLen = needle.length();
+        while ((pos = rawSnippet.indexOf(needle, last, Qt::CaseInsensitive)) != -1) {
             snippet += escapeHtmlSnippet(rawSnippet.mid(last, pos - last));
-            snippet += "<b>" + escapeHtmlSnippet(rawSnippet.mid(pos, len)) + "</b>";
-            last = pos + len;
+            snippet += QLatin1String("<b>") + escapeHtmlSnippet(rawSnippet.mid(pos, nLen)) + QLatin1String("</b>");
+            last = pos + nLen;
         }
         snippet += escapeHtmlSnippet(rawSnippet.mid(last));
     } else {
@@ -80,6 +218,44 @@ QString SearchWorker::extractSnippet(const QString &text, int matchPos, int matc
     }
 
     return snippet;
+}
+
+static void collectMatchesInPlainText(
+    const QString &plain,
+    const QString &q,
+    int chapterIndex,
+    const QString &chapterTitle,
+    const QString &chapterScopedLabel,
+    bool isChapterScope,
+    int maxPerChapterFullBook,
+    int maxTotalResults,
+    int &totalFound,
+    QVariantList &results,
+    const QAtomicInt &cancelled)
+{
+    int pos = 0;
+    int foundInChapter = 0;
+    const int qLen = q.length();
+    const int totalApproxPages = (plain.length() > 0) ? qMax(1, (plain.length() + 1399) / 1400) : 1;
+    while ((pos = plain.indexOf(q, pos, Qt::CaseInsensitive)) != -1 && totalFound < maxTotalResults) {
+        if (cancelled) break;
+        foundInChapter++;
+        if (isChapterScope || foundInChapter <= maxPerChapterFullBook) {
+            int approxPage = qBound(1, (pos / 1400) + 1, totalApproxPages);
+            QVariantMap res;
+            res["chapterIndex"] = chapterIndex;
+            res["matchIndex"] = foundInChapter - 1;
+            res["matchNum"] = foundInChapter;
+            res["approxPage"] = approxPage;
+            res["approxTotalPages"] = totalApproxPages;
+            res["chapterTitle"] = isChapterScope ? chapterScopedLabel.arg(foundInChapter) : chapterTitle;
+            res["snippet"] = SearchWorker::extractSnippet(plain, pos, qLen, q);
+            res["matchWord"] = plain.mid(pos, qLen);
+            results.append(res);
+            totalFound++;
+        }
+        pos += qLen;
+    }
 }
 
 void SearchWorker::run()
@@ -100,36 +276,14 @@ void SearchWorker::run()
         if (ep.open(m_params.filePath)) {
             int startChapter = (isChapterScope && ep.chapterCount() > 0) ? qBound(0, m_params.currentChapterIndex, ep.chapterCount() - 1) : 0;
             int endChapter = isChapterScope ? (startChapter + 1) : ep.chapterCount();
+            const QList<BookChapter> chaps = ep.chapters();
 
             for (int i = startChapter; i < endChapter && totalFound < maxTotalResults; ++i) {
                 if (m_cancelled) break;
-
-                QString content = ep.getChapterContent(i);
-                QString plain = content;
-                plain.remove(QRegExp("<[^>]*>"));
-                plain.replace("&nbsp;", " ").replace("&quot;", "\"").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">");
-
-                int pos = 0;
-                int foundInChapter = 0;
-                while ((pos = plain.indexOf(q, pos, Qt::CaseInsensitive)) != -1 && totalFound < maxTotalResults) {
-                    if (m_cancelled) break;
-                    foundInChapter++;
-                    if (isChapterScope || foundInChapter <= 10) {
-                        QString snippet = extractSnippet(plain, pos, q.length(), q);
-
-                        QVariantMap res;
-                        res["chapterIndex"] = i;
-                        res["matchIndex"] = foundInChapter - 1;
-                        res["matchNum"] = foundInChapter;
-                        res["chapterTitle"] = isChapterScope ? QString("Kết quả %1 trong chương").arg(foundInChapter)
-                                                            : ((i < ep.chapters().size()) ? ep.chapters()[i].title : QString("Chương %1").arg(i + 1));
-                        res["snippet"] = snippet;
-                        res["matchWord"] = plain.mid(pos, q.length());
-                        results.append(res);
-                        totalFound++;
-                    }
-                    pos += q.length();
-                }
+                QString plain = fastStripHtmlForSearch(ep.getChapterContent(i), false);
+                QString chTitle = (i < chaps.size()) ? chaps[i].title : QString("Chương %1").arg(i + 1);
+                collectMatchesInPlainText(plain, q, i, chTitle, QString("Kết quả %1 trong chương"),
+                                          isChapterScope, 10, maxTotalResults, totalFound, results, m_cancelled);
             }
             ep.close();
         }
@@ -138,34 +292,14 @@ void SearchWorker::run()
         if (fb.open(m_params.filePath)) {
             int startChapter = (isChapterScope && fb.chapterCount() > 0) ? qBound(0, m_params.currentChapterIndex, fb.chapterCount() - 1) : 0;
             int endChapter = isChapterScope ? (startChapter + 1) : fb.chapterCount();
+            const QList<BookChapter> chaps = fb.chapters();
 
             for (int i = startChapter; i < endChapter && totalFound < maxTotalResults; ++i) {
                 if (m_cancelled) break;
-                QString content = fb.getChapterContent(i);
-                QString plain = content;
-                plain.remove(QRegExp("<[^>]*>"));
-
-                int pos = 0;
-                int foundInChapter = 0;
-                while ((pos = plain.indexOf(q, pos, Qt::CaseInsensitive)) != -1 && totalFound < maxTotalResults) {
-                    if (m_cancelled) break;
-                    foundInChapter++;
-                    if (isChapterScope || foundInChapter <= 10) {
-                        QString snippet = extractSnippet(plain, pos, q.length(), q);
-
-                        QVariantMap res;
-                        res["chapterIndex"] = i;
-                        res["matchIndex"] = foundInChapter - 1;
-                        res["matchNum"] = foundInChapter;
-                        res["chapterTitle"] = isChapterScope ? QString("Kết quả %1 trong chương").arg(foundInChapter)
-                                                            : ((i < fb.chapters().size()) ? fb.chapters()[i].title : QString("Phần %1").arg(i + 1));
-                        res["snippet"] = snippet;
-                        res["matchWord"] = plain.mid(pos, q.length());
-                        results.append(res);
-                        totalFound++;
-                    }
-                    pos += q.length();
-                }
+                QString plain = fastStripHtmlForSearch(fb.getChapterContent(i), false);
+                QString chTitle = (i < chaps.size()) ? chaps[i].title : QString("Phần %1").arg(i + 1);
+                collectMatchesInPlainText(plain, q, i, chTitle, QString("Kết quả %1 trong chương"),
+                                          isChapterScope, 10, maxTotalResults, totalFound, results, m_cancelled);
             }
             fb.close();
         }
@@ -174,36 +308,14 @@ void SearchWorker::run()
         if (tp.open(m_params.filePath)) {
             int startChapter = (isChapterScope && tp.chapterCount() > 0) ? qBound(0, m_params.currentChapterIndex, tp.chapterCount() - 1) : 0;
             int endChapter = isChapterScope ? (startChapter + 1) : tp.chapterCount();
+            const QList<BookChapter> chaps = tp.chapters();
 
             for (int i = startChapter; i < endChapter && totalFound < maxTotalResults; ++i) {
                 if (m_cancelled) break;
-                QString plain = tp.getChapterContent(i);
-                plain.remove(minimalRx("<style[^>]*>[\\s\\S]*</style>", Qt::CaseInsensitive));
-                plain.remove(minimalRx("<script[^>]*>[\\s\\S]*</script>", Qt::CaseInsensitive));
-                plain.remove(QRegExp("<[^>]*>"));
-                plain.replace("&nbsp;", " ").replace("&quot;", "\"").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">");
-
-                int pos = 0;
-                int foundInChapter = 0;
-                while ((pos = plain.indexOf(q, pos, Qt::CaseInsensitive)) != -1 && totalFound < maxTotalResults) {
-                    if (m_cancelled) break;
-                    foundInChapter++;
-                    if (isChapterScope || foundInChapter <= 10) {
-                        QString snippet = extractSnippet(plain, pos, q.length(), q);
-
-                        QVariantMap res;
-                        res["chapterIndex"] = i;
-                        res["matchIndex"] = foundInChapter - 1;
-                        res["matchNum"] = foundInChapter;
-                        res["chapterTitle"] = isChapterScope ? QString("Kết quả %1 trong chương").arg(foundInChapter)
-                                                            : ((i < tp.chapters().size()) ? tp.chapters()[i].title : QString("Chương %1").arg(i + 1));
-                        res["snippet"] = snippet;
-                        res["matchWord"] = plain.mid(pos, q.length());
-                        results.append(res);
-                        totalFound++;
-                    }
-                    pos += q.length();
-                }
+                QString plain = fastStripHtmlForSearch(tp.getChapterContent(i), true);
+                QString chTitle = (i < chaps.size()) ? chaps[i].title : QString("Chương %1").arg(i + 1);
+                collectMatchesInPlainText(plain, q, i, chTitle, QString("Kết quả %1 trong chương"),
+                                          isChapterScope, 10, maxTotalResults, totalFound, results, m_cancelled);
             }
             tp.close();
         }
@@ -212,59 +324,27 @@ void SearchWorker::run()
         if (mp.open(m_params.filePath)) {
             int startChapter = (isChapterScope && mp.chapterCount() > 0) ? qBound(0, m_params.currentChapterIndex, mp.chapterCount() - 1) : 0;
             int endChapter = isChapterScope ? (startChapter + 1) : mp.chapterCount();
+            const QList<BookChapter> chaps = mp.chapters();
 
             for (int i = startChapter; i < endChapter && totalFound < maxTotalResults; ++i) {
                 if (m_cancelled) break;
-                QString content = mp.getChapterContent(i);
-                QString plain = content;
-                plain.remove(QRegExp("<[^>]*>"));
-                plain.replace("&nbsp;", " ").replace("&quot;", "\"").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">");
-
-                int pos = 0;
-                int foundInChapter = 0;
-                while ((pos = plain.indexOf(q, pos, Qt::CaseInsensitive)) != -1 && totalFound < maxTotalResults) {
-                    if (m_cancelled) break;
-                    foundInChapter++;
-                    if (isChapterScope || foundInChapter <= 10) {
-                        QString snippet = extractSnippet(plain, pos, q.length(), q);
-
-                        QVariantMap res;
-                        res["chapterIndex"] = i;
-                        res["matchIndex"] = foundInChapter - 1;
-                        res["matchNum"] = foundInChapter;
-                        res["chapterTitle"] = isChapterScope ? QString("Kết quả %1 trong chương").arg(foundInChapter)
-                                                            : ((i < mp.chapters().size()) ? mp.chapters()[i].title : QString("Chương %1").arg(i + 1));
-                        res["snippet"] = snippet;
-                        res["matchWord"] = plain.mid(pos, q.length());
-                        results.append(res);
-                        totalFound++;
-                    }
-                    pos += q.length();
-                }
+                QString plain = fastStripHtmlForSearch(mp.getChapterContent(i), false);
+                QString chTitle = (i < chaps.size()) ? chaps[i].title : QString("Chương %1").arg(i + 1);
+                collectMatchesInPlainText(plain, q, i, chTitle, QString("Kết quả %1 trong chương"),
+                                          isChapterScope, 10, maxTotalResults, totalFound, results, m_cancelled);
             }
             mp.close();
         }
     } else if (!m_params.currentPdfText.isEmpty()) {
-        int pos = 0;
-        int foundInChapter = 0;
-        while ((pos = m_params.currentPdfText.indexOf(q, pos, Qt::CaseInsensitive)) != -1 && totalFound < maxTotalResults) {
-            if (m_cancelled) break;
-            foundInChapter++;
-            if (isChapterScope || foundInChapter <= 15) {
-                QString snippet = extractSnippet(m_params.currentPdfText, pos, q.length(), q);
-
-                QVariantMap res;
-                res["chapterIndex"] = m_params.currentChapterIndex;
-                res["matchIndex"] = foundInChapter - 1;
-                res["matchNum"] = foundInChapter;
-                res["chapterTitle"] = isChapterScope ? QString("Kết quả %1 (Trang %2)").arg(foundInChapter).arg(m_params.currentChapterIndex)
-                                                    : QString("Trang %1 (Trang hiện tại)").arg(m_params.currentChapterIndex);
-                res["snippet"] = snippet;
-                res["matchWord"] = m_params.currentPdfText.mid(pos, q.length());
-                results.append(res);
-                totalFound++;
-            }
-            pos += q.length();
+        collectMatchesInPlainText(m_params.currentPdfText, q, m_params.currentChapterIndex,
+                                  QString("Trang %1").arg(m_params.currentChapterIndex),
+                                  QString("Kết quả %1 (Trang %2)").arg("%1").arg(m_params.currentChapterIndex),
+                                  isChapterScope, 15, maxTotalResults, totalFound, results, m_cancelled);
+        for (int ri = 0; ri < results.size(); ++ri) {
+            QVariantMap rm = results[ri].toMap();
+            rm["approxPage"] = m_params.currentChapterIndex;
+            rm["approxTotalPages"] = 1;
+            results[ri] = rm;
         }
     }
 
@@ -331,7 +411,56 @@ void ScanWorker::extractSeriesFromTitleOrFile(const QString &title, const QStrin
     }
 }
 
-void ScanWorker::scanDir(const QString &dirPath, int depth, QSet<QString> &visitedDirs, QSet<QString> &addedPaths, QList<QVariantMap> &books)
+static QString defaultAuthorLabelForExt(const QString &ext)
+{
+    if (ext == "epub") return QString("EPUB eBook");
+    if (ext == "txt") return QString::fromUtf8("Văn bản TXT");
+    if (ext == "md" || ext == "markdown") return QString("Markdown");
+    if (ext == "html" || ext == "htm") return QString("Web / HTML");
+    if (ext == "fb2") return QString("FB2 FictionBook");
+    if (ext == "pdf") return QString::fromUtf8("Tài liệu PDF");
+    if (ext == "djvu" || ext == "djv") return QString::fromUtf8("Tài liệu DjVu");
+    if (ext == "cbz") return QString::fromUtf8("Truyện tranh CBZ");
+    if (ext == "mobi" || ext == "prc") return QString::fromUtf8("Sách điện tử MOBI");
+    if (ext == "azw" || ext == "azw3" || ext == "kf8") return QString::fromUtf8("Sách Kindle AZW3");
+    return QString::fromUtf8("Tài liệu");
+}
+
+QHash<QString, QString> ScanWorker::indexCoverCache(const QString &cacheDir)
+{
+    QHash<QString, QString> result;
+    if (cacheDir.isEmpty()) return result;
+
+    QDir dir(cacheDir);
+    if (!dir.exists()) return result;
+
+    const QStringList files = dir.entryList(QDir::Files | QDir::NoSymLinks, QDir::Unsorted);
+    QHash<QString, int> bestRank;
+    result.reserve(files.size());
+    bestRank.reserve(files.size());
+
+    foreach (const QString &name, files) {
+        int dot = name.lastIndexOf(QLatin1Char('.'));
+        if (dot <= 0) continue;
+        QString ext = name.mid(dot + 1).toLower();
+        int rank = 0;
+        if (ext == QLatin1String("jpg")) rank = 4;
+        else if (ext == QLatin1String("jpeg")) rank = 3;
+        else if (ext == QLatin1String("png")) rank = 2;
+        else if (ext == QLatin1String("webp")) rank = 1;
+        else continue;
+
+        QString base = name.left(dot);
+        if (rank > bestRank.value(base, 0)) {
+            bestRank.insert(base, rank);
+            result.insert(base, cacheDir + QLatin1Char('/') + name);
+        }
+    }
+    return result;
+}
+
+void ScanWorker::scanDir(const QString &dirPath, int depth, QSet<QString> &visitedDirs, QSet<QString> &addedPaths,
+                         const QHash<QString, QString> &coverCache, QList<QVariantMap> &books)
 {
     if (depth > 12 || m_cancelled) return;
 
@@ -342,7 +471,7 @@ void ScanWorker::scanDir(const QString &dirPath, int depth, QSet<QString> &visit
     if (canon.isEmpty() || visitedDirs.contains(canon)) return;
     visitedDirs.insert(canon);
 
-    QFileInfoList allFiles = dir.entryInfoList(QDir::Files, QDir::Time);
+    QFileInfoList allFiles = dir.entryInfoList(QDir::Files | QDir::NoSymLinks, QDir::Unsorted);
     foreach (const QFileInfo &fi, allFiles) {
         if (m_cancelled) return;
 
@@ -359,23 +488,13 @@ void ScanWorker::scanDir(const QString &dirPath, int depth, QSet<QString> &visit
 
         QString rawName = fi.completeBaseName().replace('_', ' ');
         QString bookTitle = rawName;
-        QString bookAuthor = (ext == "epub") ? "EPUB eBook" :
-                             (ext == "txt")  ? "Văn bản TXT" :
-                             (ext == "md" || ext == "markdown") ? "Markdown" :
-                             (ext == "html" || ext == "htm") ? "Web / HTML" :
-                             (ext == "fb2")  ? "FB2 FictionBook" :
-                             (ext == "pdf")  ? "Tài liệu PDF" :
-                             (ext == "djvu" || ext == "djv") ? "Tài liệu DjVu" :
-                             (ext == "cbz")  ? "Truyện tranh CBZ" :
-                             (ext == "mobi" || ext == "prc") ? "Sách điện tử MOBI" :
-                             (ext == "azw" || ext == "azw3" || ext == "kf8") ? "Sách Kindle AZW3" : "Tài liệu";
+        QString bookAuthor = defaultAuthorLabelForExt(ext);
         QString bookSeries = "";
         int bookSeriesIndex = 0;
         QString cover = "";
         QString formatBadge = ext.toUpper();
 
         QString hash = QString(QCryptographicHash::hash(absPath.toUtf8(), QCryptographicHash::Md5).toHex());
-        QString cachedNoCover = m_cacheDir + "/" + hash + ".nocover";
 
         QString cachedTitle = m_prefs.cachedTitles.value(absPath);
         QString cachedAuthor = m_prefs.cachedAuthors.value(absPath);
@@ -391,7 +510,7 @@ void ScanWorker::scanDir(const QString &dirPath, int depth, QSet<QString> &visit
             }
         }
 
-        cover = findCachedCoverFile(m_cacheDir, hash);
+        cover = coverCache.value(hash);
 
         bool dirtyMeta = false;
         bool dirtySeries = false;
@@ -402,26 +521,7 @@ void ScanWorker::scanDir(const QString &dirPath, int depth, QSet<QString> &visit
             dirtyMeta = true;
         }
 
-        // Only fallback to extracting Author from filename if no author or title was found from file metadata or cache
-        bool authorIsGeneric = (bookAuthor.isEmpty() || 
-                                bookAuthor == "Chưa rõ tác giả" || 
-                                bookAuthor == "Unknown Author" ||
-                                bookAuthor == "EPUB eBook" ||
-                                bookAuthor == "Văn bản TXT" ||
-                                bookAuthor == "FB2 FictionBook" ||
-                                bookAuthor == "Tài liệu PDF" ||
-                                bookAuthor == "Tài liệu DjVu" ||
-                                bookAuthor == "Truyện tranh CBZ" ||
-                                bookAuthor == "Sách điện tử MOBI");
-        if (authorIsGeneric && (bookTitle.isEmpty() || bookTitle == rawName)) {
-            if (rawName.contains(" - ")) {
-                QStringList parts = rawName.split(" - ");
-                if (parts.size() >= 2) {
-                    bookTitle = parts[0].trimmed();
-                    bookAuthor = parts[1].trimmed();
-                }
-            }
-        }
+        splitTitleAuthorIfGeneric(rawName, bookTitle, bookAuthor);
 
         qint64 size = fi.size();
         QString fileSizeStr;
@@ -473,13 +573,13 @@ void ScanWorker::scanDir(const QString &dirPath, int depth, QSet<QString> &visit
         books.append(bookMap);
     }
 
-    QFileInfoList dirEntries = dir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot);
+    QFileInfoList dirEntries = dir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks, QDir::Unsorted);
     foreach (const QFileInfo &subDir, dirEntries) {
         if (m_cancelled) return;
         if (shouldSkipScanDir(subDir)) {
             continue;
         }
-        scanDir(subDir.absoluteFilePath(), depth + 1, visitedDirs, addedPaths, books);
+        scanDir(subDir.absoluteFilePath(), depth + 1, visitedDirs, addedPaths, coverCache, books);
     }
 }
 
@@ -488,10 +588,11 @@ void ScanWorker::run()
     QList<QVariantMap> books;
     QSet<QString> addedPaths;
     QSet<QString> visitedDirs;
+    const QHash<QString, QString> coverCache = indexCoverCache(m_cacheDir);
 
     foreach (const QString &rootPath, m_searchRoots) {
         if (m_cancelled) break;
-        scanDir(rootPath, 0, visitedDirs, addedPaths, books);
+        scanDir(rootPath, 0, visitedDirs, addedPaths, coverCache, books);
     }
 
     if (!m_cancelled || (m_emitPartial && !books.isEmpty())) {
@@ -583,5 +684,191 @@ void CoverExtractWorker::run()
 
         // Yield 15ms so GUI thread remains 100% responsive
         msleep(15);
+    }
+}
+
+ImportMetaWorker::ImportMetaWorker(const QString &cacheDir, QObject *parent)
+    : QThread(parent)
+    , m_cacheDir(cacheDir)
+    , m_cancelled(0)
+{
+}
+
+ImportMetaWorker::~ImportMetaWorker()
+{
+    cancel();
+    wait();
+}
+
+void ImportMetaWorker::enqueue(const QString &filePath)
+{
+    QMutexLocker locker(&m_mutex);
+    if (!m_queue.contains(filePath)) {
+        m_queue.append(filePath);
+    }
+}
+
+bool ImportMetaWorker::hasPending()
+{
+    QMutexLocker locker(&m_mutex);
+    return !m_queue.isEmpty();
+}
+
+void ImportMetaWorker::cancel()
+{
+    m_cancelled.fetchAndStoreOrdered(1);
+}
+
+void ImportMetaWorker::run()
+{
+    while (!m_cancelled) {
+        QString filePath;
+        {
+            QMutexLocker locker(&m_mutex);
+            if (m_queue.isEmpty()) break;
+            filePath = m_queue.takeFirst();
+        }
+
+        QFileInfo fi(filePath);
+        if (!fi.exists() || !fi.isFile()) continue;
+
+        QString absPath = fi.canonicalFilePath();
+        if (absPath.isEmpty()) absPath = fi.absoluteFilePath();
+
+        QString ext = fi.suffix().toLower();
+        QString rawName = fi.completeBaseName().replace('_', ' ');
+        QString bookTitle = rawName;
+        QString bookAuthor = defaultAuthorLabelForExt(ext);
+        QString bookSeries;
+        int bookSeriesIndex = 0;
+        bool saveTitle = false;
+        bool saveAuthor = false;
+
+        QString hash = QString(QCryptographicHash::hash(absPath.toUtf8(), QCryptographicHash::Md5).toHex());
+        QString cover = findCachedCoverFile(m_cacheDir, hash);
+
+        if (ext == "epub") {
+            EpubParser ep;
+            if (ep.open(absPath, true)) {
+                if (cover.isEmpty()) cover = ep.extractCover(m_cacheDir);
+                if (!ep.title().isEmpty()) { bookTitle = ep.title(); saveTitle = true; }
+                if (!ep.author().isEmpty() && ep.author() != "Unknown Author") { bookAuthor = ep.author(); saveAuthor = true; }
+                if (!ep.series().isEmpty()) { bookSeries = ep.series(); bookSeriesIndex = ep.seriesIndex(); }
+                ep.close();
+            }
+        } else if (ext == "fb2") {
+            Fb2Parser fb;
+            if (fb.open(absPath, true)) {
+                if (cover.isEmpty()) cover = fb.extractCover(m_cacheDir);
+                if (!fb.title().isEmpty()) { bookTitle = fb.title(); saveTitle = true; }
+                if (!fb.author().isEmpty()) { bookAuthor = fb.author(); saveAuthor = true; }
+                if (!fb.series().isEmpty()) { bookSeries = fb.series(); bookSeriesIndex = fb.seriesIndex(); }
+                fb.close();
+            }
+        } else if (ext == "cbz") {
+            CbzParser cp;
+            if (cp.open(absPath, true)) {
+                if (cover.isEmpty()) cover = cp.extractCover(m_cacheDir);
+                if (!cp.title().isEmpty()) { bookTitle = cp.title(); saveTitle = true; }
+                if (!cp.author().isEmpty()) { bookAuthor = cp.author(); saveAuthor = true; }
+                if (!cp.series().isEmpty()) { bookSeries = cp.series(); bookSeriesIndex = cp.seriesIndex(); }
+                cp.close();
+            }
+        } else if (ext == "mobi" || ext == "azw" || ext == "azw3" || ext == "kf8" || ext == "prc") {
+            MobiParser mp;
+            if (mp.open(absPath, true)) {
+                if (cover.isEmpty()) cover = mp.extractCover(m_cacheDir);
+                if (!mp.title().isEmpty()) { bookTitle = mp.title(); saveTitle = true; }
+                if (!mp.author().isEmpty()) { bookAuthor = mp.author(); saveAuthor = true; }
+                if (!mp.series().isEmpty()) { bookSeries = mp.series(); bookSeriesIndex = mp.seriesIndex(); }
+                mp.close();
+            }
+        } else if (ext == "pdf") {
+            // Read /Title and /Author without instantiating PdfParser/LibrisPdfCore on a background worker thread.
+            QString pdfTitle;
+            QString pdfAuthor;
+            if (PdfParser::readBasicPdfMetadata(absPath, pdfTitle, pdfAuthor)) {
+                if (!pdfTitle.isEmpty()) { bookTitle = pdfTitle; saveTitle = true; }
+                if (!pdfAuthor.isEmpty() && !isGenericBookAuthor(pdfAuthor)) { bookAuthor = pdfAuthor; saveAuthor = true; }
+            }
+        }
+
+        splitTitleAuthorIfGeneric(rawName, bookTitle, bookAuthor);
+        if (!isGenericBookAuthor(bookAuthor)) {
+            saveTitle = true;
+            saveAuthor = true;
+        }
+
+        if (bookSeries.isEmpty()) {
+            ScanWorker::extractSeriesFromTitleOrFile(bookTitle, rawName, bookSeries, bookSeriesIndex);
+        }
+
+        qint64 size = fi.size();
+        QString fileSizeStr = (size < 1024 * 1024)
+            ? QString("%1 KB").arg(qMax((qint64)1, size / 1024))
+            : QString("%1 MB").arg(QString::number(size / (1024.0 * 1024.0), 'f', 1));
+        QDateTime modTime = fi.lastModified();
+
+        QVariantMap bookMap;
+        bookMap["title"] = bookTitle;
+        bookMap["author"] = bookAuthor;
+        bookMap["series"] = bookSeries;
+        bookMap["seriesIndex"] = bookSeriesIndex;
+        bookMap["filePath"] = absPath;
+        bookMap["path"] = absPath;
+        bookMap["cover"] = cover;
+        bookMap["format"] = (ext == "djv") ? QString("djvu") : ext;
+        bookMap["formatBadge"] = ext.toUpper();
+        bookMap["fileSize"] = fileSizeStr;
+        bookMap["fileSizeBytes"] = size;
+        bookMap["fileSizeSort"] = QString("%1").arg(size, 14, 10, QChar('0'));
+        bookMap["dateModified"] = modTime.toString("dd/MM/yyyy");
+        bookMap["modifiedIso"] = modTime.toString("yyyy-MM-dd hh:mm:ss");
+        bookMap["modifiedTimestamp"] = (qint64)modTime.toTime_t();
+        if (saveTitle) bookMap["_saveTitle"] = true;
+        if (saveAuthor) bookMap["_saveAuthor"] = true;
+
+        if (!m_cancelled) {
+            emit bookMetaExtracted(bookMap);
+        }
+        msleep(5);
+    }
+}
+
+PdfOcrWorker::PdfOcrWorker(const QString &filePath, const QString &password, int pageNumber, int rotDeg, int generation, QObject *parent)
+    : QThread(parent)
+    , m_filePath(filePath)
+    , m_password(password)
+    , m_pageNumber(pageNumber)
+    , m_rotDeg(rotDeg)
+    , m_generation(generation)
+    , m_cancelled(0)
+{
+}
+
+PdfOcrWorker::~PdfOcrWorker()
+{
+    cancel();
+    wait();
+}
+
+void PdfOcrWorker::cancel()
+{
+    m_cancelled = 1;
+}
+
+bool PdfOcrWorker::matches(const QString &filePath, int pageNumber) const
+{
+    return !m_cancelled && m_pageNumber == pageNumber && m_filePath == filePath;
+}
+
+void PdfOcrWorker::run()
+{
+    if (m_cancelled || m_filePath.isEmpty()) return;
+    bool ok = false;
+    QVariantList words;
+    QString text = PdfParser::executeStandaloneOcr(m_filePath, m_password, m_pageNumber, m_rotDeg, &ok, &words, &m_cancelled);
+    if (!m_cancelled) {
+        emit ocrFinished(m_generation, m_pageNumber, m_filePath, ok, text, words);
     }
 }

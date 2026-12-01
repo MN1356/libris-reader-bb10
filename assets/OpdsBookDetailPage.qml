@@ -1,4 +1,5 @@
 import bb.cascades 1.3
+import "settings"
 
 Page {
     id: opdsBookDetailPage
@@ -72,9 +73,19 @@ Page {
             horizontalAlignment: HorizontalAlignment.Fill
             verticalAlignment: VerticalAlignment.Fill
             scrollViewProperties.scrollMode: ScrollMode.Vertical
+            scrollViewProperties.overScrollEffectMode: OverScrollEffectMode.None
+            attachedObjects: [
+                LayoutUpdateHandler {
+                    onLayoutFrameChanged: {
+                        if (layoutFrame.height > 0) scrollContentContainer.minHeight = layoutFrame.height;
+                    }
+                }
+            ]
 
             Container {
+                id: scrollContentContainer
                 horizontalAlignment: HorizontalAlignment.Fill
+                background: Color.create(bookManager.uiBg)
                 bottomPadding: bookManager.dp(36)
 
                 // =============================================================
@@ -258,7 +269,7 @@ Page {
                 // =============================================================
                 // 2. TÓM TẮT & NỘI DUNG GIỚI THIỆU (Edge-to-edge Header)
                 // =============================================================
-                Header {
+                SectionHeader {
                     title: qsTr("TÓM TẮT NỘI DUNG") + Retranslate.onLanguageChanged
                 }
 

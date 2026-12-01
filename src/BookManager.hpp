@@ -39,6 +39,8 @@ namespace bb {
 class SearchWorker;
 class ScanWorker;
 class CoverExtractWorker;
+class ImportMetaWorker;
+class PdfOcrWorker;
 class TlsHttpWorker;
 class OpdsManager;
 class QSettings;
@@ -53,7 +55,6 @@ class BookManager : public QObject {
 
     // Application UI Theme: "dark" or "light"
     Q_PROPERTY(QString appTheme READ appTheme WRITE setAppTheme NOTIFY appThemeChanged)
-    Q_PROPERTY(bool onboardingCompleted READ onboardingCompleted WRITE setOnboardingCompleted NOTIFY onboardingCompletedChanged)
     Q_PROPERTY(QString textAlign READ textAlign WRITE setTextAlign NOTIFY textAlignChanged)
     Q_PROPERTY(bool overridePublisherCss READ overridePublisherCss WRITE setOverridePublisherCss NOTIFY overridePublisherCssChanged)
     Q_PROPERTY(QString paragraphIndent READ paragraphIndent WRITE setParagraphIndent NOTIFY typographyChanged)
@@ -97,6 +98,8 @@ class BookManager : public QObject {
     Q_PROPERTY(int dailyGoalMinutes READ dailyGoalMinutes WRITE setDailyGoalMinutes NOTIFY statsChanged)
     Q_PROPERTY(bb::cascades::DataModel* readingHistoryModel READ readingHistoryModel CONSTANT)
     Q_PROPERTY(bb::cascades::DataModel* homeFeedModel READ homeFeedModel CONSTANT)
+    Q_PROPERTY(bb::cascades::DataModel* otherRecentBooksModel READ otherRecentBooksModel CONSTANT)
+    Q_PROPERTY(int otherRecentBooksCount READ otherRecentBooksCount NOTIFY recentHistoryCountChanged)
 
     Q_PROPERTY(bb::cascades::DataModel* model READ model NOTIFY modelChanged)
     Q_PROPERTY(bb::cascades::DataModel* folderModel READ folderModel CONSTANT)
@@ -106,8 +109,9 @@ class BookManager : public QObject {
     Q_PROPERTY(QString libraryBrowseMode READ libraryBrowseMode WRITE setLibraryBrowseMode NOTIFY libraryBrowseModeChanged)
     Q_PROPERTY(QString selectedFolderPath READ selectedFolderPath NOTIFY selectedFolderChanged)
     Q_PROPERTY(QString selectedFolderName READ selectedFolderName NOTIFY selectedFolderChanged)
-    Q_PROPERTY(int screenWidth READ screenWidth CONSTANT)
-    Q_PROPERTY(int screenHeight READ screenHeight CONSTANT)
+    Q_PROPERTY(int screenWidth READ screenWidth NOTIFY screenSizeChanged)
+    Q_PROPERTY(int screenHeight READ screenHeight NOTIFY screenSizeChanged)
+    Q_PROPERTY(bool isLandscape READ isLandscape NOTIFY screenSizeChanged)
     Q_PROPERTY(bool isSquareScreen READ isSquareScreen CONSTANT)
     Q_PROPERTY(bool isHiRes READ isHiRes CONSTANT)
     Q_PROPERTY(double uiScale READ uiScale CONSTANT)
@@ -155,6 +159,7 @@ class BookManager : public QObject {
     Q_PROPERTY(bool hasPdfText READ hasPdfText NOTIFY hasPdfTextChanged)
     Q_PROPERTY(bool pdfHasOcr READ pdfHasOcr NOTIFY hasPdfTextChanged)
     Q_PROPERTY(QString currentPdfText READ currentPdfText NOTIFY currentPdfTextChanged)
+    Q_PROPERTY(bool pdfOcrBusy READ isPdfOcrBusy NOTIFY pdfOcrBusyChanged)
 
     // Highlights & Notes
     Q_PROPERTY(QVariantList currentBookHighlights READ currentBookHighlights NOTIFY highlightsChanged)
@@ -194,13 +199,19 @@ class BookManager : public QObject {
     Q_PROPERTY(int warmFilterIntensity READ warmFilterIntensity WRITE setWarmFilterIntensity NOTIFY warmFilterChanged)
     Q_PROPERTY(int readerBrightness READ readerBrightness WRITE setReaderBrightness NOTIFY readerBrightnessChanged)
     Q_PROPERTY(bool autoNightTheme READ autoNightTheme WRITE setAutoNightTheme NOTIFY autoNightThemeChanged)
+    Q_PROPERTY(int autoNightStartHour READ autoNightStartHour WRITE setAutoNightStartHour NOTIFY autoNightScheduleChanged)
+    Q_PROPERTY(int autoNightEndHour READ autoNightEndHour WRITE setAutoNightEndHour NOTIFY autoNightScheduleChanged)
     Q_PROPERTY(bool focusModeEnabled READ focusModeEnabled WRITE setFocusModeEnabled NOTIFY focusModeChanged)
     Q_PROPERTY(bool volumeKeyTurnEnabled READ volumeKeyTurnEnabled WRITE setVolumeKeyTurnEnabled NOTIFY volumeKeyTurnEnabledChanged)
     Q_PROPERTY(QVariantMap dailyRecallQuote READ dailyRecallQuote NOTIFY highlightsChanged)
+    Q_PROPERTY(bb::cascades::DataModel* dailyRecallQuotesModel READ dailyRecallQuotesModel CONSTANT)
+    Q_PROPERTY(int dailyRecallQuoteCount READ dailyRecallQuoteCount NOTIFY highlightsChanged)
     Q_PROPERTY(QString readingMode READ readingMode WRITE setReadingMode NOTIFY readingModeChanged)
     Q_PROPERTY(QString columnLayout READ columnLayout WRITE setColumnLayout NOTIFY columnLayoutChanged)
     Q_PROPERTY(bool isTwoColumnActive READ isTwoColumnActive NOTIFY columnLayoutChanged)
     Q_PROPERTY(bool mangaRtlMode READ mangaRtlMode WRITE setMangaRtlMode NOTIFY mangaRtlModeChanged)
+    Q_PROPERTY(QString tapZoneMode READ tapZoneMode WRITE setTapZoneMode NOTIFY tapZoneModeChanged)
+    Q_PROPERTY(bool tapToTurnEnabled READ tapToTurnEnabled WRITE setTapToTurnEnabled NOTIFY tapToTurnEnabledChanged)
     Q_PROPERTY(int readingProgress READ readingProgress NOTIFY readingProgressChanged)
     Q_PROPERTY(int currentPageInChapter READ currentPageInChapter NOTIFY pagePositionChanged)
     Q_PROPERTY(int totalPagesInChapter READ totalPagesInChapter NOTIFY pagePositionChanged)
@@ -278,7 +289,10 @@ public:
     Q_INVOKABLE void clearSelectedFolder();
     int screenWidth() const;
     int screenHeight() const;
+    bool isLandscape() const;
     bool isSquareScreen() const;
+    Q_INVOKABLE void setReaderLandscape(bool landscape);
+    void onDisplayOrientationChanged(bool landscape);
 
     QString libraryViewMode() const;
     Q_INVOKABLE void setLibraryViewMode(const QString &mode);
@@ -305,6 +319,9 @@ public:
     Q_INVOKABLE bool isBookInShelf(const QString &filePath, const QString &shelfName) const;
     Q_INVOKABLE QStringList getBookShelves(const QString &filePath) const;
     Q_INVOKABLE int getShelfBookCount(const QString &shelfName) const;
+    Q_INVOKABLE bool areAllBooksInShelf(const QVariantList &filePaths, const QString &shelfName) const;
+    Q_INVOKABLE int batchAddToShelf(const QVariantList &filePaths, const QString &shelfName);
+    Q_INVOKABLE int batchRemoveFromShelf(const QVariantList &filePaths, const QString &shelfName);
 
     Q_INVOKABLE bool isFavorite(const QString &filePath) const;
     Q_INVOKABLE bool toggleFavorite(const QString &filePath);
@@ -313,6 +330,11 @@ public:
     Q_INVOKABLE bool toggleBookCompleted(const QString &filePath);
     Q_INVOKABLE void removeBookFromLibrary(const QString &filePath);
     Q_INVOKABLE bool deleteBookFile(const QString &filePath);
+    Q_INVOKABLE int batchSetFavorite(const QVariantList &filePaths, bool enabled);
+    Q_INVOKABLE int batchSetReadingList(const QVariantList &filePaths, bool enabled);
+    Q_INVOKABLE int batchSetCompleted(const QVariantList &filePaths, bool completed);
+    Q_INVOKABLE int batchRemoveFromLibrary(const QVariantList &filePaths);
+    Q_INVOKABLE int batchDeleteBookFiles(const QVariantList &filePaths);
     Q_INVOKABLE void removeFromRecent(const QString &filePath);
     Q_INVOKABLE void clearReadingHistory();
     Q_INVOKABLE void markAsUnread(const QString &filePath);
@@ -343,6 +365,7 @@ public:
     QString currentFontDisplayName() const;
     QVariantList customFonts() const;
     Q_INVOKABLE void refreshCustomFonts();
+    Q_INVOKABLE bool importCustomFont(const QString &sourcePath);
     Q_INVOKABLE QString currentFontCss() const;
     Q_INVOKABLE QString currentFontFaceCss() const;
 
@@ -355,6 +378,10 @@ public:
     Q_INVOKABLE void setReaderBrightness(int brightness);
     bool autoNightTheme() const;
     Q_INVOKABLE void setAutoNightTheme(bool enabled);
+    int autoNightStartHour() const;
+    Q_INVOKABLE void setAutoNightStartHour(int hour);
+    int autoNightEndHour() const;
+    Q_INVOKABLE void setAutoNightEndHour(int hour);
     Q_INVOKABLE void checkAutoNightTheme();
     bool focusModeEnabled() const;
     Q_INVOKABLE void setFocusModeEnabled(bool enabled);
@@ -366,24 +393,24 @@ public:
     Q_INVOKABLE void setVolumeKeyTurnEnabled(bool enabled);
 
     QVariantMap dailyRecallQuote() const;
+    bb::cascades::DataModel* dailyRecallQuotesModel() const;
+    int dailyRecallQuoteCount() const;
     Q_INVOKABLE QString exportQuoteCardImage(const QString &quoteText, const QString &bookTitle, const QString &author = QString(), const QString &note = QString());
     QString theme() const;
     Q_INVOKABLE void setTheme(const QString &theme);
     QString appTheme() const;
     Q_INVOKABLE void setAppTheme(const QString &theme);
-    bool onboardingCompleted() const { return m_onboardingCompleted; }
-    Q_INVOKABLE void setOnboardingCompleted(bool completed);
-    Q_INVOKABLE void requestOnboardingGuide();
     bool isHiRes() const { return m_screenWidth >= 1200; }
     double uiScale() const { return (m_screenWidth >= 1200) ? 1.5 : 1.0; }
     Q_INVOKABLE int dp(double px) const { return (px == 0.0) ? 0 : qRound(px * uiScale()); }
-    QString uiBg() const { return (m_appTheme == "dark") ? QString("#0E0C0A") : QString("#ECEAE6"); }
-    QString uiCard() const { return (m_appTheme == "dark") ? QString("#181512") : QString("#FFFFFF"); }
-    QString uiSurface() const { return (m_appTheme == "dark") ? QString("#221E1A") : QString("#DFDCD5"); }
-    QString uiActive() const { return (m_appTheme == "dark") ? QString("#261F15") : QString("#E3D5BD"); }
-    QString uiHairline() const { return (m_appTheme == "dark") ? QString("#26211B") : QString("#CCC6BC"); }
-    QString uiInk() const { return (m_appTheme == "dark") ? QString("#F5EFE6") : QString("#1C1916"); }
-    QString uiMuted() const { return (m_appTheme == "dark") ? QString("#9C9488") : QString("#635B51"); }
+    Q_INVOKABLE double coverAspectRatio(const QString &coverPath) const;
+    QString uiBg() const { return (m_appTheme == "dark") ? QString("#000000") : QString("#FFFFFF"); }
+    QString uiCard() const { return (m_appTheme == "dark") ? QString("#000000") : QString("#FFFFFF"); }
+    QString uiSurface() const { return (m_appTheme == "dark") ? QString("#121212") : QString("#F4F4F4"); }
+    QString uiActive() const { return (m_appTheme == "dark") ? QString("#261F15") : QString("#F7EFE2"); }
+    QString uiHairline() const { return (m_appTheme == "dark") ? QString("#262626") : QString("#E0E0E0"); }
+    QString uiInk() const { return (m_appTheme == "dark") ? QString("#F5EFE6") : QString("#111111"); }
+    QString uiMuted() const { return (m_appTheme == "dark") ? QString("#9C9488") : QString("#666666"); }
     QString uiAccent() const { return (m_appTheme == "dark") ? QString("#D9AB60") : QString("#8A5D16"); }
     QString uiDanger() const { return (m_appTheme == "dark") ? QString("#E06C65") : QString("#B43B34"); }
     QString readingMode() const;
@@ -396,6 +423,11 @@ public:
     bool mangaRtlMode() const;
     Q_INVOKABLE void setMangaRtlMode(bool enabled);
     Q_INVOKABLE void toggleMangaRtlMode();
+    QString tapZoneMode() const;
+    Q_INVOKABLE void setTapZoneMode(const QString &mode);
+    bool tapToTurnEnabled() const;
+    Q_INVOKABLE void setTapToTurnEnabled(bool enabled);
+    Q_INVOKABLE QString classifyTapZone(double nx, double ny) const;
     Q_INVOKABLE void renderCurrentChapter();
     int readingProgress() const;
     int currentPageInChapter() const;
@@ -432,6 +464,7 @@ public:
     Q_INVOKABLE void openBrowserFolder(const QString &folderPath);
     Q_INVOKABLE void browserGoUp();
     Q_INVOKABLE void refreshBrowser();
+    Q_INVOKABLE void refreshBrowserIfDirty();
     QString browserSearchQuery() const { return m_browserSearchQuery; }
     QString browserFormatFilter() const { return m_browserFormatFilter; }
     Q_INVOKABLE void setBrowserSearchQuery(const QString &query);
@@ -455,6 +488,8 @@ public:
     Q_INVOKABLE void setDailyGoalMinutes(int minutes);
     bb::cascades::DataModel* readingHistoryModel() const;
     bb::cascades::DataModel* homeFeedModel() const;
+    bb::cascades::DataModel* otherRecentBooksModel() const;
+    int otherRecentBooksCount() const;
     QString recentSearchQuery() const { return m_recentSearchQuery; }
     Q_INVOKABLE void setRecentSearchQuery(const QString &query);
     int recentHistoryCount() const { return m_readingHistoryModel ? m_readingHistoryModel->size() : 0; }
@@ -574,9 +609,17 @@ public Q_SLOTS:
     bool pdfHasOcr() const { return m_hasPdfText || m_pdfHasAnyOcr; }
     QString currentPdfText() const { return m_currentPdfText; }
     Q_INVOKABLE QString getPdfPageText(int pageNumber = -1);
+    Q_INVOKABLE QStringList getPdfPageImages(int pageNumber = -1) const;
+    Q_INVOKABLE QVariantList getPdfWordBoxes(int pageNumber = -1);
+    Q_INVOKABLE int findNearestPdfWord(int pageNumber, double nx, double ny);
+    Q_INVOKABLE QVariantMap buildPdfSelection(int pageNumber, int idxA, int idxB);
+    bool isPdfOcrBusy() const { return m_pdfOcrBusy; }
+    Q_INVOKABLE void runPdfOcrOnPage(int pageNumber = -1, bool force = true);
 
     Q_INVOKABLE void jumpToToc(int chapterIndex, int page = 0, const QString &anchor = QString());
+    Q_INVOKABLE void ensureTocResolved();
     Q_INVOKABLE QString consumePendingScrollAnchor();
+    Q_INVOKABLE QString consumePendingHighlightId();
     Q_INVOKABLE void searchBook(const QString &query, const QString &scope = "full");
     Q_INVOKABLE void cancelSearch();
     Q_INVOKABLE void togglePdfReflow();
@@ -669,7 +712,7 @@ public Q_SLOTS:
     Q_INVOKABLE bool updateBookMetadata(const QString &filePath, const QString &title, const QString &author, const QString &series, int seriesIndex);
     Q_INVOKABLE void syncToPersistentStorage();
     Q_INVOKABLE void restoreFromPersistentStorage();
-    Q_INVOKABLE QString createBackupArchive();
+    Q_INVOKABLE QString createBackupArchive(bool redactSensitiveSettings = false);
     Q_INVOKABLE bool restoreBackupArchive(const QString &archivePath);
     Q_INVOKABLE void cancelScan();
     Q_INVOKABLE QStringList scanFolders() const;
@@ -714,6 +757,7 @@ signals:
     void promptExitRequested();
     void modelChanged();
     void bookCountChanged();
+    void screenSizeChanged();
     void totalScannedBooksChanged();
     void libraryViewModeChanged();
     void libraryBrowseModeChanged();
@@ -731,6 +775,7 @@ signals:
     void currentBookChanged();
     void currentChapterChanged();
     void requestScrollToAnchor(const QString &anchor);
+    void requestScrollToHighlight(const QString &highlightId);
     void showFootnotePopup(const QString &title, const QString &body);
     void fontSizeChanged();
     void fontFamilyChanged();
@@ -739,16 +784,17 @@ signals:
     void warmFilterChanged();
     void readerBrightnessChanged();
     void autoNightThemeChanged();
+    void autoNightScheduleChanged();
     void focusModeChanged();
     void volumeKeyTurnEnabledChanged();
     void volumePageNextRequested();
     void volumePagePrevRequested();
     void appThemeChanged();
-    void onboardingCompletedChanged();
-    void openOnboardingGuideRequested();
     void readingModeChanged();
     void columnLayoutChanged();
     void mangaRtlModeChanged();
+    void tapZoneModeChanged();
+    void tapToTurnEnabledChanged();
     void readingProgressChanged();
     void isReaderActiveChanged();
     void pagePositionChanged();
@@ -759,6 +805,8 @@ signals:
     void pdfZoomModeChanged();
     void pdfJumpToPageRequested(int pageNumber);
     void pageRenderTimeout();
+    void pdfOcrBusyChanged();
+    void pdfOcrCompleted(int pageNumber, bool success, const QString &text);
 
     void lastBookChanged();
     void footerSettingsChanged();
@@ -814,17 +862,28 @@ private slots:
     void onSearchCompleted(const QVariantList &results);
     void onScanCompleted(const QList<QVariantMap> &allBooks);
     void onCoverExtracted(const QString &filePath, const QString &coverPath);
+    void onCoverFlushTimeout();
     void onBackgroundCoversFinished();
+    void onBookMetaExtracted(const QVariantMap &bookMap);
+    void onPdfOcrFinished(int generation, int pageNumber, const QString &filePath, bool success, const QString &text, const QVariantList &words);
+    void onImportWorkerFinished();
+    void onImportFlushTimeout();
     void onScanWatchdogTimeout();
     void onProgressSaveTimeout();
+    void onDeferredBookOpenTasks();
     void onPersistentSyncTimeout();
+    void onSettingsSaveTimeout();
+    void onHighlightsUpdated();
     void onUpdateCheckFinished(bool ok, int httpStatus, const QByteArray &body, const QString &errorString);
     void onUpdateDownloadProgress(qint64 bytesReceived, qint64 bytesTotal);
     void onUpdateDownloadFinished(bool ok, int httpStatus, const QByteArray &body, const QString &errorString);
 
 private:
     void schedulePersistentSync();
+    void scheduleSaveSettings();
+    void saveSettingsInternal(bool updateHistory);
     QTimer m_persistSyncTimer;
+    QTimer m_settingsSaveTimer;
     mutable EpubParser m_epubParser;
     mutable TxtParser m_txtParser;
     mutable Fb2Parser m_fb2Parser;
@@ -843,7 +902,8 @@ private:
     QString m_lastAddedHighlightId;
     QList<QVariantMap> m_allBookmarks;
 
-    void updateTocList();
+    void updateTocList(bool resolveFallback = false);
+    void scheduleDeferredBookOpenTasks(const QString &filePath);
     void updatePdfReflowContent();
     void saveHighlights();
     void loadHighlights();
@@ -868,6 +928,9 @@ private:
     QString m_browserFormatFilter;
     QString m_recentSearchQuery;
     void applyBrowserFilter();
+    int batchSetLibraryFlag(const QVariantList &filePaths, const QString &mode, bool enabled);
+    int batchSetShelfMembership(const QVariantList &filePaths, const QString &shelfName, bool add);
+    bool removeSingleBookFile(const QString &filePath, const QString &homeDir, QSettings &settings);
     QList<QVariantMap> m_allBooks;
     QString m_libraryViewMode;   // "mosaic" or "detailed"
     QString m_libraryBrowseMode; // "folder" or "all"
@@ -875,6 +938,9 @@ private:
     QString m_selectedFolderName;
     int m_screenWidth;
     int m_screenHeight;
+    int m_portraitWidth;
+    int m_portraitHeight;
+    bool m_isLandscape;
     QString m_sortBy;          // "date_desc", "date_asc", "title_asc", "title_desc", "author_asc", "size_desc"
     QString m_groupBy;         // "none", "author", "series"
     QString m_formatFilter;    // "all", "epub", "pdf", "txt", "fb2", "djvu"
@@ -901,6 +967,8 @@ private:
     QString m_readingMode; // "paged", "scroll"
     QString m_columnLayout; // "single", "double"
     bool m_mangaRtlMode;
+    QString m_tapZoneMode; // "sides", "l_bottom", "r_bottom", "top_bottom"
+    bool m_tapToTurnEnabled;
     int m_currentPageInChapter;
     int m_totalPagesInChapter;
     int m_currentScrollPos;
@@ -932,7 +1000,7 @@ private:
     bool m_showFooterBattery;
     bool m_showFooterClock;
     QString m_lineSpacing;
-    QString m_textAlign;    // "justify", "left"
+    QString m_textAlign;    // "justify", "left", "center", "right"
     bool m_overridePublisherCss;
     int m_marginTop;
     int m_marginBottom;
@@ -944,6 +1012,8 @@ private:
     QTimer m_scanWatchdogTimer;
     QTimer m_readingHeartbeatTimer;
     QTimer m_progressSaveTimer;
+    QTimer m_deferredOpenTimer;
+    QString m_deferredOpenFilePath;
 
     int m_totalReadingSeconds;
     int m_todayReadingSeconds;
@@ -954,6 +1024,10 @@ private:
     QMap<QString, QMap<QString, int> > m_dailyBookReadingSeconds;
     bb::cascades::GroupDataModel *m_readingHistoryModel;
     bb::cascades::ArrayDataModel *m_homeFeedModel;
+    bb::cascades::ArrayDataModel *m_otherRecentBooksModel;
+    bb::cascades::ArrayDataModel *m_dailyRecallQuotesModel;
+    void rebuildDailyRecallQuotesModel();
+    void rebuildHomeFeedFromHistory();
 
     bool m_isSearching;
     bool m_isReaderActive;
@@ -963,11 +1037,24 @@ private:
     QString m_currentPdfText;
     void refreshPdfPageText(int pageNumber);
     QString m_pendingScrollAnchor;
+    QString m_pendingHighlightId;
     bool m_ttsAutoAdvance;
     SearchWorker *m_searchWorker;
     ScanWorker *m_scanWorker;
     CoverExtractWorker *m_coverWorker;
+    ImportMetaWorker *m_importWorker;
+    PdfOcrWorker *m_ocrWorker;
+    bool m_pdfOcrBusy;
+    int m_ocrGeneration;
+    QTimer m_importFlushTimer;
+    QList<QVariantMap> m_pendingImportedBooks;
+    QTimer m_coverFlushTimer;
+    QList<QPair<QString, QString> > m_pendingCovers;
+    bool m_browserDirty;
     QStringList m_scanFolders;
+
+    void enqueueBookRegistration(const QString &filePath);
+    void markBrowserDirtyOrRefresh();
 
     TlsHttpWorker *m_updateCheckWorker;
     TlsHttpWorker *m_updateDownloadWorker;
@@ -992,7 +1079,7 @@ private:
     void loadReadingStatsFromSettings(QSettings &settings);
     void reconcileLibraryWithSettings(QSettings &settings);
     void applyVisualStyle();
-    void loadCurrentChapter();
+    void loadCurrentChapter(bool deferSave = false);
     void savePdfCoverThumbnail(const QString &filePath, const bb::ImageData &imgData);
     void updateFolderList();
     void applyFilterAndSort();
@@ -1023,6 +1110,8 @@ private:
     QMap<QString, int> m_formatBrightness;
     QString normalizedBrightnessFormat() const;
     bool m_autoNightTheme;
+    int m_autoNightStartHour;
+    int m_autoNightEndHour;
     bool m_focusModeEnabled;
     bool m_volumeKeyTurnEnabled;
     bb::multimedia::MediaKeyWatcher *m_volUpWatcher;
@@ -1037,8 +1126,9 @@ private:
     bool m_invertVolumeKeys;
     int m_sessionReadingSeconds;
     bool m_bionicReading;
-    bool m_onboardingCompleted;
     bb::cascades::ArrayDataModel *m_pdfPagesModel;
+    QList<int> m_pdfLiveLru;
+    int m_visiblePdfPage;
     bool m_pdfZoomMode;
 
     void rebuildPdfPagesModel(int totalPages);

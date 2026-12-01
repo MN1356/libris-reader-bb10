@@ -2,9 +2,11 @@
 #define IMAGEURIUTIL_HPP
 
 #include <QByteArray>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QString>
+#include <QtGui/QImage>
 
 inline QString detectImageMime(const QByteArray &data, const QString &fileNameHint = QString())
 {
@@ -56,6 +58,45 @@ inline QString findCachedCoverFile(const QString &cacheDir, const QString &hash)
         if (QFile::exists(p) && QFileInfo(p).size() > 0) {
             return p;
         }
+    }
+    return QString();
+}
+
+inline QString writeCachedCoverBytes(const QByteArray &data, const QString &cacheDir, const QString &hash, const QString &extHint = QString("jpg"))
+{
+    if (data.isEmpty() || cacheDir.isEmpty() || hash.isEmpty()) return QString();
+    QDir().mkpath(cacheDir);
+
+    QString existing = findCachedCoverFile(cacheDir, hash);
+    if (!existing.isEmpty()) return existing;
+
+    QString ext = extHint.toLower();
+    if (ext != "png" && ext != "gif" && ext != "webp") {
+        ext = "jpg";
+    }
+
+    // Cap oversized cover images (>180 KB) at 720px max side to prevent GPU/RAM bloat in grids
+    if (data.size() > 180 * 1024) {
+        QImage img;
+        if (img.loadFromData(data) && !img.isNull()) {
+            if (img.width() > 720 || img.height() > 720) {
+                img = img.scaled(720, 720, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+            }
+            bool usePng = img.hasAlphaChannel();
+            QString scaledExt = usePng ? QString("png") : QString("jpg");
+            QString scaledPath = cacheDir + "/" + hash + "." + scaledExt;
+            if (img.save(scaledPath, usePng ? "PNG" : "JPG", usePng ? -1 : 85)) {
+                return scaledPath;
+            }
+        }
+    }
+
+    QString outPath = cacheDir + "/" + hash + "." + ext;
+    QFile outFile(outPath);
+    if (outFile.open(QIODevice::WriteOnly)) {
+        outFile.write(data);
+        outFile.close();
+        return outPath;
     }
     return QString();
 }

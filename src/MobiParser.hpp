@@ -15,7 +15,7 @@ public:
     MobiParser();
     ~MobiParser();
 
-    bool open(const QString &filePath);
+    bool open(const QString &filePath, bool metadataOnly = false);
     void close();
     bool isOpen() const { return m_file.isOpen(); }
 
@@ -87,7 +87,7 @@ private:
 
     void parseHeader();
     void parseExth(const QByteArray &rec0, quint32 exthOffset);
-    bool parseKf8Section(int kf8HeaderRecIdx);
+    bool parseKf8Section(int kf8HeaderRecIdx, bool metadataOnly = false);
     void parseFdstRecord(int fdstRecIdx, const QByteArray &fullData, QByteArray &xhtmlData, QString &cssData);
     void parseHtmlIntoChapters(const QString &fullHtml);
     QString getOrCacheImage(int recNum, const QString &cacheDir);

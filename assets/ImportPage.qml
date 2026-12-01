@@ -1,14 +1,23 @@
 import bb.cascades 1.3
 import bb.system 1.2
+import "settings"
 
 Page {
     id: importPage
 
-    actionBarVisibility: ChromeVisibility.Visible
+    signal closeRequested()
+
+    actionBarVisibility: ChromeVisibility.Hidden
 
     titleBar: TitleBar {
         title: qsTr("Nhập Sách") + Retranslate.onLanguageChanged
         appearance: TitleBarAppearance.Plain
+        dismissAction: ActionItem {
+            title: qsTr("Đóng") + Retranslate.onLanguageChanged
+            onTriggered: {
+                importPage.closeRequested();
+            }
+        }
     }
 
     Menu.definition: MenuDefinition {
@@ -78,328 +87,308 @@ Page {
         horizontalAlignment: HorizontalAlignment.Fill
         verticalAlignment: VerticalAlignment.Fill
         background: Color.create(bookManager.uiBg)
-        layout: DockLayout {}
-
-        Container {
-            horizontalAlignment: HorizontalAlignment.Fill
-            verticalAlignment: VerticalAlignment.Top
-            preferredHeight: 1
-            background: Color.create(bookManager.uiHairline)
-        }
-
-        Container {
-            horizontalAlignment: HorizontalAlignment.Fill
-            verticalAlignment: VerticalAlignment.Bottom
-            preferredHeight: 1
-            background: Color.create(bookManager.uiHairline)
-        }
 
         ScrollView {
             scrollRole: ScrollRole.Main
             horizontalAlignment: HorizontalAlignment.Fill
             verticalAlignment: VerticalAlignment.Fill
+            scrollViewProperties.overScrollEffectMode: OverScrollEffectMode.None
+            attachedObjects: [
+                LayoutUpdateHandler {
+                    onLayoutFrameChanged: {
+                        if (layoutFrame.height > 0) scrollContentContainer.minHeight = layoutFrame.height;
+                    }
+                }
+            ]
 
             Container {
+                id: scrollContentContainer
                 horizontalAlignment: HorizontalAlignment.Fill
-                bottomPadding: bookManager.dp(24)
+                background: Color.create(bookManager.uiBg)
+                bottomPadding: bookManager.dp(28)
 
-                layout: StackLayout {
-                    orientation: LayoutOrientation.TopToBottom
-                }
-
-                Header {
+                // =============================================================
+                // GROUP 1: NGUỒN NHẬP SÁCH
+                // =============================================================
+                SectionHeader {
                     title: qsTr("NGUỒN NHẬP SÁCH") + Retranslate.onLanguageChanged
                 }
 
-                // Grouped Import Sources Surface
+                // Row 1: Truyền sách Wi-Fi
                 Container {
+                    id: wifiRow
+                    property bool pressed: false
                     horizontalAlignment: HorizontalAlignment.Fill
-                    leftMargin: bookManager.dp(14)
-                    rightMargin: bookManager.dp(14)
-                    topMargin: bookManager.dp(8)
-                    background: Color.create(bookManager.uiCard)
-                    layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
+                    background: pressed ? Color.create(bookManager.uiActive) : (bookManager.appTheme === "dark" ? Color.create("#000000") : Color.create("#FFFFFF"))
+                    leftPadding: bookManager.dp(16)
+                    rightPadding: bookManager.dp(16)
+                    topPadding: bookManager.dp(12)
+                    bottomPadding: bookManager.dp(12)
+                    layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
 
-                    // Row 1: Truyền sách Wi-Fi
-                    Container {
-                        id: wifiRow
-                        property bool isPressed: false
-                        horizontalAlignment: HorizontalAlignment.Fill
-                        background: isPressed ? Color.create(bookManager.uiActive) : Color.create(bookManager.uiCard)
-                        topPadding: bookManager.dp(14)
-                        bottomPadding: bookManager.dp(14)
-                        leftPadding: bookManager.dp(14)
-                        rightPadding: bookManager.dp(14)
-                        layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
-
-                        onTouch: {
-                            if (event.isDown()) isPressed = true;
-                            else if (event.isUp() || event.isCancel()) isPressed = false;
-                        }
-                        gestureHandlers: [
-                            TapHandler {
-                                onTapped: {
-                                    app.openWifiDrop();
-                                }
-                            }
-                        ]
-
-                        ImageView {
-                            preferredWidth: bookManager.dp(36)
-                            preferredHeight: bookManager.dp(36)
-                            verticalAlignment: VerticalAlignment.Center
-                            imageSource: bookManager.appTheme === "dark" ? "asset:///icons/ic_wifi.png" : "asset:///icons/ic_wifi_dark.png"
-                            scalingMethod: ScalingMethod.AspectFit
-                        }
-
-                        Container {
-                            leftMargin: bookManager.dp(14)
-                            rightMargin: bookManager.dp(10)
-                            verticalAlignment: VerticalAlignment.Center
-                            layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
-
-                            Label {
-                                text: qsTr("Truyền sách Wi-Fi") + Retranslate.onLanguageChanged
-                                textStyle.base: SystemDefaults.TextStyles.SubtitleText
-                                textStyle.fontWeight: FontWeight.Bold
-                                textStyle.color: Color.create(bookManager.uiInk)
-                            }
-
-                            Label {
-                                topMargin: bookManager.dp(2)
-                                multiline: true
-                                text: wifiDropServer.running ? wifiDropServer.serverUrl : (qsTr("Chạm để bật máy chủ") + Retranslate.onLanguageChanged)
-                                textStyle.base: SystemDefaults.TextStyles.SmallText
-                                textStyle.color: wifiDropServer.running ? Color.create(bookManager.uiAccent) : Color.create(bookManager.uiMuted)
+                    onTouch: {
+                        if (event.touchType === TouchType.Down) pressed = true;
+                        else if (event.touchType === TouchType.Up || event.touchType === TouchType.Cancel) pressed = false;
+                    }
+                    gestureHandlers: [
+                        TapHandler {
+                            onTapped: {
+                                app.openWifiDrop();
                             }
                         }
+                    ]
 
-                        Container {
-                            verticalAlignment: VerticalAlignment.Center
-                            background: wifiDropServer.running ? Color.create("#D4A359") : Color.create(bookManager.uiSurface)
-                            leftPadding: bookManager.dp(10)
-                            rightPadding: bookManager.dp(10)
-                            topPadding: bookManager.dp(4)
-                            bottomPadding: bookManager.dp(4)
-
-                            Label {
-                                text: (wifiDropServer.running ? qsTr("BẬT") : qsTr("TẮT")) + Retranslate.onLanguageChanged
-                                textStyle.base: SystemDefaults.TextStyles.SmallText
-                                textStyle.fontWeight: FontWeight.Bold
-                                textStyle.color: wifiDropServer.running ? Color.create("#0D0B09") : Color.create(bookManager.uiMuted)
-                            }
-                        }
+                    ImageView {
+                        verticalAlignment: VerticalAlignment.Center
+                        preferredWidth: bookManager.dp(32)
+                        preferredHeight: bookManager.dp(32)
+                        rightMargin: bookManager.dp(14)
+                        scalingMethod: ScalingMethod.AspectFit
+                        imageSource: bookManager.appTheme === "dark" ? "asset:///icons/ic_wifi.png" : "asset:///icons/ic_wifi_dark.png"
                     }
 
                     Container {
-                        horizontalAlignment: HorizontalAlignment.Fill
-                        preferredHeight: 1
-                        leftMargin: bookManager.dp(64)
-                        background: Color.create(bookManager.uiHairline)
-                    }
+                        verticalAlignment: VerticalAlignment.Center
+                        layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
+                        rightMargin: bookManager.dp(8)
 
-                    // Row 2: Kho sách OPDS
-                    Container {
-                        id: opdsRow
-                        property bool isPressed: false
-                        horizontalAlignment: HorizontalAlignment.Fill
-                        background: isPressed ? Color.create(bookManager.uiActive) : Color.create(bookManager.uiCard)
-                        topPadding: bookManager.dp(14)
-                        bottomPadding: bookManager.dp(14)
-                        leftPadding: bookManager.dp(14)
-                        rightPadding: bookManager.dp(14)
-                        layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
-
-                        onTouch: {
-                            if (event.isDown()) isPressed = true;
-                            else if (event.isUp() || event.isCancel()) isPressed = false;
-                        }
-                        gestureHandlers: [
-                            TapHandler {
-                                onTapped: {
-                                    app.openOpds();
-                                }
-                            }
-                        ]
-
-                        ImageView {
-                            preferredWidth: bookManager.dp(36)
-                            preferredHeight: bookManager.dp(36)
-                            verticalAlignment: VerticalAlignment.Center
-                            imageSource: bookManager.appTheme === "dark" ? "asset:///icons/ic_opds.png" : "asset:///icons/ic_opds_dark.png"
-                            scalingMethod: ScalingMethod.AspectFit
+                        Label {
+                            text: qsTr("Truyền sách Wi-Fi") + Retranslate.onLanguageChanged
+                            textStyle.base: SystemDefaults.TextStyles.PrimaryText
+                            textStyle.color: Color.create(bookManager.uiInk)
+                            bottomMargin: 0
                         }
 
-                        Container {
-                            leftMargin: bookManager.dp(14)
-                            rightMargin: bookManager.dp(10)
-                            verticalAlignment: VerticalAlignment.Center
-                            layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
-
-                            Label {
-                                text: qsTr("Kho sách OPDS") + Retranslate.onLanguageChanged
-                                textStyle.base: SystemDefaults.TextStyles.SubtitleText
-                                textStyle.fontWeight: FontWeight.Bold
-                                textStyle.color: Color.create(bookManager.uiInk)
-                            }
-
-                            Label {
-                                topMargin: bookManager.dp(2)
-                                multiline: true
-                                text: qsTr("Tải sách từ thư viện công cộng & Calibre") + Retranslate.onLanguageChanged
-                                textStyle.base: SystemDefaults.TextStyles.SmallText
-                                textStyle.color: Color.create(bookManager.uiMuted)
-                            }
-                        }
-
-                        ImageView {
-                            preferredWidth: bookManager.dp(20)
-                            preferredHeight: bookManager.dp(20)
-                            verticalAlignment: VerticalAlignment.Center
-                            opacity: 0.65
-                            imageSource: bookManager.appTheme === "dark" ? "asset:///icons/ic_next.png" : "asset:///icons/ic_next_dark.png"
-                            scalingMethod: ScalingMethod.AspectFit
+                        Label {
+                            topMargin: bookManager.dp(2)
+                            multiline: true
+                            text: (wifiDropServer.running ? (qsTr("BẬT") + " • " + wifiDropServer.serverUrl) : qsTr("Chạm để bật máy chủ")) + Retranslate.onLanguageChanged
+                            textStyle.base: SystemDefaults.TextStyles.SubtitleText
+                            textStyle.color: wifiDropServer.running ? Color.create(bookManager.uiAccent) : Color.create(bookManager.uiMuted)
                         }
                     }
 
-                    Container {
-                        horizontalAlignment: HorizontalAlignment.Fill
-                        preferredHeight: 1
-                        leftMargin: bookManager.dp(64)
-                        background: Color.create(bookManager.uiHairline)
-                    }
-
-                    // Row 3: Mở tệp từ máy / Thẻ SD
-                    Container {
-                        id: openRow
-                        property bool isPressed: false
-                        horizontalAlignment: HorizontalAlignment.Fill
-                        background: isPressed ? Color.create(bookManager.uiActive) : Color.create(bookManager.uiCard)
-                        topPadding: bookManager.dp(14)
-                        bottomPadding: bookManager.dp(14)
-                        leftPadding: bookManager.dp(14)
-                        rightPadding: bookManager.dp(14)
-                        layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
-
-                        onTouch: {
-                            if (event.isDown()) isPressed = true;
-                            else if (event.isUp() || event.isCancel()) isPressed = false;
-                        }
-                        gestureHandlers: [
-                            TapHandler {
-                                onTapped: {
-                                    app.openFilePicker();
-                                }
-                            }
-                        ]
-
-                        ImageView {
-                            preferredWidth: bookManager.dp(36)
-                            preferredHeight: bookManager.dp(36)
-                            verticalAlignment: VerticalAlignment.Center
-                            imageSource: bookManager.appTheme === "dark" ? "asset:///icons/ic_open_file.png" : "asset:///icons/ic_open_file_dark.png"
-                            scalingMethod: ScalingMethod.AspectFit
-                        }
-
-                        Container {
-                            leftMargin: bookManager.dp(14)
-                            rightMargin: bookManager.dp(10)
-                            verticalAlignment: VerticalAlignment.Center
-                            layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
-
-                            Label {
-                                text: qsTr("Mở Tệp") + Retranslate.onLanguageChanged
-                                textStyle.base: SystemDefaults.TextStyles.SubtitleText
-                                textStyle.fontWeight: FontWeight.Bold
-                                textStyle.color: Color.create(bookManager.uiInk)
-                            }
-
-                            Label {
-                                topMargin: bookManager.dp(2)
-                                multiline: true
-                                text: qsTr("Chọn tệp từ bộ nhớ máy hoặc thẻ SD") + Retranslate.onLanguageChanged
-                                textStyle.base: SystemDefaults.TextStyles.SmallText
-                                textStyle.color: Color.create(bookManager.uiMuted)
-                            }
-                        }
-
-                        ImageView {
-                            preferredWidth: bookManager.dp(20)
-                            preferredHeight: bookManager.dp(20)
-                            verticalAlignment: VerticalAlignment.Center
-                            opacity: 0.65
-                            imageSource: bookManager.appTheme === "dark" ? "asset:///icons/ic_next.png" : "asset:///icons/ic_next_dark.png"
-                            scalingMethod: ScalingMethod.AspectFit
-                        }
+                    ImageView {
+                        verticalAlignment: VerticalAlignment.Center
+                        preferredWidth: bookManager.dp(20)
+                        preferredHeight: bookManager.dp(20)
+                        opacity: 0.45
+                        scalingMethod: ScalingMethod.AspectFit
+                        imageSource: bookManager.appTheme === "dark" ? "asset:///icons/ic_next.png" : "asset:///icons/ic_next_dark.png"
                     }
                 }
 
-                Header {
-                    topMargin: bookManager.dp(14)
+                Container {
+                    horizontalAlignment: HorizontalAlignment.Fill
+                    preferredHeight: 1
+                    background: Color.create(bookManager.appTheme === "dark" ? "#262626" : "#E0E0E0")
+                }
+
+                // Row 2: Kho sách OPDS
+                Container {
+                    id: opdsRow
+                    property bool pressed: false
+                    horizontalAlignment: HorizontalAlignment.Fill
+                    background: pressed ? Color.create(bookManager.uiActive) : (bookManager.appTheme === "dark" ? Color.create("#000000") : Color.create("#FFFFFF"))
+                    leftPadding: bookManager.dp(16)
+                    rightPadding: bookManager.dp(16)
+                    topPadding: bookManager.dp(12)
+                    bottomPadding: bookManager.dp(12)
+                    layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
+
+                    onTouch: {
+                        if (event.touchType === TouchType.Down) pressed = true;
+                        else if (event.touchType === TouchType.Up || event.touchType === TouchType.Cancel) pressed = false;
+                    }
+                    gestureHandlers: [
+                        TapHandler {
+                            onTapped: {
+                                app.openOpds();
+                            }
+                        }
+                    ]
+
+                    ImageView {
+                        verticalAlignment: VerticalAlignment.Center
+                        preferredWidth: bookManager.dp(32)
+                        preferredHeight: bookManager.dp(32)
+                        rightMargin: bookManager.dp(14)
+                        scalingMethod: ScalingMethod.AspectFit
+                        imageSource: bookManager.appTheme === "dark" ? "asset:///icons/ic_opds.png" : "asset:///icons/ic_opds_dark.png"
+                    }
+
+                    Container {
+                        verticalAlignment: VerticalAlignment.Center
+                        layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
+                        rightMargin: bookManager.dp(8)
+
+                        Label {
+                            text: qsTr("Kho sách OPDS") + Retranslate.onLanguageChanged
+                            textStyle.base: SystemDefaults.TextStyles.PrimaryText
+                            textStyle.color: Color.create(bookManager.uiInk)
+                            bottomMargin: 0
+                        }
+
+                        Label {
+                            topMargin: bookManager.dp(2)
+                            multiline: true
+                            text: qsTr("Tải sách từ thư viện công cộng & Calibre") + Retranslate.onLanguageChanged
+                            textStyle.base: SystemDefaults.TextStyles.SubtitleText
+                            textStyle.color: Color.create(bookManager.uiMuted)
+                        }
+                    }
+
+                    ImageView {
+                        verticalAlignment: VerticalAlignment.Center
+                        preferredWidth: bookManager.dp(20)
+                        preferredHeight: bookManager.dp(20)
+                        opacity: 0.45
+                        scalingMethod: ScalingMethod.AspectFit
+                        imageSource: bookManager.appTheme === "dark" ? "asset:///icons/ic_next.png" : "asset:///icons/ic_next_dark.png"
+                    }
+                }
+
+                Container {
+                    horizontalAlignment: HorizontalAlignment.Fill
+                    preferredHeight: 1
+                    background: Color.create(bookManager.appTheme === "dark" ? "#262626" : "#E0E0E0")
+                }
+
+                // Row 3: Mở Tệp
+                Container {
+                    id: openRow
+                    property bool pressed: false
+                    horizontalAlignment: HorizontalAlignment.Fill
+                    background: pressed ? Color.create(bookManager.uiActive) : (bookManager.appTheme === "dark" ? Color.create("#000000") : Color.create("#FFFFFF"))
+                    leftPadding: bookManager.dp(16)
+                    rightPadding: bookManager.dp(16)
+                    topPadding: bookManager.dp(12)
+                    bottomPadding: bookManager.dp(12)
+                    layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
+
+                    onTouch: {
+                        if (event.touchType === TouchType.Down) pressed = true;
+                        else if (event.touchType === TouchType.Up || event.touchType === TouchType.Cancel) pressed = false;
+                    }
+                    gestureHandlers: [
+                        TapHandler {
+                            onTapped: {
+                                app.openFilePicker();
+                            }
+                        }
+                    ]
+
+                    ImageView {
+                        verticalAlignment: VerticalAlignment.Center
+                        preferredWidth: bookManager.dp(32)
+                        preferredHeight: bookManager.dp(32)
+                        rightMargin: bookManager.dp(14)
+                        scalingMethod: ScalingMethod.AspectFit
+                        imageSource: bookManager.appTheme === "dark" ? "asset:///icons/ic_open_file.png" : "asset:///icons/ic_open_file_dark.png"
+                    }
+
+                    Container {
+                        verticalAlignment: VerticalAlignment.Center
+                        layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
+                        rightMargin: bookManager.dp(8)
+
+                        Label {
+                            text: qsTr("Mở Tệp") + Retranslate.onLanguageChanged
+                            textStyle.base: SystemDefaults.TextStyles.PrimaryText
+                            textStyle.color: Color.create(bookManager.uiInk)
+                            bottomMargin: 0
+                        }
+
+                        Label {
+                            topMargin: bookManager.dp(2)
+                            multiline: true
+                            text: qsTr("Chọn tệp từ bộ nhớ máy hoặc thẻ SD") + Retranslate.onLanguageChanged
+                            textStyle.base: SystemDefaults.TextStyles.SubtitleText
+                            textStyle.color: Color.create(bookManager.uiMuted)
+                        }
+                    }
+
+                    ImageView {
+                        verticalAlignment: VerticalAlignment.Center
+                        preferredWidth: bookManager.dp(20)
+                        preferredHeight: bookManager.dp(20)
+                        opacity: 0.45
+                        scalingMethod: ScalingMethod.AspectFit
+                        imageSource: bookManager.appTheme === "dark" ? "asset:///icons/ic_next.png" : "asset:///icons/ic_next_dark.png"
+                    }
+                }
+
+                // =============================================================
+                // GROUP 2: THƯ VIỆN MÁY
+                // =============================================================
+                SectionHeader {
+                    topMargin: bookManager.dp(8)
                     title: qsTr("THƯ VIỆN MÁY") + Retranslate.onLanguageChanged
                 }
 
-                // Library Sync Surface
+                // Row 4: Đồng bộ & Quét thư viện
                 Container {
+                    id: rescanRow
+                    property bool pressed: false
                     horizontalAlignment: HorizontalAlignment.Fill
-                    leftMargin: bookManager.dp(14)
-                    rightMargin: bookManager.dp(14)
-                    topMargin: bookManager.dp(8)
-                    background: Color.create(bookManager.uiCard)
-                    topPadding: bookManager.dp(14)
-                    bottomPadding: bookManager.dp(14)
-                    leftPadding: bookManager.dp(14)
-                    rightPadding: bookManager.dp(14)
-                    layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
+                    background: pressed ? Color.create(bookManager.uiActive) : (bookManager.appTheme === "dark" ? Color.create("#000000") : Color.create("#FFFFFF"))
+                    leftPadding: bookManager.dp(16)
+                    rightPadding: bookManager.dp(16)
+                    topPadding: bookManager.dp(12)
+                    bottomPadding: bookManager.dp(12)
+                    layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
 
-                    Container {
-                        horizontalAlignment: HorizontalAlignment.Fill
-                        layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
-
-                        Label {
-                            verticalAlignment: VerticalAlignment.Center
-                            layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
-                            text: qsTr("Đồng bộ & Quét thư viện") + Retranslate.onLanguageChanged
-                            textStyle.base: SystemDefaults.TextStyles.SubtitleText
-                            textStyle.fontWeight: FontWeight.Bold
-                            textStyle.color: Color.create(bookManager.uiInk)
-                        }
-
-                        Container {
-                            verticalAlignment: VerticalAlignment.Center
-                            background: Color.create(bookManager.uiSurface)
-                            leftPadding: bookManager.dp(10)
-                            rightPadding: bookManager.dp(10)
-                            topPadding: bookManager.dp(4)
-                            bottomPadding: bookManager.dp(4)
-
-                            Label {
-                                text: (bookManager.totalScannedBooks + " " + (bookManager.language === "en" ? (bookManager.totalScannedBooks === 1 ? "book" : "books") : qsTr("cuốn"))) + Retranslate.onLanguageChanged
-                                textStyle.base: SystemDefaults.TextStyles.SmallText
-                                textStyle.fontWeight: FontWeight.Bold
-                                textStyle.color: Color.create(bookManager.uiAccent)
+                    onTouch: {
+                        if (event.touchType === TouchType.Down) pressed = true;
+                        else if (event.touchType === TouchType.Up || event.touchType === TouchType.Cancel) pressed = false;
+                    }
+                    gestureHandlers: [
+                        TapHandler {
+                            onTapped: {
+                                bookManager.scanLibrary();
+                                importToast.body = qsTr("Đang nạp và quét thư viện sách...") + Retranslate.onLanguageChanged;
+                                importToast.show();
                             }
                         }
+                    ]
+
+                    ImageView {
+                        verticalAlignment: VerticalAlignment.Center
+                        preferredWidth: bookManager.dp(32)
+                        preferredHeight: bookManager.dp(32)
+                        rightMargin: bookManager.dp(14)
+                        scalingMethod: ScalingMethod.AspectFit
+                        imageSource: bookManager.appTheme === "dark" ? "asset:///icons/ic_refresh.png" : "asset:///icons/ic_refresh_dark.png"
                     }
 
-                    Label {
-                        topMargin: bookManager.dp(6)
-                        multiline: true
-                        text: ((bookManager.isScanning && bookManager.scanStatusText !== "") ? bookManager.scanStatusText : qsTr("Đã sẵn sàng")) + Retranslate.onLanguageChanged
-                        textStyle.base: SystemDefaults.TextStyles.SmallText
-                        textStyle.color: bookManager.isScanning ? Color.create(bookManager.uiAccent) : Color.create(bookManager.uiMuted)
-                    }
+                    Container {
+                        verticalAlignment: VerticalAlignment.Center
+                        layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
+                        rightMargin: bookManager.dp(8)
 
-                    Button {
-                        topMargin: bookManager.dp(12)
-                        horizontalAlignment: HorizontalAlignment.Fill
-                        appearance: ControlAppearance.Primary
-                        text: qsTr("Quét lại") + Retranslate.onLanguageChanged
-                        onClicked: {
-                            bookManager.scanLibrary();
-                            importToast.body = qsTr("Đang nạp và quét thư viện sách...") + Retranslate.onLanguageChanged;
-                            importToast.show();
+                        Label {
+                            text: qsTr("Đồng bộ & Quét thư viện") + Retranslate.onLanguageChanged
+                            textStyle.base: SystemDefaults.TextStyles.PrimaryText
+                            textStyle.color: Color.create(bookManager.uiInk)
+                            bottomMargin: 0
                         }
+
+                        Label {
+                            topMargin: bookManager.dp(2)
+                            multiline: true
+                            text: ((bookManager.isScanning && bookManager.scanStatusText !== "") ? bookManager.scanStatusText : (bookManager.totalScannedBooks + " " + (bookManager.language === "en" ? (bookManager.totalScannedBooks === 1 ? "book" : "books") : qsTr("cuốn")) + " • " + qsTr("Đã sẵn sàng"))) + Retranslate.onLanguageChanged
+                            textStyle.base: SystemDefaults.TextStyles.SubtitleText
+                            textStyle.color: bookManager.isScanning ? Color.create(bookManager.uiAccent) : Color.create(bookManager.uiMuted)
+                        }
+                    }
+
+                    ImageView {
+                        verticalAlignment: VerticalAlignment.Center
+                        preferredWidth: bookManager.dp(20)
+                        preferredHeight: bookManager.dp(20)
+                        opacity: 0.45
+                        scalingMethod: ScalingMethod.AspectFit
+                        imageSource: bookManager.appTheme === "dark" ? "asset:///icons/ic_next.png" : "asset:///icons/ic_next_dark.png"
                     }
                 }
             }

@@ -7,12 +7,55 @@ Page {
     actionBarVisibility: ChromeVisibility.Visible
 
     titleBar: TitleBar {
-        title: qsTr("Dấu Trang & Ghi Chú") + Retranslate.onLanguageChanged
+        kind: TitleBarKind.FreeForm
         appearance: TitleBarAppearance.Plain
-        acceptAction: ActionItem {
-            title: (mainHighlightView.isSearching ? qsTr("Đóng") : qsTr("Tìm")) + Retranslate.onLanguageChanged
-            onTriggered: {
-                mainHighlightView.toggleSearch();
+        kindProperties: FreeFormTitleBarKindProperties {
+            expandableArea {
+                indicatorVisibility: TitleBarExpandableAreaIndicatorVisibility.Hidden
+            }
+            Container {
+                horizontalAlignment: HorizontalAlignment.Fill
+                verticalAlignment: VerticalAlignment.Fill
+                leftPadding: bookManager.dp(16)
+                rightPadding: bookManager.dp(8)
+                background: Color.create(bookManager.uiCard)
+                layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
+
+                Label {
+                    verticalAlignment: VerticalAlignment.Center
+                    layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
+                    text: qsTr("Dấu Trang & Ghi Chú") + Retranslate.onLanguageChanged
+                    textStyle.base: SystemDefaults.TextStyles.TitleText
+                    textStyle.fontWeight: FontWeight.W500
+                    textStyle.color: Color.create(bookManager.uiInk)
+                    autoSize.maxLineCount: 1
+                }
+
+                Container {
+                    verticalAlignment: VerticalAlignment.Center
+                    preferredWidth: bookManager.dp(56)
+                    preferredHeight: bookManager.dp(54)
+                    focusPolicy: FocusPolicy.Touch
+                    layout: DockLayout {}
+                    gestureHandlers: [
+                        TapHandler {
+                            onTapped: {
+                                mainHighlightView.toggleSearch();
+                            }
+                        }
+                    ]
+                    ImageView {
+                        accessibility.name: (mainHighlightView.isSearching ? qsTr("Đóng") : qsTr("Tìm")) + Retranslate.onLanguageChanged
+                        horizontalAlignment: HorizontalAlignment.Center
+                        verticalAlignment: VerticalAlignment.Center
+                        preferredWidth: bookManager.dp(34)
+                        preferredHeight: bookManager.dp(34)
+                        scalingMethod: ScalingMethod.AspectFit
+                        imageSource: mainHighlightView.isSearching
+                                     ? (bookManager.appTheme === "dark" ? "asset:///icons/ic_clear.png" : "asset:///icons/ic_clear_dark.png")
+                                     : (bookManager.appTheme === "dark" ? "asset:///icons/ic_search.png" : "asset:///icons/ic_search_dark.png")
+                    }
+                }
             }
         }
     }
@@ -34,10 +77,24 @@ Page {
         }
         actions: [
             ActionItem {
+                title: qsTr("Nhập sách") + Retranslate.onLanguageChanged
+                imageSource: "asset:///icons/ic_import.png"
+                onTriggered: {
+                    app.switchToTab("import");
+                }
+            },
+            ActionItem {
                 title: qsTr("Trang chủ") + Retranslate.onLanguageChanged
                 imageSource: "asset:///icons/ic_home.png"
                 onTriggered: {
                     app.switchToTab("home");
+                }
+            },
+            ActionItem {
+                title: qsTr("Quét lại") + Retranslate.onLanguageChanged
+                imageSource: "asset:///icons/ic_refresh.png"
+                onTriggered: {
+                    bookManager.scanLibrary();
                 }
             },
             ActionItem {

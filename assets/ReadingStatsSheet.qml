@@ -99,6 +99,12 @@ Sheet {
 
     onClosed: {
         isOpen = false;
+        try {
+            if (typeof bookManager !== "undefined" && bookManager) {
+                bookManager.languageChanged.disconnect(onLanguageOrThemeChanged);
+                bookManager.appThemeChanged.disconnect(onLanguageOrThemeChanged);
+            }
+        } catch (e) {}
     }
 
     onCreationCompleted: {
@@ -683,8 +689,17 @@ Sheet {
                 horizontalAlignment: HorizontalAlignment.Fill
                 verticalAlignment: VerticalAlignment.Fill
                 scrollViewProperties.scrollMode: ScrollMode.Vertical
+                scrollViewProperties.overScrollEffectMode: OverScrollEffectMode.None
+                attachedObjects: [
+                    LayoutUpdateHandler {
+                        onLayoutFrameChanged: {
+                            if (layoutFrame.height > 0) statsScrollContent.minHeight = layoutFrame.height;
+                        }
+                    }
+                ]
 
                 Container {
+                    id: statsScrollContent
                     horizontalAlignment: HorizontalAlignment.Fill
                     background: Color.create(bookManager.uiBg)
                     topPadding: statsSheet.sp(12)
@@ -716,8 +731,8 @@ Sheet {
                             // Circular Progress Ring
                             Container {
                                 verticalAlignment: VerticalAlignment.Center
-                                preferredWidth: statsSheet.isHiRes ? statsSheet.sp(104) : statsSheet.sp(82)
-                                preferredHeight: statsSheet.isHiRes ? statsSheet.sp(104) : statsSheet.sp(82)
+                                preferredWidth: statsSheet.isHiRes ? statsSheet.sp(112) : statsSheet.sp(88)
+                                preferredHeight: statsSheet.isHiRes ? statsSheet.sp(112) : statsSheet.sp(88)
                                 layout: DockLayout {}
 
                                 ImageView {
@@ -731,8 +746,8 @@ Sheet {
                                     horizontalAlignment: HorizontalAlignment.Center
                                     verticalAlignment: VerticalAlignment.Center
                                     text: statsSheet.calcGoalPct(bookManager.todayReadingSeconds, bookManager.dailyGoalMinutes) + "%"
-                                    textStyle.base: statsSheet.isHiRes ? SystemDefaults.TextStyles.TitleText : SystemDefaults.TextStyles.BodyText
-                                    textStyle.fontWeight: FontWeight.Bold
+                                    textStyle.base: statsSheet.isHiRes ? SystemDefaults.TextStyles.BodyText : SystemDefaults.TextStyles.SmallText
+                                    textStyle.fontWeight: FontWeight.W500
                                     textStyle.color: Color.create(bookManager.uiAccent)
                                 }
                             }
@@ -1426,16 +1441,16 @@ Sheet {
                             Container {
                                 verticalAlignment: VerticalAlignment.Center
                                 background: Color.create(bookManager.uiSurface)
-                                topPadding: statsSheet.sp(2); bottomPadding: statsSheet.sp(2)
-                                leftPadding: statsSheet.sp(2); rightPadding: statsSheet.sp(2)
+                                topPadding: statsSheet.sp(3); bottomPadding: statsSheet.sp(3)
+                                leftPadding: statsSheet.sp(3); rightPadding: statsSheet.sp(3)
                                 layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
 
                                 Container {
                                     verticalAlignment: VerticalAlignment.Center
-                                    leftPadding: statsSheet.sp(10)
-                                    rightPadding: statsSheet.sp(10)
-                                    topPadding: statsSheet.sp(5)
-                                    bottomPadding: statsSheet.sp(5)
+                                    leftPadding: statsSheet.sp(16)
+                                    rightPadding: statsSheet.sp(16)
+                                    topPadding: statsSheet.sp(9)
+                                    bottomPadding: statsSheet.sp(9)
                                     background: statsSheet.viewMode === "month" ?
                                                 Color.create(bookManager.uiAccent) :
                                                 Color.Transparent
@@ -1450,20 +1465,20 @@ Sheet {
                                     ]
                                     Label {
                                         text: qsTr("Tháng") + Retranslate.onLanguageChanged
-                                        textStyle.base: SystemDefaults.TextStyles.SmallText
-                                        textStyle.fontWeight: FontWeight.Bold
+                                        textStyle.base: SystemDefaults.TextStyles.BodyText
+                                        textStyle.fontWeight: FontWeight.W500
                                         textStyle.color: statsSheet.viewMode === "month" ?
-                                                         (bookManager.appTheme === "dark" ? Color.create("#0D0B09") : Color.White) :
+                                                         (bookManager.appTheme === "dark" ? Color.create("#000000") : Color.White) :
                                                          Color.create(bookManager.uiMuted)
                                     }
                                 }
 
                                 Container {
                                     verticalAlignment: VerticalAlignment.Center
-                                    leftPadding: statsSheet.sp(10)
-                                    rightPadding: statsSheet.sp(10)
-                                    topPadding: statsSheet.sp(5)
-                                    bottomPadding: statsSheet.sp(5)
+                                    leftPadding: statsSheet.sp(16)
+                                    rightPadding: statsSheet.sp(16)
+                                    topPadding: statsSheet.sp(9)
+                                    bottomPadding: statsSheet.sp(9)
                                     background: statsSheet.viewMode === "week" ?
                                                 Color.create(bookManager.uiAccent) :
                                                 Color.Transparent
@@ -1480,10 +1495,10 @@ Sheet {
                                     ]
                                     Label {
                                         text: qsTr("Tuần") + Retranslate.onLanguageChanged
-                                        textStyle.base: SystemDefaults.TextStyles.SmallText
-                                        textStyle.fontWeight: FontWeight.Bold
+                                        textStyle.base: SystemDefaults.TextStyles.BodyText
+                                        textStyle.fontWeight: FontWeight.W500
                                         textStyle.color: statsSheet.viewMode === "week" ?
-                                                         (bookManager.appTheme === "dark" ? Color.create("#0D0B09") : Color.White) :
+                                                         (bookManager.appTheme === "dark" ? Color.create("#000000") : Color.White) :
                                                          Color.create(bookManager.uiMuted)
                                     }
                                 }
@@ -1493,8 +1508,8 @@ Sheet {
                             Container {
                                 leftMargin: statsSheet.sp(8)
                                 verticalAlignment: VerticalAlignment.Center
-                                preferredWidth: statsSheet.sp(38)
-                                preferredHeight: statsSheet.sp(34)
+                                preferredWidth: statsSheet.sp(48)
+                                preferredHeight: statsSheet.sp(44)
                                 background: Color.create(bookManager.uiSurface)
                                 layout: DockLayout {}
                                 gestureHandlers: [
@@ -1512,7 +1527,7 @@ Sheet {
                                     horizontalAlignment: HorizontalAlignment.Center
                                     verticalAlignment: VerticalAlignment.Center
                                     text: "‹"
-                                    textStyle.base: SystemDefaults.TextStyles.SubtitleText
+                                    textStyle.base: SystemDefaults.TextStyles.TitleText
                                     textStyle.fontWeight: FontWeight.Bold
                                     textStyle.color: Color.create(bookManager.uiInk)
                                 }
@@ -1527,7 +1542,7 @@ Sheet {
                                 leftMargin: statsSheet.sp(6)
                                 rightMargin: statsSheet.sp(6)
                                 text: statsSheet.viewMode === "month" ? statsSheet.monthTitleStr : statsSheet.weekTitleStr
-                                textStyle.base: SystemDefaults.TextStyles.SubtitleText
+                                textStyle.base: SystemDefaults.TextStyles.BodyText
                                 textStyle.fontWeight: FontWeight.Bold
                                 textStyle.textAlign: TextAlign.Center
                                 textStyle.color: Color.create(bookManager.uiInk)
@@ -1538,8 +1553,8 @@ Sheet {
                             // Next Chevron
                             Container {
                                 verticalAlignment: VerticalAlignment.Center
-                                preferredWidth: statsSheet.sp(38)
-                                preferredHeight: statsSheet.sp(34)
+                                preferredWidth: statsSheet.sp(48)
+                                preferredHeight: statsSheet.sp(44)
                                 background: Color.create(bookManager.uiSurface)
                                 layout: DockLayout {}
                                 gestureHandlers: [
@@ -1557,7 +1572,7 @@ Sheet {
                                     horizontalAlignment: HorizontalAlignment.Center
                                     verticalAlignment: VerticalAlignment.Center
                                     text: "›"
-                                    textStyle.base: SystemDefaults.TextStyles.SubtitleText
+                                    textStyle.base: SystemDefaults.TextStyles.TitleText
                                     textStyle.fontWeight: FontWeight.Bold
                                     textStyle.color: Color.create(bookManager.uiInk)
                                 }
@@ -1780,9 +1795,9 @@ Sheet {
                         // 4. Week Activity List (Week mode)
                         Label {
                             visible: statsSheet.viewMode === "week"
-                            bottomMargin: statsSheet.sp(6)
+                            bottomMargin: statsSheet.sp(8)
                             text: qsTr("HOẠT ĐỘNG TUẦN") + Retranslate.onLanguageChanged
-                            textStyle.base: SystemDefaults.TextStyles.SmallText
+                            textStyle.base: SystemDefaults.TextStyles.BodyText
                             textStyle.fontWeight: FontWeight.Bold
                             textStyle.color: Color.create(bookManager.uiAccent)
                         }
@@ -2122,7 +2137,7 @@ Sheet {
                                             verticalAlignment: VerticalAlignment.Center
                                             text: byBookTitle.text
                                             textStyle.base: SystemDefaults.TextStyles.SmallText
-                                            textStyle.fontWeight: FontWeight.Bold
+                                            textStyle.fontWeight: FontWeight.Normal
                                             textStyle.textAlign: TextAlign.Center
                                             textStyle.color: Color.White
                                             multiline: true
@@ -2147,7 +2162,7 @@ Sheet {
                                             rightMargin: statsSheet.sp(8)
                                             verticalAlignment: VerticalAlignment.Center
                                             textStyle.base: SystemDefaults.TextStyles.BodyText
-                                            textStyle.fontWeight: FontWeight.Bold
+                                            textStyle.fontWeight: FontWeight.W300
                                             textStyle.color: Color.create(bookManager.uiInk)
                                             multiline: true
                                             autoSize.maxLineCount: 2

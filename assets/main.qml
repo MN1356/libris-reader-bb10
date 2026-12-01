@@ -15,10 +15,10 @@ TabbedPane {
     Menu.definition: MenuDefinition {
         id: rootAppMenu
         helpAction: HelpActionItem {
-            title: qsTr("Giới Thiệu") + Retranslate.onLanguageChanged
-            imageSource: "asset:///icons/ic_info.png"
+            title: qsTr("Danh mục") + Retranslate.onLanguageChanged
+            imageSource: "asset:///icons/ic_list.png"
             onTriggered: {
-                rootTabbedPane.showAbout();
+                rootTabbedPane.sidebarState = SidebarState.VisibleFull;
             }
         }
         settingsAction: SettingsActionItem {
@@ -30,51 +30,51 @@ TabbedPane {
         }
         actions: [
             ActionItem {
-                title: qsTr("Trang chủ") + Retranslate.onLanguageChanged
-                imageSource: "asset:///icons/ic_home.png"
+                title: qsTr("Nhập sách") + Retranslate.onLanguageChanged
+                imageSource: "asset:///icons/ic_import.png"
                 onTriggered: {
-                    rootTabbedPane.switchToTab("home");
+                    rootTabbedPane.openImport();
                 }
             },
             ActionItem {
-                title: qsTr("Thoát") + Retranslate.onLanguageChanged
-                imageSource: "asset:///icons/ic_exit.png"
+                title: qsTr("Quét lại") + Retranslate.onLanguageChanged
+                imageSource: "asset:///icons/ic_refresh.png"
                 onTriggered: {
-                    rootTabbedPane.promptExit();
+                    bookManager.scanLibrary();
                 }
             }
         ]
     }
 
-    property alias settingsSheet: settingsSheet
+    property variant activeSettingsSheet: null
     property variant activeAboutSheet: null
-    property variant activeOnboardingSheet: null
     property variant activeReadingStatsSheet: null
     property variant activeOpdsSheet: null
     property variant activeWifiDropSheet: null
+    property variant activeImportSheet: null
+    property variant lastContentTab: null
     property alias filePicker: filePicker
     property alias navPane: navPane
     property alias recentTab: recentTab
     property alias shelfTab: shelfTab
     property alias highlightTab: highlightTab
     property alias browserTab: browserTab
-    property alias importTab: importTab
 
     property string pendingExternalPath: ""
-    property bool pendingOnboardingOpen: false
 
     function openSettings() {
-        settingsSheet.open();
+        if (!activeSettingsSheet) {
+            activeSettingsSheet = settingsSheetDef.createObject(rootTabbedPane);
+        }
+        if (activeSettingsSheet) {
+            activeSettingsSheet.open();
+        }
     }
 
     function showAbout() {
         if (!activeAboutSheet) {
             activeAboutSheet = aboutSheetDef.createObject(rootTabbedPane);
             activeAboutSheet.closed.connect(function() {
-                if (rootTabbedPane.pendingOnboardingOpen) {
-                    rootTabbedPane.pendingOnboardingOpen = false;
-                    rootTabbedPane.openOnboardingGuide();
-                }
                 if (activeAboutSheet) {
                     activeAboutSheet.destroy();
                     activeAboutSheet = null;
@@ -82,25 +82,6 @@ TabbedPane {
             });
         }
         activeAboutSheet.open();
-    }
-
-    function openOnboardingGuide() {
-        if ((activeAboutSheet && activeAboutSheet.opened) || settingsSheet.opened) {
-            pendingOnboardingOpen = true;
-            if (activeAboutSheet && activeAboutSheet.opened) activeAboutSheet.close();
-            if (settingsSheet.opened) settingsSheet.close();
-        } else {
-            if (!activeOnboardingSheet) {
-                activeOnboardingSheet = onboardingSheetDef.createObject(rootTabbedPane);
-                activeOnboardingSheet.closed.connect(function() {
-                    if (activeOnboardingSheet) {
-                        activeOnboardingSheet.destroy();
-                        activeOnboardingSheet = null;
-                    }
-                });
-            }
-            activeOnboardingSheet.openFromStart();
-        }
     }
 
     function openReadingStats() {
@@ -146,6 +127,30 @@ TabbedPane {
         activeOpdsSheet.open();
     }
 
+    function openImport() {
+        if (!activeImportSheet) {
+            activeImportSheet = importSheetDef.createObject(rootTabbedPane);
+            activeImportSheet.closed.connect(function() {
+                if (activeImportSheet) {
+                    activeImportSheet.destroy();
+                    activeImportSheet = null;
+                }
+            });
+        }
+        activeImportSheet.open();
+    }
+
+    function ensureTabLoaded(tab) {
+        if (!tab || tab.content) return;
+        if (tab === shelfTab) {
+            tab.content = libraryPageDef.createObject(shelfTab);
+        } else if (tab === highlightTab) {
+            tab.content = highlightPageDef.createObject(highlightTab);
+        } else if (tab === browserTab) {
+            tab.content = browserPageDef.createObject(browserTab);
+        }
+    }
+
     function promptExit() {
         exitConfirmDialog.show();
     }
@@ -154,8 +159,8 @@ TabbedPane {
         if (tabName === "stats" || tabName === "progress") {
             rootTabbedPane.openReadingStats();
         } else if (tabName === "home") {
-            if (navPane.count() > 1) {
-                if (navPane.top && typeof navPane.top.dismissOpeningBook === "function") {
+            if (navPane.count() > 1 && navPane.top && navPane.top !== recentPage) {
+                if (typeof navPane.top.dismissOpeningBook === "function") {
                     navPane.top.dismissOpeningBook();
                 } else {
                     navPane.pop();
@@ -165,14 +170,23 @@ TabbedPane {
         } else if (tabName === "reading" || tabName === "recent") {
             rootTabbedPane.activeTab = recentTab;
         } else if (tabName === "highlight" || tabName === "highlights" || tabName === "bookmark" || tabName === "bookmarks") {
+            ensureTabLoaded(highlightTab);
             rootTabbedPane.activeTab = highlightTab;
         } else if (tabName === "shelf" || tabName === "library") {
             bookManager.setMainViewMode("shelf");
+            ensureTabLoaded(shelfTab);
             rootTabbedPane.activeTab = shelfTab;
         } else if (tabName === "browser") {
+            bookManager.setMainViewMode("browser");
+            bookManager.refreshBrowserIfDirty();
+            ensureTabLoaded(browserTab);
             rootTabbedPane.activeTab = browserTab;
-        } else if (tabName === "import" || tabName === "wifi" || tabName === "opds") {
-            rootTabbedPane.activeTab = importTab;
+        } else if (tabName === "wifi") {
+            rootTabbedPane.openWifiDrop();
+        } else if (tabName === "opds") {
+            rootTabbedPane.openOpds();
+        } else if (tabName === "import") {
+            rootTabbedPane.openImport();
         }
         rootTabbedPane.resetSidebarState();
     }
@@ -184,27 +198,33 @@ TabbedPane {
         rootTabbedPane.activeTab = recentTab;
         rootTabbedPane.resetSidebarState();
 
-        if (navPane.count() > 1) {
+        if (navPane.count() > 1 && navPane.top && navPane.top !== recentPage) {
             if (bookManager.currentFilePath === filePath) {
                 console.log("[main.qml] Book is already currently open:", filePath);
                 return;
             }
             pendingExternalPath = filePath;
-            navPane.pop();
+            if (typeof navPane.top.dismissOpeningBook === "function") {
+                navPane.top.dismissOpeningBook();
+            } else {
+                navPane.pop();
+            }
             return;
         }
 
         bookManager.setIsLoadingBook(true);
         bookManager.startWatchdog(2500);
+        var tOpen0 = Date.now();
 
         if (bookManager.openBook(filePath)) {
-            var reader = readerDefinition.createObject();
+            var reader = readerDefinition.createObject(navPane);
             if (reader) {
                 reader.navPane = navPane;
                 navPane.push(reader);
                 if (typeof reader.initFocus === "function") {
                     reader.initFocus();
                 }
+                console.log("[Perf] openBookWithLoading ms:", Date.now() - tOpen0, "ext:", bookManager.currentFormat, "chapters:", bookManager.totalChapters);
                 bookManager.setIsLoadingBook(false);
                 bookManager.setIsReaderActive(true);
             } else {
@@ -231,6 +251,7 @@ TabbedPane {
 
     onCreationCompleted: {
         console.log("[main.qml] onCreationCompleted: connecting app signals");
+        lastContentTab = recentTab;
         app.openBookRequested.connect(rootTabbedPane.openBookWithLoading);
         app.switchToTabRequested.connect(rootTabbedPane.switchToTab);
         app.showAboutRequested.connect(rootTabbedPane.showAbout);
@@ -241,10 +262,6 @@ TabbedPane {
         app.openOpdsRequested.connect(rootTabbedPane.openOpds);
         app.promptExitRequested.connect(rootTabbedPane.promptExit);
         bookManager.promptExitRequested.connect(rootTabbedPane.promptExit);
-        bookManager.openOnboardingGuideRequested.connect(rootTabbedPane.openOnboardingGuide);
-        if (!bookManager.onboardingCompleted) {
-            openOnboardingGuide();
-        }
     }
 
     function openBookExternal(filePath) {
@@ -255,6 +272,13 @@ TabbedPane {
     onActiveTabChanged: {
         console.log("[main.qml] Active tab changed:", activeTab.title);
         rootTabbedPane.resetSidebarState();
+        if (activeTab === statsTab) {
+            restoreTabTimer.restart();
+            openReadingStats();
+            return;
+        }
+        lastContentTab = activeTab;
+        ensureTabLoaded(activeTab);
         if (activeTab === recentTab) {
             bookManager.refreshStats();
             var isReading = (navPane && navPane.count() > 1 && navPane.top !== recentPage);
@@ -263,9 +287,12 @@ TabbedPane {
             bookManager.setIsReaderActive(false);
             if (activeTab === shelfTab) {
                 bookManager.setMainViewMode("shelf");
+            } else if (activeTab === browserTab) {
+                bookManager.setMainViewMode("browser");
+                bookManager.refreshBrowserIfDirty();
             } else if (activeTab === highlightTab) {
-                if (highlightPage && highlightPage.reloadHighlights) {
-                    highlightPage.reloadHighlights();
+                if (highlightTab.content && typeof highlightTab.content.reloadHighlights === "function") {
+                    highlightTab.content.reloadHighlights();
                 }
             }
         }
@@ -287,6 +314,11 @@ TabbedPane {
             function openSettings() { rootTabbedPane.openSettings(); }
             function showAbout() { rootTabbedPane.showAbout(); }
             function openFilePicker() { rootTabbedPane.openFilePicker(); }
+            function openSidebar() {
+                rootTabbedPane.sidebarState = (rootTabbedPane.sidebarVisualState === SidebarVisualState.VisibleFull)
+                    ? SidebarState.Hidden
+                    : SidebarState.VisibleFull;
+            }
 
             RecentPage {
                 id: recentPage
@@ -305,16 +337,21 @@ TabbedPane {
             }
 
             onPopTransitionEnded: {
-                if (typeof page.cleanup === "function") {
-                    page.cleanup();
+                if (page && page !== recentPage) {
+                    if (typeof page.cleanup === "function") {
+                        page.cleanup();
+                    }
+                    bookManager.saveCurrentProgress();
+                    bookManager.setIsReaderActive(false);
+                    if (bookManager.isLandscape) {
+                        bookManager.setReaderLandscape(false);
+                    }
+                    bookManager.stopWatchdog();
+                    bookManager.setIsLoadingBook(false);
+                    page.destroy();
+                    bookManager.releaseReaderMemory();
+                    bookManager.refreshStats();
                 }
-                bookManager.saveCurrentProgress();
-                bookManager.setIsReaderActive(false);
-                bookManager.stopWatchdog();
-                bookManager.setIsLoadingBook(false);
-                page.destroy();
-                bookManager.releaseReaderMemory();
-                bookManager.refreshStats();
                 if (pendingExternalPath !== "") {
                     var nextPath = pendingExternalPath;
                     pendingExternalPath = "";
@@ -331,10 +368,6 @@ TabbedPane {
         id: shelfTab
         title: qsTr("Tủ Sách") + Retranslate.onLanguageChanged
         imageSource: "asset:///icons/ic_library.png"
-
-        LibraryPage {
-            id: libraryPage
-        }
     }
 
     // =========================================================================
@@ -344,10 +377,6 @@ TabbedPane {
         id: highlightTab
         title: qsTr("Ghi chú") + Retranslate.onLanguageChanged
         imageSource: "asset:///icons/ic_highlight.png"
-
-        HighlightPage {
-            id: highlightPage
-        }
     }
 
     // =========================================================================
@@ -357,29 +386,34 @@ TabbedPane {
         id: browserTab
         title: qsTr("Thư mục") + Retranslate.onLanguageChanged
         imageSource: "asset:///icons/ic_folder.png"
-
-        BrowserPage {
-            id: browserPage
-        }
     }
 
     // =========================================================================
-    // TAB 5: NHẬP SÁCH (IMPORT HUB: Wi-Fi Drop, OPDS, FilePicker, Scan)
+    // TAB 5: HÀNH ĐỘNG NHANH (Tiến độ)
     // =========================================================================
     Tab {
-        id: importTab
-        title: qsTr("Nhập sách") + Retranslate.onLanguageChanged
-        imageSource: "asset:///icons/ic_import.png"
-
-        ImportPage {
-            id: importPage
-        }
+        id: statsTab
+        title: qsTr("Tiến Độ") + Retranslate.onLanguageChanged
+        imageSource: "asset:///icons/ic_calendar.png"
+        Page { actionBarVisibility: ChromeVisibility.Hidden; Container { background: Color.create(bookManager.uiBg) } }
     }
 
     // =========================================================================
     // ATTACHED OBJECTS & DIALOGS
     // =========================================================================
     attachedObjects: [
+        Timer {
+            id: restoreTabTimer
+            interval: 1
+            repeat: false
+            onTriggered: {
+                if (rootTabbedPane.lastContentTab) {
+                    rootTabbedPane.activeTab = rootTabbedPane.lastContentTab;
+                } else {
+                    rootTabbedPane.activeTab = rootTabbedPane.recentTab;
+                }
+            }
+        },
         SystemToast {
             id: blockedToast
             position: SystemUiPosition.MiddleCenter
@@ -424,22 +458,13 @@ TabbedPane {
                 }
             }
         },
-        SettingsSheet {
-            id: settingsSheet
-            onClosed: {
-                if (rootTabbedPane.pendingOnboardingOpen) {
-                    rootTabbedPane.pendingOnboardingOpen = false;
-                    rootTabbedPane.openOnboardingGuide();
-                }
-            }
+        ComponentDefinition {
+            id: settingsSheetDef
+            source: "asset:///SettingsSheet.qml"
         },
         ComponentDefinition {
             id: aboutSheetDef
             source: "asset:///AboutSheet.qml"
-        },
-        ComponentDefinition {
-            id: onboardingSheetDef
-            source: "asset:///OnboardingGuideSheet.qml"
         },
         ComponentDefinition {
             id: readingStatsSheetDef
@@ -454,8 +479,24 @@ TabbedPane {
             source: "asset:///WiFiDropSheet.qml"
         },
         ComponentDefinition {
+            id: importSheetDef
+            source: "asset:///ImportSheet.qml"
+        },
+        ComponentDefinition {
             id: readerDefinition
             source: "asset:///ReaderPage.qml"
+        },
+        ComponentDefinition {
+            id: libraryPageDef
+            source: "asset:///LibraryPage.qml"
+        },
+        ComponentDefinition {
+            id: highlightPageDef
+            source: "asset:///HighlightPage.qml"
+        },
+        ComponentDefinition {
+            id: browserPageDef
+            source: "asset:///BrowserPage.qml"
         }
     ]
 }

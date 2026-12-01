@@ -10,6 +10,7 @@ Container {
     property bool isSearching: false
     property string filterQuery: ""
     property int displayCount: 0
+    property bool _modelDirty: true
     signal jumpToHighlightTriggered(string filePath, int chapterIndex, string highlightId)
     signal jumpToBookmarkTriggered(string filePath, int chapterIndex, string bookmarkId)
 
@@ -347,8 +348,11 @@ Container {
                                     verticalAlignment: VerticalAlignment.Fill
                                     background: ListItemData.itemType === "bookmark" ? Color.create("#D4A359") :
                                                 (ListItemData.color === "green" ? Color.create("#5FA876") :
-                                                (ListItemData.color === "blue" ? Color.create("#5B9BD5") :
-                                                (ListItemData.color === "pink" ? Color.create("#D6729B") : Color.create("#D9AB60"))))
+                                                (ListItemData.color === "blue" ? Color.create("#38BDF8") :
+                                                (ListItemData.color === "pink" ? Color.create("#F472B6") :
+                                                (ListItemData.color === "orange" ? Color.create("#FB923C") :
+                                                (ListItemData.color === "purple" ? Color.create("#C084FC") :
+                                                (ListItemData.color === "red" ? Color.create("#F87171") : Color.create("#FACC15")))))))
                                     rightMargin: bookManager.dp(12)
                                 }
 
@@ -583,28 +587,42 @@ Container {
         highlightDataModel.clear();
         highlightDataModel.append(items);
         highlightViewRoot.displayCount = items.length;
+        highlightViewRoot._modelDirty = false;
+    }
+
+    function markDirty() {
+        highlightViewRoot._modelDirty = true;
+        if (highlightViewRoot.visible) {
+            reloadModel();
+        }
+    }
+
+    function reloadIfDirty() {
+        if (highlightViewRoot._modelDirty) {
+            reloadModel();
+        }
     }
 
     function cleanup() {
         try {
             if (typeof bookManager !== "undefined" && bookManager) {
-                bookManager.highlightsChanged.disconnect(reloadModel);
-                bookManager.bookmarksChanged.disconnect(reloadModel);
-                bookManager.currentBookChanged.disconnect(reloadModel);
+                bookManager.highlightsChanged.disconnect(highlightViewRoot.markDirty);
+                bookManager.bookmarksChanged.disconnect(highlightViewRoot.markDirty);
+                bookManager.currentBookChanged.disconnect(highlightViewRoot.markDirty);
             }
         } catch (e) {}
     }
 
     onCreationCompleted: {
-        bookManager.highlightsChanged.connect(reloadModel);
-        bookManager.bookmarksChanged.connect(reloadModel);
-        bookManager.currentBookChanged.connect(reloadModel);
-        reloadModel();
+        bookManager.highlightsChanged.connect(highlightViewRoot.markDirty);
+        bookManager.bookmarksChanged.connect(highlightViewRoot.markDirty);
+        bookManager.currentBookChanged.connect(highlightViewRoot.markDirty);
+        reloadIfDirty();
     }
 
     onVisibleChanged: {
         if (visible) {
-            reloadModel();
+            reloadIfDirty();
         }
     }
 }

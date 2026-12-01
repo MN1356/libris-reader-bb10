@@ -5,6 +5,8 @@
 #include <QString>
 #include <QStringList>
 #include <QList>
+#include <QAtomicInt>
+#include <QVariantList>
 #include <bb/ImageData>
 #include <bb/cascades/Image>
 #include <QtGui/QImage>
@@ -37,6 +39,7 @@ public:
 
     QString extractCover(const QString &cacheDir);
     static QImage imageDataToQImage(const bb::ImageData &imgData, bool uninvert = false);
+    static bool readBasicPdfMetadata(const QString &filePath, QString &outTitle, QString &outAuthor);
 
     // Reading & Navigation
     void navigateToPage(int pageNumber);
@@ -49,16 +52,30 @@ public:
     QString currentText() const;
     bool hasText() const;
     QString pageText(int pageNumber);
+    QVariantList pageWordBoxes(int pageNumber);
+    int nearestWordIndex(int pageNumber, double nx, double ny);
+    QVariantMap buildSelection(int pageNumber, int idxA, int idxB);
+    bool ocrJobSnapshot(int pageNumber, QString &outFilePath, QString &outPassword, int &outRotDeg) const;
+    static QString executeStandaloneOcr(const QString &filePath, const QString &password, int pageNumber, int rotDeg,
+                                        bool *outSuccess = NULL, QVariantList *outWords = NULL,
+                                        const QAtomicInt *cancelled = NULL);
+    void storeOcrResult(const QString &expectedFilePath, int pageNumber, const QVariantList &words, const QString &fullText);
+    QString runPageOcr(int pageNumber, bool force = false, bool *outSuccess = NULL);
+    QStringList pageIllustrationPaths(int pageNumber, const QString &cacheDir);
+    bool hasOcrForPage(int pageNumber) const;
     bool hasEmbeddedOcr(int probeLimit = 5);
     int findNextTextPage(int startPage, int maxScanPages = 30);
 
     // Continuous stream rendering
-    void requestStreamPage(int pageNumber, int focusPage = -1);
+    void requestStreamPage(int pageNumber, int focusPage = -1, int knownWidth = 0);
     void setStreamPriorityPage(int focusPage);
-    bool hasStreamPage(int pageNumber, int generation = -1) const;
+    bool hasStreamPage(int pageNumber, int generation = -1, int minWidth = 0) const;
     bb::ImageData streamPageImageData(int pageNumber) const;
+    bb::ImageData takeStreamPageImageData(int pageNumber);
     void invalidateStreamCache();
     void storeStreamPage(int generation, int pageNumber, const bb::ImageData &img, const QString &pageText = QString());
+    bool tryCompressedCache(int generation, int pageNumber);
+    void storeCompressedPage(int generation, int pageNumber, const QByteArray &jpgData);
 
     // Display & Layout Controls
     void setScreenWidth(int width);

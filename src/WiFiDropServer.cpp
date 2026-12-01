@@ -21,42 +21,13 @@ static QString escapeWifiJson(const QString &s)
     return out;
 }
 
-static void streamFileToSocket(QTcpSocket *socket, QFile &file, const QString &downloadFileName)
-{
-    if (!socket || !file.isOpen()) return;
-    qint64 totalSize = file.size();
-    QString safeFn = downloadFileName;
-    safeFn.replace("\\", "_").replace("\"", "_").remove('\r').remove('\n');
-    QByteArray hdr = QString("HTTP/1.1 200 OK\r\n"
-                             "Content-Type: application/octet-stream\r\n"
-                             "Content-Disposition: attachment; filename=\"%1\"\r\n"
-                             "Content-Length: %2\r\n"
-                             "Access-Control-Allow-Origin: *\r\n"
-                             "Connection: close\r\n\r\n")
-                         .arg(safeFn).arg(totalSize).toUtf8();
-    socket->write(hdr);
-    static const qint64 CHUNK_SIZE = 65536;
-    char buf[65536];
-    while (!file.atEnd() && socket->state() == QAbstractSocket::ConnectedState) {
-        qint64 n = file.read(buf, CHUNK_SIZE);
-        if (n <= 0) break;
-        qint64 written = socket->write(buf, n);
-        if (written < 0) break;
-        if (socket->bytesToWrite() > 262144) {
-            if (!socket->waitForBytesWritten(5000)) {
-                break;
-            }
-        }
-    }
-    socket->flush();
-    socket->waitForBytesWritten(2000);
-}
-
 WiFiDropServer::WiFiDropServer(QObject *parent)
     : QObject(parent)
     , m_server(NULL)
     , m_port(8080)
     , m_running(false)
+    , m_failedPinAttempts(0)
+    , m_pinLockedUntilMs(0)
 {
     m_ipAddress = detectIpAddress();
 }
@@ -118,13 +89,44 @@ QString WiFiDropServer::accessPin() const
 
 bool WiFiDropServer::isAuthorizedRequest(const ClientContext *ctx) const
 {
+    return checkPinAuthorization(ctx, NULL);
+}
+
+bool WiFiDropServer::checkPinAuthorization(const ClientContext *ctx, bool *outLocked) const
+{
+    if (outLocked) *outLocked = false;
     if (m_accessPin.isEmpty() || !ctx) return false;
-    if (ctx->providedPin == m_accessPin) return true;
-    int qIdx = ctx->path.indexOf('?');
-    if (qIdx != -1) {
-        QUrl url = QUrl::fromEncoded(("http://localhost" + ctx->path).toUtf8());
-        if (url.queryItemValue("pin").trimmed() == m_accessPin) {
-            return true;
+
+    qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (m_pinLockedUntilMs > 0 && now < m_pinLockedUntilMs) {
+        if (outLocked) *outLocked = true;
+        return false;
+    }
+    if (m_pinLockedUntilMs > 0 && now >= m_pinLockedUntilMs) {
+        m_pinLockedUntilMs = 0;
+        m_failedPinAttempts = 0;
+    }
+
+    QString candidate = ctx->providedPin;
+    if (candidate.isEmpty()) {
+        int qIdx = ctx->path.indexOf('?');
+        if (qIdx != -1) {
+            QUrl url = QUrl::fromEncoded(("http://localhost" + ctx->path).toUtf8());
+            candidate = url.queryItemValue("pin").trimmed();
+        }
+    }
+
+    if (candidate == m_accessPin) {
+        m_failedPinAttempts = 0;
+        m_pinLockedUntilMs = 0;
+        return true;
+    }
+
+    if (!candidate.isEmpty()) {
+        m_failedPinAttempts++;
+        if (m_failedPinAttempts >= 5) {
+            m_pinLockedUntilMs = now + 30000; // 30s cooldown against brute-force
+            if (outLocked) *outLocked = true;
         }
     }
     return false;
@@ -168,8 +170,21 @@ bool WiFiDropServer::start()
         return false;
     }
 
-    qsrand(static_cast<uint>(QDateTime::currentMSecsSinceEpoch() & 0xFFFFFFFFu));
-    m_accessPin = QString("%1").arg(1000 + (qrand() % 9000));
+    quint32 randVal = 0;
+    bool gotRandom = false;
+    QFile urandom("/dev/urandom");
+    if (urandom.open(QIODevice::ReadOnly)) {
+        if (urandom.read(reinterpret_cast<char*>(&randVal), sizeof(randVal)) == sizeof(randVal)) {
+            gotRandom = true;
+        }
+        urandom.close();
+    }
+    if (!gotRandom) {
+        randVal = static_cast<quint32>(QDateTime::currentMSecsSinceEpoch() ^ reinterpret_cast<quintptr>(this));
+    }
+    m_accessPin = QString("%1").arg(100000 + (randVal % 900000));
+    m_failedPinAttempts = 0;
+    m_pinLockedUntilMs = 0;
     m_running = true;
     qDebug() << "[WiFiDropServer] Listening on" << serverUrl() << "(ip=" << m_ipAddress << "port=" << m_port << ")";
     emit accessPinChanged();
@@ -189,18 +204,7 @@ void WiFiDropServer::stop()
     for (int i = 0; i < sockets.size(); ++i) {
         QTcpSocket *sock = sockets.at(i);
         ClientContext *ctx = m_clients.take(sock);
-        if (ctx) {
-            if (ctx->state != ClientContext::STATE_DONE && ctx->file) {
-                QString partialPath = ctx->filePath;
-                if (ctx->file->isOpen()) ctx->file->close();
-                delete ctx->file;
-                ctx->file = NULL;
-                if (!partialPath.isEmpty() && QFile::exists(partialPath)) {
-                    QFile::remove(partialPath);
-                }
-            }
-            delete ctx;
-        }
+        delete ctx;
         sock->abort();
         sock->deleteLater();
     }
@@ -225,6 +229,7 @@ void WiFiDropServer::onNewConnection()
         m_clients.insert(socket, ctx);
 
         connect(socket, SIGNAL(readyRead()), this, SLOT(onClientReadyRead()));
+        connect(socket, SIGNAL(bytesWritten(qint64)), this, SLOT(onClientBytesWritten(qint64)));
         connect(socket, SIGNAL(disconnected()), this, SLOT(onClientDisconnected()));
         connect(socket, SIGNAL(error(QAbstractSocket::SocketError)), this, SLOT(onClientDisconnected()));
     }
@@ -236,10 +241,25 @@ void WiFiDropServer::onClientReadyRead()
     if (!socket || !m_clients.contains(socket)) return;
 
     ClientContext *ctx = m_clients.value(socket);
+    if (!ctx || ctx->state == ClientContext::STATE_SENDING_FILE || ctx->state == ClientContext::STATE_DONE) {
+        socket->readAll();
+        return;
+    }
     QByteArray incoming = socket->readAll();
     ctx->buffer.append(incoming);
 
     processClient(socket, ctx);
+}
+
+void WiFiDropServer::onClientBytesWritten(qint64 bytes)
+{
+    Q_UNUSED(bytes);
+    QTcpSocket *socket = qobject_cast<QTcpSocket*>(sender());
+    if (!socket || !m_clients.contains(socket)) return;
+
+    ClientContext *ctx = m_clients.value(socket);
+    if (!ctx || ctx->state != ClientContext::STATE_SENDING_FILE) return;
+    pumpAsyncFileChunk(socket, ctx);
 }
 
 void WiFiDropServer::onClientDisconnected()
@@ -249,20 +269,89 @@ void WiFiDropServer::onClientDisconnected()
 
     if (m_clients.contains(socket)) {
         ClientContext *ctx = m_clients.take(socket);
-        if (ctx) {
-            if (ctx->state != ClientContext::STATE_DONE && ctx->file) {
-                QString partialPath = ctx->filePath;
-                if (ctx->file->isOpen()) ctx->file->close();
-                delete ctx->file;
-                ctx->file = NULL;
-                if (!partialPath.isEmpty() && QFile::exists(partialPath)) {
-                    QFile::remove(partialPath);
-                }
-            }
-            delete ctx;
-        }
+        delete ctx;
     }
     socket->deleteLater();
+}
+
+void WiFiDropServer::startAsyncFileDownload(QTcpSocket *socket, ClientContext *ctx, const QString &filePath, const QString &downloadFileName)
+{
+    if (!socket || !ctx) return;
+    QFile *f = new QFile(filePath);
+    if (!f->open(QIODevice::ReadOnly)) {
+        delete f;
+        sendResponse(socket, 404, "Not Found", "text/plain", "File not found or unreadable");
+        finishClient(socket, ctx);
+        return;
+    }
+
+    qint64 totalSize = f->size();
+    QString safeFn = downloadFileName;
+    safeFn.replace("\\", "_").replace("\"", "_").remove('\r').remove('\n');
+
+    ctx->filePath = filePath;
+    ctx->file = f;
+    ctx->deleteFileOnAbort = false;
+    ctx->state = ClientContext::STATE_SENDING_FILE;
+
+    QByteArray hdr = QString("HTTP/1.1 200 OK\r\n"
+                             "Server: Libris-WiFiDrop/1.0\r\n"
+                             "Content-Type: application/octet-stream\r\n"
+                             "Content-Disposition: attachment; filename=\"%1\"\r\n"
+                             "Content-Length: %2\r\n"
+                             "Connection: close\r\n\r\n")
+                         .arg(safeFn).arg(totalSize).toUtf8();
+    socket->write(hdr);
+    pumpAsyncFileChunk(socket, ctx);
+}
+
+void WiFiDropServer::pumpAsyncFileChunk(QTcpSocket *socket, ClientContext *ctx)
+{
+    if (!socket || !ctx || ctx->state != ClientContext::STATE_SENDING_FILE) return;
+    if (socket->state() != QAbstractSocket::ConnectedState) {
+        finishClient(socket, ctx, true);
+        return;
+    }
+
+    static const qint64 CHUNK_SIZE = 65536;
+    char buf[65536];
+    while (ctx->file && !ctx->file->atEnd() && socket->bytesToWrite() < 131072) {
+        qint64 n = ctx->file->read(buf, CHUNK_SIZE);
+        if (n <= 0) break;
+        if (socket->write(buf, n) < 0) {
+            finishClient(socket, ctx, true);
+            return;
+        }
+    }
+
+    if (!ctx->file || (ctx->file->atEnd() && socket->bytesToWrite() == 0)) {
+        if (ctx->file) {
+            ctx->file->close();
+            delete ctx->file;
+            ctx->file = NULL;
+        }
+        finishClient(socket, ctx, true);
+    }
+}
+
+void WiFiDropServer::finishClient(QTcpSocket *socket, ClientContext *ctx, bool keepUploadedFile)
+{
+    if (ctx) {
+        if (!keepUploadedFile && ctx->file) {
+            QString partialPath = ctx->filePath;
+            if (ctx->file->isOpen()) ctx->file->close();
+            delete ctx->file;
+            ctx->file = NULL;
+            if (!partialPath.isEmpty() && QFile::exists(partialPath)) {
+                QFile::remove(partialPath);
+            }
+        }
+        // Mark DONE before disconnectFromHost() so synchronous disconnected() -> delete ctx cannot cause UAF.
+        ctx->state = ClientContext::STATE_DONE;
+    }
+    if (socket) {
+        socket->disconnectFromHost();
+    }
 }
 
 void WiFiDropServer::processClient(QTcpSocket *socket, ClientContext *ctx)
@@ -273,6 +362,7 @@ void WiFiDropServer::processClient(QTcpSocket *socket, ClientContext *ctx)
             static_cast<unsigned char>(ctx->buffer.at(0)) == 0x16 &&
             static_cast<unsigned char>(ctx->buffer.at(1)) == 0x03) {
             qDebug() << "[WiFiDropServer] Rejected TLS/HTTPS handshake on plain HTTP port" << m_port;
+            ctx->state = ClientContext::STATE_DONE;
             socket->abort();
             return;
         }
@@ -280,7 +370,7 @@ void WiFiDropServer::processClient(QTcpSocket *socket, ClientContext *ctx)
         if (headerEnd == -1) {
             if (ctx->buffer.size() > 16384) {
                 sendResponse(socket, 400, "Bad Request", "text/plain", "Header too large");
-                socket->disconnectFromHost();
+                finishClient(socket, ctx);
             }
             return;
         }
@@ -292,7 +382,7 @@ void WiFiDropServer::processClient(QTcpSocket *socket, ClientContext *ctx)
         QStringList lines = headerStr.split("\r\n");
         if (lines.isEmpty()) {
             sendResponse(socket, 400, "Bad Request", "text/plain", "Empty request");
-            socket->disconnectFromHost();
+            finishClient(socket, ctx);
             return;
         }
 
@@ -300,7 +390,7 @@ void WiFiDropServer::processClient(QTcpSocket *socket, ClientContext *ctx)
         QStringList reqParts = requestLine.split(" ");
         if (reqParts.size() < 2) {
             sendResponse(socket, 400, "Bad Request", "text/plain", "Malformed request line");
-            socket->disconnectFromHost();
+            finishClient(socket, ctx);
             return;
         }
 
@@ -340,15 +430,19 @@ void WiFiDropServer::processClient(QTcpSocket *socket, ClientContext *ctx)
         }
 
         if (ctx->method == "GET") {
+            bool pinLocked = false;
             if (routePath == "/" || routePath == "/index.html") {
                 sendResponse(socket, 200, "OK", "text/html; charset=utf-8", getHtmlPage().toUtf8());
             } else if (routePath == "/api/status") {
                 QString json = QString("{\"status\":\"running\",\"device\":\"BlackBerry 10\",\"ip\":\"%1\",\"port\":%2,\"uploaded\":%3,\"pinRequired\":true}")
                     .arg(escapeWifiJson(m_ipAddress)).arg(m_port).arg(m_uploadedFiles.size());
                 sendResponse(socket, 200, "OK", "application/json; charset=utf-8", json.toUtf8());
-            } else if (!isAuthorizedRequest(ctx)) {
-                sendResponse(socket, 401, "Unauthorized", "application/json; charset=utf-8",
-                             "{\"success\":false,\"error\":\"Invalid or missing PIN\"}");
+            } else if (!checkPinAuthorization(ctx, &pinLocked)) {
+                sendResponse(socket, pinLocked ? 429 : 401,
+                             pinLocked ? "Too Many Requests" : "Unauthorized",
+                             "application/json; charset=utf-8",
+                             pinLocked ? "{\"success\":false,\"error\":\"Too many failed PIN attempts. Wait 30s.\"}"
+                                       : "{\"success\":false,\"error\":\"Invalid or missing PIN\"}");
             } else if (routePath == "/api/auth") {
                 sendResponse(socket, 200, "OK", "application/json; charset=utf-8", "{\"authenticated\":true}");
             } else if (routePath == "/api/books") {
@@ -371,21 +465,19 @@ void WiFiDropServer::processClient(QTcpSocket *socket, ClientContext *ctx)
                 sendResponse(socket, 200, "OK", "application/json; charset=utf-8", out.toUtf8());
             } else if (routePath == "/api/backup") {
                 BookManager *bm = qobject_cast<BookManager*>(parent());
-                QString bPath = bm ? bm->createBackupArchive() : QString();
-                QFile bf(bPath);
-                if (!bPath.isEmpty() && bf.open(QIODevice::ReadOnly)) {
-                    streamFileToSocket(socket, bf, QFileInfo(bPath).fileName());
-                    bf.close();
+                QString bPath = bm ? bm->createBackupArchive(true) : QString();
+                if (!bPath.isEmpty() && QFile::exists(bPath)) {
+                    startAsyncFileDownload(socket, ctx, bPath, QFileInfo(bPath).fileName());
+                    return;
                 } else {
                     sendResponse(socket, 500, "Internal Server Error", "text/plain", "Backup creation failed");
                 }
             } else if (routePath == "/api/highlights.md") {
                 BookManager *bm = qobject_cast<BookManager*>(parent());
                 QString mdPath = bm ? bm->exportAllHighlightsToMarkdown() : QString();
-                QFile hf(mdPath);
-                if (!mdPath.isEmpty() && hf.open(QIODevice::ReadOnly)) {
-                    streamFileToSocket(socket, hf, "libris_highlights.md");
-                    hf.close();
+                if (!mdPath.isEmpty() && QFile::exists(mdPath)) {
+                    startAsyncFileDownload(socket, ctx, mdPath, "libris_highlights.md");
+                    return;
                 } else {
                     sendResponse(socket, 404, "Not Found", "text/plain", "No highlights available");
                 }
@@ -405,65 +497,91 @@ void WiFiDropServer::processClient(QTcpSocket *socket, ClientContext *ctx)
                 QUrl reqUrl = QUrl::fromEncoded(("http://localhost" + ctx->path).toUtf8());
                 QString reqPath = reqUrl.queryItemValue("path");
                 QString canon = QFileInfo(reqPath).canonicalFilePath();
-                bool allowed = !canon.isEmpty() && (
+                QString fnameLower = QFileInfo(canon).fileName().toLower();
+                bool isPrivateDataFile = fnameLower.startsWith("libris_userdata.") ||
+                                         fnameLower == "libris_highlights.json" ||
+                                         fnameLower == "libris_bookmarks.json" ||
+                                         fnameLower == "libris_vocab.json" ||
+                                         fnameLower == "library_books.dat" ||
+                                         fnameLower.endsWith(".librisbackup") ||
+                                         fnameLower.startsWith(".");
+                bool allowed = !canon.isEmpty() && !isPrivateDataFile && (
                     canon.startsWith("/accounts/1000/shared/books/") ||
                     canon.startsWith("/accounts/1000/shared/documents/") ||
-                    canon.startsWith("/accounts/1000/removable/sdcard/")
+                    canon.startsWith("/accounts/1000/shared/downloads/") ||
+                    canon.startsWith("/accounts/1000/removable/sdcard/") ||
+                    canon.startsWith("/accounts/1000/removable/sdcard2/")
                 );
-                QFile df(canon);
-                if (allowed && df.exists() && df.open(QIODevice::ReadOnly)) {
-                    streamFileToSocket(socket, df, QFileInfo(canon).fileName());
-                    df.close();
+                if (!allowed && !canon.isEmpty() && !isPrivateDataFile) {
+                    BookManager *bm = qobject_cast<BookManager*>(parent());
+                    if (bm) {
+                        const QStringList folders = bm->scanFolders();
+                        for (int f = 0; f < folders.size(); ++f) {
+                            QString rootCanon = QFileInfo(folders.at(f)).canonicalFilePath();
+                            if (!rootCanon.isEmpty()) {
+                                if (!rootCanon.endsWith('/')) rootCanon += '/';
+                                if (canon.startsWith(rootCanon)) {
+                                    allowed = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+                if (allowed && QFile::exists(canon)) {
+                    startAsyncFileDownload(socket, ctx, canon, QFileInfo(canon).fileName());
+                    return;
                 } else {
                     sendResponse(socket, 404, "Not Found", "text/plain", "File not found or restricted");
                 }
             } else {
                 sendResponse(socket, 404, "Not Found", "text/plain", "Not Found");
             }
-            socket->disconnectFromHost();
-            ctx->state = ClientContext::STATE_DONE;
+            finishClient(socket, ctx);
             return;
         } else if (ctx->method == "OPTIONS") {
             sendResponse(socket, 200, "OK", "text/plain", "");
-            socket->disconnectFromHost();
-            ctx->state = ClientContext::STATE_DONE;
+            finishClient(socket, ctx);
             return;
         } else if (ctx->method == "POST" && routePath == "/api/clip") {
-            if (!isAuthorizedRequest(ctx)) {
-                sendResponse(socket, 401, "Unauthorized", "application/json; charset=utf-8",
-                             "{\"success\":false,\"error\":\"Invalid or missing PIN\"}");
-                socket->disconnectFromHost();
-                ctx->state = ClientContext::STATE_DONE;
+            bool pinLocked = false;
+            if (!checkPinAuthorization(ctx, &pinLocked)) {
+                sendResponse(socket, pinLocked ? 429 : 401,
+                             pinLocked ? "Too Many Requests" : "Unauthorized",
+                             "application/json; charset=utf-8",
+                             pinLocked ? "{\"success\":false,\"error\":\"Too many failed PIN attempts. Wait 30s.\"}"
+                                       : "{\"success\":false,\"error\":\"Invalid or missing PIN\"}");
+                finishClient(socket, ctx);
                 return;
             }
             if (ctx->contentLength <= 0 || ctx->contentLength > 2 * 1024 * 1024) {
                 sendResponse(socket, 400, "Bad Request", "application/json; charset=utf-8",
                              "{\"success\":false,\"error\":\"Invalid clip size\"}");
-                socket->disconnectFromHost();
-                ctx->state = ClientContext::STATE_DONE;
+                finishClient(socket, ctx);
                 return;
             }
             ctx->state = ClientContext::STATE_CLIP_BODY;
         } else if (ctx->method == "POST" && routePath == "/upload") {
-            if (!isAuthorizedRequest(ctx)) {
-                sendResponse(socket, 401, "Unauthorized", "application/json; charset=utf-8",
-                             "{\"success\":false,\"error\":\"Invalid or missing PIN\"}");
-                socket->disconnectFromHost();
-                ctx->state = ClientContext::STATE_DONE;
+            bool pinLocked = false;
+            if (!checkPinAuthorization(ctx, &pinLocked)) {
+                sendResponse(socket, pinLocked ? 429 : 401,
+                             pinLocked ? "Too Many Requests" : "Unauthorized",
+                             "application/json; charset=utf-8",
+                             pinLocked ? "{\"success\":false,\"error\":\"Too many failed PIN attempts. Wait 30s.\"}"
+                                       : "{\"success\":false,\"error\":\"Invalid or missing PIN\"}");
+                finishClient(socket, ctx);
                 return;
             }
             if (ctx->boundary.isEmpty()) {
                 sendResponse(socket, 400, "Bad Request", "text/plain", "Missing multipart boundary");
-                socket->disconnectFromHost();
-                ctx->state = ClientContext::STATE_DONE;
+                finishClient(socket, ctx);
                 return;
             }
             ctx->endDelimiter = QByteArray("\r\n--") + ctx->boundary.toAscii();
             ctx->state = ClientContext::STATE_PART_HEADER;
         } else {
             sendResponse(socket, 405, "Method Not Allowed", "text/plain", "Method Not Allowed");
-            socket->disconnectFromHost();
-            ctx->state = ClientContext::STATE_DONE;
+            finishClient(socket, ctx);
             return;
         }
     }
@@ -473,8 +591,7 @@ void WiFiDropServer::processClient(QTcpSocket *socket, ClientContext *ctx)
         if (partHeaderEnd == -1) {
             if (ctx->buffer.size() > 16384) {
                 sendResponse(socket, 400, "Bad Request", "text/plain", "Multipart header too large");
-                socket->disconnectFromHost();
-                ctx->state = ClientContext::STATE_DONE;
+                finishClient(socket, ctx);
             }
             return;
         }
@@ -520,8 +637,7 @@ void WiFiDropServer::processClient(QTcpSocket *socket, ClientContext *ctx)
         if (!isBookExt) {
             sendResponse(socket, 400, "Bad Request", "application/json; charset=utf-8",
                          "{\"success\":false,\"error\":\"Unsupported eBook file format\"}");
-            socket->disconnectFromHost();
-            ctx->state = ClientContext::STATE_DONE;
+            finishClient(socket, ctx);
             return;
         }
 
@@ -546,13 +662,13 @@ void WiFiDropServer::processClient(QTcpSocket *socket, ClientContext *ctx)
         }
 
         ctx->filePath = finalPath;
+        ctx->deleteFileOnAbort = true;
         ctx->file = new QFile(finalPath);
         if (!ctx->file->open(QIODevice::WriteOnly)) {
             delete ctx->file;
             ctx->file = NULL;
             sendResponse(socket, 500, "Internal Server Error", "application/json", "{\"success\":false,\"error\":\"Cannot open file for writing\"}");
-            socket->disconnectFromHost();
-            ctx->state = ClientContext::STATE_DONE;
+            finishClient(socket, ctx);
             return;
         }
 
@@ -565,12 +681,9 @@ void WiFiDropServer::processClient(QTcpSocket *socket, ClientContext *ctx)
             if (delimPos > 0 && ctx->file) {
                 qint64 written = ctx->file->write(ctx->buffer.constData(), delimPos);
                 if (written != delimPos) {
-                    ctx->file->close();
-                    ctx->file->remove();
                     sendResponse(socket, 500, "Internal Server Error", "application/json; charset=utf-8",
                                  "{\"success\":false,\"error\":\"Disk write failed\"}");
-                    socket->disconnectFromHost();
-                    ctx->state = ClientContext::STATE_DONE;
+                    finishClient(socket, ctx, false);
                     return;
                 }
                 ctx->bytesWritten += written;
@@ -616,8 +729,7 @@ void WiFiDropServer::processClient(QTcpSocket *socket, ClientContext *ctx)
             QString respJson = QString("{\"success\":true,\"fileName\":\"%1\",\"size\":%2,\"path\":\"%3\"}")
                 .arg(escName, QString::number(totalSize), escPath);
             sendResponse(socket, 200, "OK", "application/json; charset=utf-8", respJson.toUtf8());
-            socket->flush();
-            socket->disconnectFromHost();
+            finishClient(socket, ctx, true);
             return;
         } else {
             int keepLen = ctx->endDelimiter.size() + 8;
@@ -626,12 +738,9 @@ void WiFiDropServer::processClient(QTcpSocket *socket, ClientContext *ctx)
                 if (ctx->file) {
                     qint64 written = ctx->file->write(ctx->buffer.constData(), writeLen);
                     if (written != writeLen) {
-                        ctx->file->close();
-                        ctx->file->remove();
                         sendResponse(socket, 500, "Internal Server Error", "application/json; charset=utf-8",
                                      "{\"success\":false,\"error\":\"Disk write failed\"}");
-                        socket->disconnectFromHost();
-                        ctx->state = ClientContext::STATE_DONE;
+                        finishClient(socket, ctx, false);
                         return;
                     }
                     ctx->bytesWritten += written;
@@ -646,14 +755,15 @@ void WiFiDropServer::processClient(QTcpSocket *socket, ClientContext *ctx)
             return;
         }
         QByteArray rawBody = ctx->buffer.left((int)ctx->contentLength);
-        ctx->state = ClientContext::STATE_DONE;
-        QUrl formUrl = QUrl::fromEncoded("http://localhost/?" + rawBody);
+        QByteArray formEncoded = rawBody;
+        formEncoded.replace('+', "%20");
+        QUrl formUrl = QUrl::fromEncoded("http://localhost/?" + formEncoded);
         QString clipTitle = formUrl.queryItemValue("title").trimmed();
         QString clipText = formUrl.queryItemValue("body").trimmed();
         if (clipTitle.isEmpty()) clipTitle = QString("Web Clip %1").arg(QDateTime::currentDateTime().toString("yyyy-MM-dd hh:mm"));
         if (clipText.isEmpty()) {
             sendResponse(socket, 400, "Bad Request", "application/json; charset=utf-8", "{\"success\":false,\"error\":\"Empty content\"}");
-            socket->disconnectFromHost();
+            finishClient(socket, ctx, true);
             return;
         }
         QString escTitle = clipTitle;
@@ -679,8 +789,7 @@ void WiFiDropServer::processClient(QTcpSocket *socket, ClientContext *ctx)
         } else {
             sendResponse(socket, 500, "Internal Server Error", "application/json; charset=utf-8", "{\"success\":false,\"error\":\"Cannot save clip\"}");
         }
-        socket->flush();
-        socket->disconnectFromHost();
+        finishClient(socket, ctx, true);
         return;
     }
 }
@@ -694,9 +803,6 @@ void WiFiDropServer::sendResponse(QTcpSocket *socket, int statusCode, const QStr
     resp.append("Server: Libris-WiFiDrop/1.0\r\n");
     resp.append(QString("Content-Type: %1\r\n").arg(contentType).toAscii());
     resp.append(QString("Content-Length: %1\r\n").arg(body.size()).toAscii());
-    resp.append("Access-Control-Allow-Origin: *\r\n");
-    resp.append("Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n");
-    resp.append("Access-Control-Allow-Headers: Content-Type, Content-Length, X-Libris-Pin\r\n");
     resp.append("Connection: close\r\n");
     resp.append("\r\n");
     if (!body.isEmpty()) {
@@ -1047,7 +1153,7 @@ QString WiFiDropServer::getHtmlPage() const
 "    <div style=\"font-size:18px;font-weight:700;margin-bottom:8px;\">__L_PIN_TITLE__</div>\n"
 "    <div style=\"font-size:13px;color:var(--text-muted);margin-bottom:20px;line-height:1.5;\">__L_PIN_SUB__</div>\n"
 "    <form id=\"pinForm\" onsubmit=\"submitPin(event);return false;\" style=\"display:flex;flex-direction:column;align-items:center;gap:14px;\">\n"
-"      <input id=\"pinGateInput\" type=\"password\" inputmode=\"numeric\" maxlength=\"8\" autocomplete=\"one-time-code\" placeholder=\"••••\" autofocus style=\"width:200px;padding:12px 14px;border-radius:12px;border:1.5px solid var(--card-border);background:rgba(128,128,128,0.12);color:var(--text);text-align:center;font-size:26px;font-weight:700;letter-spacing:10px;outline:none;\"/>\n"
+"      <input id=\"pinGateInput\" type=\"password\" inputmode=\"numeric\" maxlength=\"6\" autocomplete=\"one-time-code\" placeholder=\"••••••\" autofocus oninput=\"onPinGateInput()\" style=\"width:230px;padding:12px 14px;border-radius:12px;border:1.5px solid var(--card-border);background:rgba(128,128,128,0.12);color:var(--text);text-align:center;font-size:24px;font-weight:700;letter-spacing:6px;outline:none;\"/>\n"
 "      <button type=\"submit\" id=\"pinSubmitBtn\" class=\"btn-select\" style=\"min-width:160px;\">__L_PIN_BTN__</button>\n"
 "      <div id=\"pinGateErr\" style=\"min-height:18px;font-size:13px;color:var(--danger);font-weight:600;\"></div>\n"
 "    </form>\n"
@@ -1124,10 +1230,12 @@ QString WiFiDropServer::getHtmlPage() const
 "  errLoadBooks: '__L_ERR_LOAD_BOOKS__',\n"
 "  pinChecking: '__L_PIN_CHECKING__',\n"
 "  pinWrong: '__L_PIN_WRONG__',\n"
+"  pinLocked: '__L_PIN_LOCKED__',\n"
 "  pinExpired: '__L_PIN_EXPIRED__',\n"
 "  pinBtn: '__L_PIN_BTN__'\n"
 "};\n"
 "let activePin = sessionStorage.getItem('librisPin') || '';\n"
+"let pinCheckInFlight = false;\n"
 "function getPin() {\n"
 "  return activePin;\n"
 "}\n"
@@ -1154,16 +1262,20 @@ QString WiFiDropServer::getHtmlPage() const
 "  if (inp) { inp.value = ''; inp.focus(); }\n"
 "}\n"
 "function verifyAndUnlock(pin, silent) {\n"
-"  const cleanPin = (pin || '').trim();\n"
+"  const cleanPin = (pin || '').replace(/[^0-9]/g, '');\n"
 "  const err = document.getElementById('pinGateErr');\n"
 "  const btn = document.getElementById('pinSubmitBtn');\n"
-"  if (!cleanPin) {\n"
+"  if (!cleanPin || (!silent && cleanPin.length < 6)) {\n"
 "    if (!silent && err) err.textContent = I18N.pinWrong;\n"
 "    return;\n"
 "  }\n"
+"  if (pinCheckInFlight) return;\n"
+"  pinCheckInFlight = true;\n"
+"  if (!silent && err) err.textContent = '';\n"
 "  if (!silent && btn) { btn.disabled = true; btn.textContent = I18N.pinChecking; }\n"
 "  fetch('/api/auth', { headers: { 'X-Libris-Pin': cleanPin } })\n"
 "    .then(r => {\n"
+"      pinCheckInFlight = false;\n"
 "      if (btn) { btn.disabled = false; btn.textContent = I18N.pinBtn; }\n"
 "      if (r.ok) {\n"
 "        unlockApp(cleanPin);\n"
@@ -1171,16 +1283,28 @@ QString WiFiDropServer::getHtmlPage() const
 "        if (silent) {\n"
 "          lockToGate('');\n"
 "        } else {\n"
-"          if (err) err.textContent = I18N.pinWrong;\n"
+"          if (err) err.textContent = (r.status === 429) ? I18N.pinLocked : I18N.pinWrong;\n"
 "          const inp = document.getElementById('pinGateInput');\n"
-"          if (inp) { inp.focus(); inp.select(); }\n"
+"          if (inp) { inp.value = ''; inp.focus(); }\n"
 "        }\n"
 "      }\n"
 "    })\n"
 "    .catch(() => {\n"
+"      pinCheckInFlight = false;\n"
 "      if (btn) { btn.disabled = false; btn.textContent = I18N.pinBtn; }\n"
 "      if (!silent && err) err.textContent = I18N.errConn;\n"
 "    });\n"
+"}\n"
+"function onPinGateInput() {\n"
+"  const inp = document.getElementById('pinGateInput');\n"
+"  if (!inp) return;\n"
+"  const clean = (inp.value || '').replace(/[^0-9]/g, '').slice(0, 6);\n"
+"  if (inp.value !== clean) inp.value = clean;\n"
+"  const err = document.getElementById('pinGateErr');\n"
+"  if (err && clean.length < 6 && !pinCheckInFlight) err.textContent = '';\n"
+"  if (clean.length === 6 && !pinCheckInFlight) {\n"
+"    verifyAndUnlock(clean, false);\n"
+"  }\n"
 "}\n"
 "function submitPin(e) {\n"
 "  if (e) e.preventDefault();\n"
@@ -1441,10 +1565,11 @@ QString WiFiDropServer::getHtmlPage() const
         { "__L_DOWNLOAD__", "Tải về", "Download" },
         { "__L_ERR_LOAD_BOOKS__", "Không thể tải danh sách sách.", "Failed to load book list." },
         { "__L_PIN_TITLE__", "Nhập mã PIN truy cập Book Drop", "Enter Book Drop Access PIN" },
-        { "__L_PIN_SUB__", "Xem mã PIN 4 số đang hiển thị trên màn hình BlackBerry 10.", "Enter the 4-digit PIN displayed on your BlackBerry 10 screen." },
+        { "__L_PIN_SUB__", "Xem mã PIN 6 số đang hiển thị trên màn hình BlackBerry 10.", "Enter the 6-digit PIN displayed on your BlackBerry 10 screen." },
         { "__L_PIN_BTN__", "Mở khóa", "Unlock" },
         { "__L_PIN_CHECKING__", "Đang kiểm tra...", "Checking..." },
-        { "__L_PIN_WRONG__", "Sai mã PIN. Vui lòng kiểm tra lại trên điện thoại.", "Incorrect PIN. Please check your device screen." },
+        { "__L_PIN_WRONG__", "Sai mã PIN. Vui lòng nhập lại 6 số trên điện thoại.", "Incorrect PIN. Please re-enter the 6 digits." },
+        { "__L_PIN_LOCKED__", "Nhập sai quá nhiều lần. Vui lòng đợi 30 giây rồi thử lại.", "Too many wrong attempts. Wait 30s and try again." },
         { "__L_PIN_EXPIRED__", "Phiên PIN đã thay đổi hoặc hết hạn. Vui lòng nhập lại.", "PIN session changed or expired. Please unlock again." },
         { "__L_PIN_UNLOCKED__", "Đã xác thực PIN", "PIN unlocked" },
         { "__L_PIN_LOCK__", "Khóa lại", "Lock" }

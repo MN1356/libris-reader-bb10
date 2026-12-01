@@ -13,15 +13,17 @@ Container {
     property int maxValue: 60
     property int step: 2
     property bool showDivider: false
+    property bool compactLabel: false
     property bool ready: false
 
     signal valueSelected(int newValue)
 
     horizontalAlignment: HorizontalAlignment.Fill
+    background: bookManager.appTheme === "dark" ? Color.create("#000000") : Color.create("#FFFFFF")
     leftPadding: bookManager.dp(16)
     rightPadding: bookManager.dp(16)
-    topPadding: bookManager.dp(10)
-    bottomPadding: bookManager.dp(6)
+    topPadding: row.compactLabel ? bookManager.dp(7) : bookManager.dp(10)
+    bottomPadding: row.compactLabel ? bookManager.dp(4) : bookManager.dp(6)
 
     onCurrentValueChanged: {
         if (ready && Math.round(rangeSlider.value) !== currentValue) {
@@ -43,7 +45,7 @@ Container {
         Label {
             text: row.labelText
             verticalAlignment: VerticalAlignment.Center
-            textStyle.base: SystemDefaults.TextStyles.BodyText
+            textStyle.base: row.compactLabel ? SystemDefaults.TextStyles.SmallText : SystemDefaults.TextStyles.BodyText
             textStyle.color: Color.create(bookManager.uiInk)
             layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
         }
@@ -51,7 +53,7 @@ Container {
         Label {
             text: row.currentValue + row.unit
             verticalAlignment: VerticalAlignment.Center
-            textStyle.base: SystemDefaults.TextStyles.BodyText
+            textStyle.base: row.compactLabel ? SystemDefaults.TextStyles.SmallText : SystemDefaults.TextStyles.BodyText
             textStyle.fontWeight: FontWeight.W500
             textStyle.color: Color.create(bookManager.uiAccent)
             rightMargin: bookManager.dp(12)
@@ -60,8 +62,8 @@ Container {
         Button {
             text: "−"
             preferredWidth: bookManager.dp(44)
-            preferredHeight: bookManager.dp(38)
-            minHeight: bookManager.dp(38)
+            preferredHeight: row.compactLabel ? bookManager.dp(34) : bookManager.dp(38)
+            minHeight: row.compactLabel ? bookManager.dp(34) : bookManager.dp(38)
             verticalAlignment: VerticalAlignment.Center
             enabled: row.currentValue > row.minValue
             onClicked: {
@@ -72,8 +74,8 @@ Container {
         Button {
             text: "+"
             preferredWidth: bookManager.dp(44)
-            preferredHeight: bookManager.dp(38)
-            minHeight: bookManager.dp(38)
+            preferredHeight: row.compactLabel ? bookManager.dp(34) : bookManager.dp(38)
+            minHeight: row.compactLabel ? bookManager.dp(34) : bookManager.dp(38)
             leftMargin: bookManager.dp(6)
             verticalAlignment: VerticalAlignment.Center
             enabled: row.currentValue < row.maxValue
@@ -103,6 +105,6 @@ Container {
         topMargin: bookManager.dp(8)
         horizontalAlignment: HorizontalAlignment.Fill
         preferredHeight: 1
-        background: Color.create(bookManager.uiHairline)
+        background: Color.create(bookManager.appTheme === "dark" ? "#262626" : "#E0E0E0")
     }
 }

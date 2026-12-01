@@ -15,7 +15,7 @@ public:
     CbzParser();
     ~CbzParser();
 
-    bool open(const QString &filePath);
+    bool open(const QString &filePath, bool metadataOnly = false);
     void close();
     bool isOpen() const { return m_zipOpen; }
 

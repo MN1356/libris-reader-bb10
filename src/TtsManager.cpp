@@ -20,7 +20,7 @@ static void setupReplyBypass(QNetworkReply *reply)
     if (!reply) return;
     QSslConfiguration sslConfig = QSslConfiguration::defaultConfiguration();
     sslConfig.setProtocol(QSsl::AnyProtocol);
-    sslConfig.setPeerVerifyMode(QSslSocket::defaultCaCertificates().isEmpty() ? QSslSocket::VerifyNone : QSslSocket::VerifyPeer);
+    sslConfig.setPeerVerifyMode(QSslSocket::VerifyPeer);
     sslConfig.setSslOption(QSsl::SslOptionDisableServerNameIndication, false);
     reply->setSslConfiguration(sslConfig);
 }
@@ -29,7 +29,7 @@ static void setupReplyBypassReq(QNetworkRequest &req)
 {
     QSslConfiguration sslConfig = QSslConfiguration::defaultConfiguration();
     sslConfig.setProtocol(QSsl::AnyProtocol);
-    sslConfig.setPeerVerifyMode(QSslSocket::defaultCaCertificates().isEmpty() ? QSslSocket::VerifyNone : QSslSocket::VerifyPeer);
+    sslConfig.setPeerVerifyMode(QSslSocket::VerifyPeer);
     sslConfig.setSslOption(QSsl::SslOptionDisableServerNameIndication, false);
     req.setSslConfiguration(sslConfig);
 }
@@ -52,6 +52,11 @@ TtsManager::TtsManager(QObject *parent)
     , m_batchCacheReply(NULL)
     , m_downloadReply(NULL)
     , m_geminiTestReply(NULL)
+    , m_currentTlsWorker(NULL)
+    , m_prefetchTlsWorker(NULL)
+    , m_batchCacheTlsWorker(NULL)
+    , m_downloadTlsWorker(NULL)
+    , m_geminiTestTlsWorker(NULL)
     , m_rateLimitTimer(new QTimer(this))
     , m_prefetchTimer(new QTimer(this))
     , m_rateLimitRetryCount(0)
@@ -97,16 +102,36 @@ TtsManager::TtsManager(QObject *parent)
     , m_cachingIndex(0)
     , m_googleEndpointIndex(0)
     , m_espeakViRegion("vi")
+    , m_espeakEnRegion("en-us")
     , m_espeakVariant("std")
     , m_espeakSlot(0)
+    , m_espeakWorker(NULL)
+    , m_espeakGen(0)
 {
     QSettings settings("Libris", "Libris");
+    QString customRules = settings.value("tts/pronunciationRules").toString();
+    if (!customRules.isEmpty()) {
+        QStringList lines = customRules.split('\n', QString::SkipEmptyParts);
+        for (int i = 0; i < lines.size(); ++i) {
+            int eq = lines[i].indexOf('=');
+            if (eq > 0) {
+                QString from = lines[i].left(eq).trimmed();
+                QString to = lines[i].mid(eq + 1).trimmed();
+                if (!from.isEmpty()) {
+                    m_pronunciationRules.append(qMakePair(from, to));
+                }
+            }
+        }
+    }
     m_language = settings.value("reader/ttsLanguage", "auto").toString();
     m_ttsProvider = settings.value("reader/ttsProvider", "google").toString();
     if (m_ttsProvider != "google" && m_ttsProvider != "gemini" && m_ttsProvider != "espeak") {
         m_ttsProvider = "google";
     }
     m_espeakViRegion = settings.value("reader/espeakViRegion", "vi").toString();
+    QString defaultEnRegion = (m_language == "en-GB") ? "en-gb-x-rp" : ((m_language == "en") ? "en" : "en-us");
+    QString savedEnRegion = settings.value("reader/espeakEnRegion", defaultEnRegion).toString();
+    m_espeakEnRegion = (savedEnRegion == "en-gb-x-rp" || savedEnRegion == "en") ? savedEnRegion : QString("en-us");
     m_espeakVariant = settings.value("reader/espeakVariant", "std").toString();
     if (!settings.value("reader/espeakVariantV2", false).toBool()) {
         m_espeakVariant = "std";
@@ -146,7 +171,7 @@ TtsManager::TtsManager(QObject *parent)
         settings.setValue("reader/ttsUrlFixV3", true);
     }
 
-    EspeakEngine::instance().ensureInitialized();
+    // EspeakEngine initializes lazily on first offline TTS synthesis to keep cold startup fast.
 
     connect(m_player, SIGNAL(playbackCompleted()), this, SLOT(onPlaybackCompleted()));
     connect(m_player, SIGNAL(mediaStateChanged(bb::multimedia::MediaState::Type)),
@@ -169,6 +194,7 @@ TtsManager::~TtsManager()
     cancelSleepTimer();
     stop();
     cancelGeminiTest();
+    cancelTransfers(true, true);
 }
 
 bool TtsManager::isActive() const
@@ -285,6 +311,19 @@ void TtsManager::setLanguage(const QString &lang)
         m_language = lang;
         QSettings settings("Libris", "Libris");
         settings.setValue("reader/ttsLanguage", m_language);
+        if (m_language == "en-GB") {
+            m_espeakEnRegion = "en-gb-x-rp";
+            settings.setValue("reader/espeakEnRegion", m_espeakEnRegion);
+            emit espeakChanged();
+        } else if (m_language == "en-US") {
+            m_espeakEnRegion = "en-us";
+            settings.setValue("reader/espeakEnRegion", m_espeakEnRegion);
+            emit espeakChanged();
+        } else if (m_language == "en") {
+            m_espeakEnRegion = "en";
+            settings.setValue("reader/espeakEnRegion", m_espeakEnRegion);
+            emit espeakChanged();
+        }
         emit languageChanged(m_language);
         if (m_playing) {
             playCurrentSentence();
@@ -727,6 +766,17 @@ void TtsManager::setEspeakViRegion(const QString &r)
     emit ttsVoiceChanged(m_ttsVoice);
 }
 
+void TtsManager::setEspeakEnRegion(const QString &r)
+{
+    QString v = (r == "en-gb-x-rp" || r == "en") ? r : QString("en-us");
+    if (v == m_espeakEnRegion) return;
+    m_espeakEnRegion = v;
+    QSettings s("Libris", "Libris");
+    s.setValue("reader/espeakEnRegion", v);
+    emit espeakChanged();
+    emit ttsVoiceChanged(m_ttsVoice);
+}
+
 void TtsManager::setEspeakVariant(const QString &v)
 {
     if (v.isEmpty() || v == m_espeakVariant) return;
@@ -740,36 +790,36 @@ void TtsManager::setEspeakVariant(const QString &v)
 QString TtsManager::resolveEspeakVoiceSpec(const QString &effLang) const
 {
     QString l = effLang;
-    QString v = m_espeakVariant;
-    if (v == "std") {
-        if (l.startsWith("vi")) return m_espeakViRegion;
-        if (l == "en-GB") return "en-gb-x-rp";
-        if (l.startsWith("en")) return "en-us";
-        if (l.startsWith("fr")) return "fr";
-        if (l == "es-US") return "es-419";
-        if (l.startsWith("es")) return "es";
-        if (l.startsWith("de")) return "de";
-        if (l == "zh-HK") return "yue";
-        if (l.startsWith("zh")) return "cmn";
-        if (l.startsWith("ja")) return "ja";
-        if (l.startsWith("ko")) return "ko";
-        return "en-us";
-    }
-    if (l.startsWith("vi")) return m_espeakViRegion + "+" + v;
-    if (l == "en-GB") return "en-gb-x-rp+" + v;
-    if (l.startsWith("en")) return "en-us+" + v;
-    if (l.startsWith("fr")) return "fr+" + v;
-    if (l == "es-US") return "es-419+" + v;
-    if (l.startsWith("es")) return "es+" + v;
-    if (l.startsWith("de")) return "de+" + v;
-    if (l == "zh-HK") return "yue+" + v;
-    if (l.startsWith("zh")) return "cmn+" + v;
-    if (l.startsWith("ja")) return "ja+" + v;
-    if (l.startsWith("ko")) return "ko+" + v;
-    return "en-us+" + v;
+    QString base = "en-us";
+    if (l.startsWith("vi")) base = m_espeakViRegion;
+    else if (l.startsWith("en")) base = m_espeakEnRegion;
+    else if (l.startsWith("fr")) base = "fr";
+    else if (l == "es-US") base = "es-419";
+    else if (l.startsWith("es")) base = "es";
+    else if (l.startsWith("de")) base = "de";
+    else if (l == "zh-HK") base = "yue";
+    else if (l.startsWith("zh")) base = "cmn";
+    else if (l.startsWith("ja")) base = "ja";
+    else if (l.startsWith("ko")) base = "ko";
+
+    return (m_espeakVariant == "std") ? base : (base + "+" + m_espeakVariant);
 }
 
-static QString normalizeTextForTts(const QString &text, const QString &lang)
+void EspeakSynthWorker::run()
+{
+    QTime synthT;
+    synthT.start();
+    QString err;
+    bool ok = EspeakEngine::instance().synthesizeToWav(m_spokenText, m_voiceSpec, m_rate, m_pitch, m_wavPath, &err);
+    if (ok) {
+        qDebug() << "[TtsManager] eSpeak synth ms=" << synthT.elapsed() << "chars=" << m_spokenText.length();
+    } else {
+        qDebug() << "[TtsManager] eSpeak failed:" << err;
+    }
+    emit synthFinished(m_gen, m_index, ok, m_wavPath, err);
+}
+
+QString TtsManager::normalizeTextForTts(const QString &text, const QString &lang) const
 {
     QString out = text;
     if (lang.startsWith("vi", Qt::CaseInsensitive)) {
@@ -781,46 +831,104 @@ static QString normalizeTextForTts(const QString &text, const QString &lang)
         out.replace("ThS.", QString::fromUtf8("Thạc sĩ "), Qt::CaseSensitive);
         out.replace("BS.", QString::fromUtf8("Bác sĩ "), Qt::CaseSensitive);
     }
-    QSettings settings("Libris", "Libris");
-    QString customRules = settings.value("tts/pronunciationRules").toString();
-    if (!customRules.isEmpty()) {
-        QStringList lines = customRules.split('\n', QString::SkipEmptyParts);
-        for (int i = 0; i < lines.size(); ++i) {
-            int eq = lines[i].indexOf('=');
-            if (eq > 0) {
-                QString from = lines[i].left(eq).trimmed();
-                QString to = lines[i].mid(eq + 1).trimmed();
-                if (!from.isEmpty()) out.replace(from, to);
-            }
-        }
+    for (int i = 0; i < m_pronunciationRules.size(); ++i) {
+        out.replace(m_pronunciationRules[i].first, m_pronunciationRules[i].second);
     }
     return out;
+}
+
+static bool isValidAudioPayload(const QByteArray &data)
+{
+    if (data.size() <= 200) return false;
+    QByteArray head = data.left(32).trimmed();
+    if (head.startsWith('<') || head.startsWith('{') || head.startsWith('[')) {
+        return false;
+    }
+    return true;
+}
+
+bool TtsManager::playLocalAudioFile(const QString &path, double playbackSpeed)
+{
+    QFileInfo fi(path);
+    if (!fi.exists() || fi.size() <= 44) {
+        qWarning() << "[TtsManager] Skipping invalid/empty audio file:" << path;
+        return false;
+    }
+    m_player->stop();
+    m_player->reset();
+    bb::multimedia::MediaError::Type srcErr = m_player->setSourceUrl(QUrl::fromLocalFile(fi.absoluteFilePath()));
+    if (srcErr != bb::multimedia::MediaError::None) {
+        qWarning() << "[TtsManager] MediaPlayer::setSourceUrl error=" << srcErr << "path=" << path;
+        return false;
+    }
+    m_player->setSpeed(playbackSpeed);
+    applyPitchToPlayer();
+    m_player->play();
+    return true;
+}
+
+void TtsManager::retireEspeakWorker(bool waitOnShutdown)
+{
+    ++m_espeakGen;
+    if (!m_espeakWorker) return;
+    EspeakSynthWorker *w = m_espeakWorker;
+    m_espeakWorker = NULL;
+    w->disconnect(this);
+    if (waitOnShutdown) {
+        w->wait(3000);
+        delete w;
+    } else {
+        connect(w, SIGNAL(finished()), w, SLOT(deleteLater()));
+        if (!w->isRunning()) {
+            w->deleteLater();
+        }
+    }
 }
 
 bool TtsManager::playSentenceWithEspeak(int index, const QString &effLang)
 {
     if (index < 0 || index >= m_sentences.size()) return false;
+    retireEspeakWorker(false);
+
     int rate = qBound(90, qRound(190.0 * m_speed), 340);
     int pitch = qBound(25, qRound(50.0 * m_pitch), 82);
     QString wav = m_cacheDir + QString("/espeak_slot_%1.wav").arg(m_espeakSlot++ % 2);
-    QString err;
-    QTime synthT; synthT.start();
     QString spokenText = normalizeTextForTts(m_sentences[index], effLang);
-    if (!EspeakEngine::instance().synthesizeToWav(spokenText, resolveEspeakVoiceSpec(effLang), rate, pitch, wav, &err)) {
-        qDebug() << "[TtsManager] eSpeak failed:" << err;
-        return false;
+    QString voiceSpec = resolveEspeakVoiceSpec(effLang);
+
+    m_loading = true;
+    emit loadingChanged(true);
+
+    m_espeakWorker = new EspeakSynthWorker(m_espeakGen, index, spokenText, voiceSpec, rate, pitch, wav, 0);
+    connect(m_espeakWorker, SIGNAL(synthFinished(int,int,bool,QString,QString)),
+            this, SLOT(onEspeakSynthFinished(int,int,bool,QString,QString)));
+    m_espeakWorker->start();
+    return true;
+}
+
+void TtsManager::onEspeakSynthFinished(int gen, int index, bool ok, const QString &wavPath, const QString &err)
+{
+    Q_UNUSED(err);
+    EspeakSynthWorker *worker = qobject_cast<EspeakSynthWorker*>(sender());
+    if (worker == m_espeakWorker) {
+        m_espeakWorker = NULL;
     }
-    qDebug() << "[TtsManager] eSpeak synth ms=" << synthT.elapsed() << "chars=" << m_sentences[index].length();
+    if (worker) {
+        worker->deleteLater();
+    }
+    if (gen != m_espeakGen || !m_active || index != m_currentIndex) {
+        return;
+    }
     m_loading = false;
     emit loadingChanged(false);
-    m_player->stop();
-    m_player->setSourceUrl(QUrl::fromLocalFile(wav));
-    m_player->setSpeed(1.0);
-    applyPitchToPlayer();
-    m_player->play();
+    if (!ok || !playLocalAudioFile(wavPath, 1.0)) {
+        m_playing = false;
+        emit playingChanged(false);
+        emit errorOccurred(QString::fromUtf8("Không thể đọc bằng eSpeak-NG ngoại tuyến."));
+        return;
+    }
     m_playing = true;
     emit playingChanged(true);
-    return true;
 }
 
 void TtsManager::testVoice(const QString &sampleText)
@@ -1214,25 +1322,39 @@ void TtsManager::play()
     }
 }
 
+static void retireNamReply(QNetworkReply *&reply, QObject *receiver)
+{
+    if (!reply) return;
+    QNetworkReply *_dying = reply;
+    reply = NULL;
+    _dying->disconnect(receiver);
+    _dying->abort();
+    _dying->deleteLater();
+}
+
+void TtsManager::cancelTransfers(bool includeBackground, bool waitOnShutdown)
+{
+    retireEspeakWorker(waitOnShutdown);
+    retireNamReply(m_currentReply, this);
+    retireTlsWorker(m_currentTlsWorker, this, waitOnShutdown);
+    retireNamReply(m_downloadReply, this);
+    retireTlsWorker(m_downloadTlsWorker, this, waitOnShutdown);
+    if (includeBackground) {
+        retireNamReply(m_prefetchReply, this);
+        retireTlsWorker(m_prefetchTlsWorker, this, waitOnShutdown);
+        retireNamReply(m_batchCacheReply, this);
+        retireTlsWorker(m_batchCacheTlsWorker, this, waitOnShutdown);
+        retireNamReply(m_geminiTestReply, this);
+        retireTlsWorker(m_geminiTestTlsWorker, this, waitOnShutdown);
+    }
+}
+
 void TtsManager::pause()
 {
     if (m_rateLimitTimer && m_rateLimitTimer->isActive()) {
         m_rateLimitTimer->stop();
     }
-    if (m_currentReply) {
-        QNetworkReply *_dying = m_currentReply;
-        m_currentReply = NULL;
-        _dying->disconnect(this);
-        _dying->abort();
-        _dying->deleteLater();
-    }
-    if (m_downloadReply) {
-        QNetworkReply *_dying = m_downloadReply;
-        m_downloadReply = NULL;
-        _dying->disconnect(this);
-        _dying->abort();
-        _dying->deleteLater();
-    }
+    cancelTransfers(false);
     if (m_player->mediaState() == bb::multimedia::MediaState::Started) {
         m_player->pause();
     }
@@ -1265,42 +1387,11 @@ void TtsManager::stop()
     }
     m_rateLimitRetryCount = 0;
 
-    if (m_currentReply) {
-        {
-            QNetworkReply *_dying = m_currentReply;
-            m_currentReply = NULL;
-            _dying->disconnect(this);
-            _dying->abort();
-            _dying->deleteLater();
-        }
-    }
-    if (m_prefetchReply) {
-        {
-            QNetworkReply *_dying = m_prefetchReply;
-            m_prefetchReply = NULL;
-            _dying->disconnect(this);
-            _dying->abort();
-            _dying->deleteLater();
-        }
-    }
-    if (m_batchCacheReply) {
-        {
-            QNetworkReply *_dying = m_batchCacheReply;
-            m_batchCacheReply = NULL;
-            _dying->disconnect(this);
-            _dying->abort();
-            _dying->deleteLater();
-        }
-    }
-    if (m_downloadReply) {
-        {
-            QNetworkReply *_dying = m_downloadReply;
-            m_downloadReply = NULL;
-            _dying->disconnect(this);
-            _dying->abort();
-            _dying->deleteLater();
-        }
-    }
+    cancelTransfers(false);
+    retireNamReply(m_prefetchReply, this);
+    retireTlsWorker(m_prefetchTlsWorker, this, false);
+    retireNamReply(m_batchCacheReply, this);
+    retireTlsWorker(m_batchCacheTlsWorker, this, false);
 
     m_player->stop();
     m_playing = false;
@@ -1524,21 +1615,22 @@ static bool parseGeminiAudioResponse(const QByteArray &jsonBytes, QByteArray &ou
     return true;
 }
 
-QNetworkReply* TtsManager::sendProviderRequest(const QString &text, const QString &lang, int index, const QString &mode, int googleEndpointIdx)
+bool TtsManager::dispatchProviderRequest(const QString &text, const QString &lang, int index, const QString &mode,
+                                         QNetworkReply *&outReply, TlsHttpWorker *&outWorker,
+                                         const char *replySlot, const char *tlsSlot, int googleEndpointIdx)
 {
+    retireNamReply(outReply, this);
+    retireTlsWorker(outWorker, this, false);
+
     if (m_ttsProvider == "gemini") {
         if (m_geminiApiKey.trimmed().isEmpty()) {
             emit errorOccurred(QString::fromUtf8("Vui lòng nhập Gemini API Key trong Cài đặt Giọng đọc (lấy miễn phí tại aistudio.google.com)."));
-            return NULL;
+            return false;
         }
 
         QString model = normalizeGeminiTtsModel(m_geminiModel);
-        QUrl url(QString("https://generativelanguage.googleapis.com/v1beta/models/%1:generateContent?key=%2")
-                 .arg(model, m_geminiApiKey.trimmed()));
-
-        QNetworkRequest req(url);
-        setupReplyBypassReq(req);
-        req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+        QString urlStr = QString("https://generativelanguage.googleapis.com/v1beta/models/%1:generateContent?key=%2")
+                             .arg(model, m_geminiApiKey.trimmed());
 
         QString voice = m_geminiVoice.trimmed().isEmpty() ? "Puck" : m_geminiVoice.trimmed();
         QString styleKey = m_geminiStyle.trimmed().toLower();
@@ -1559,33 +1651,59 @@ QNetworkReply* TtsManager::sendProviderRequest(const QString &text, const QStrin
             "\"generationConfig\":{\"responseModalities\":[\"AUDIO\"],\"speechConfig\":{\"voiceConfig\":{\"prebuiltVoiceConfig\":{\"voiceName\":\"%2\"}}}}}"
         ).arg(escapedPromptText, voice);
 
-        QNetworkReply *reply = m_nam->post(req, jsonBody.toUtf8());
-        setupReplyBypass(reply);
-        reply->setProperty("index", index);
-        reply->setProperty("lang", lang);
-        reply->setProperty("provider", "gemini");
-        reply->setProperty("mode", mode);
-        return reply;
-    } else {
-        // google (auto-failover across 8 fallback endpoints)
-        int epIdx = (googleEndpointIdx >= 0) ? googleEndpointIdx : m_googleEndpointIndex;
-        epIdx = qBound(0, epIdx, s_googleEndpointCount - 1);
-        QUrl url = buildGoogleTtsUrl(text, lang, epIdx);
-        QNetworkRequest req = buildTtsRequest(url);
-        QNetworkReply *reply = m_nam->get(req);
-        setupReplyBypass(reply);
-        reply->setProperty("index", index);
-        reply->setProperty("lang", lang);
-        reply->setProperty("provider", "google");
-        reply->setProperty("googleEndpointIdx", epIdx);
-        reply->setProperty("mode", mode);
-        return reply;
+        TlsHttpWorker *worker = new TlsHttpWorker(urlStr, "application/json", QString(), this);
+        worker->setPostData(jsonBody.toUtf8(), "application/json");
+        worker->setProperty("index", index);
+        worker->setProperty("lang", lang);
+        worker->setProperty("provider", "gemini");
+        worker->setProperty("googleEndpointIdx", -1);
+        worker->setProperty("mode", mode);
+        connect(worker, SIGNAL(requestFinished(bool,int,QByteArray,QString)), this, tlsSlot);
+        outWorker = worker;
+        worker->start();
+        return true;
     }
+
+    int epIdx = (googleEndpointIdx >= 0) ? googleEndpointIdx : m_googleEndpointIndex;
+    epIdx = qBound(0, epIdx, s_googleEndpointCount - 1);
+    QUrl url = buildGoogleTtsUrl(text, lang, epIdx);
+    if (url.scheme().compare("https", Qt::CaseInsensitive) == 0) {
+        TlsHttpWorker *worker = new TlsHttpWorker(QString::fromUtf8(url.toEncoded()), "*/*", QString(), this);
+        worker->setUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+        worker->addHeader("Referer", "http://translate.google.com/");
+        worker->setProperty("index", index);
+        worker->setProperty("lang", lang);
+        worker->setProperty("provider", "google");
+        worker->setProperty("googleEndpointIdx", epIdx);
+        worker->setProperty("mode", mode);
+        connect(worker, SIGNAL(requestFinished(bool,int,QByteArray,QString)), this, tlsSlot);
+        outWorker = worker;
+        worker->start();
+        return true;
+    }
+
+    QNetworkRequest req = buildTtsRequest(url);
+    QNetworkReply *reply = m_nam->get(req);
+    setupReplyBypass(reply);
+    reply->setProperty("index", index);
+    reply->setProperty("lang", lang);
+    reply->setProperty("provider", "google");
+    reply->setProperty("googleEndpointIdx", epIdx);
+    reply->setProperty("mode", mode);
+    connect(reply, SIGNAL(finished()), this, replySlot);
+    outReply = reply;
+    return true;
+}
+
+QNetworkReply* TtsManager::sendProviderRequest(const QString &text, const QString &lang, int index, const QString &mode, int googleEndpointIdx)
+{
+    Q_UNUSED(text); Q_UNUSED(lang); Q_UNUSED(index); Q_UNUSED(mode); Q_UNUSED(googleEndpointIdx);
+    return NULL;
 }
 
 void TtsManager::handleAudioData(int index, const QString &lang, const QString &mode, const QByteArray &data)
 {
-    if (data.size() > 200) {
+    if (isValidAudioPayload(data)) {
         QString path = getCacheFilePath(index, lang);
         if (data.size() >= 4 && memcmp(data.constData(), "RIFF", 4) == 0 && path.endsWith(".mp3")) {
             path = path.left(path.length() - 4) + ".wav";
@@ -1604,11 +1722,12 @@ void TtsManager::handleAudioData(int index, const QString &lang, const QString &
             m_loading = false;
             emit loadingChanged(false);
 
-            m_player->stop();
-            m_player->setSourceUrl(QUrl::fromLocalFile(path));
-            m_player->setSpeed(m_speed);
-            applyPitchToPlayer();
-            m_player->play();
+            if (!playLocalAudioFile(path, m_speed)) {
+                m_playing = false;
+                emit playingChanged(false);
+                emit errorOccurred(QString::fromUtf8("Không thể phát tệp âm thanh vừa tải."));
+                return;
+            }
 
             m_playing = true;
             emit playingChanged(true);
@@ -1636,14 +1755,19 @@ void TtsManager::handleAudioData(int index, const QString &lang, const QString &
 
 void TtsManager::downloadAudioUrl(const QUrl &url, int index, const QString &lang, const QString &mode)
 {
-    if (m_downloadReply) {
-        {
-            QNetworkReply *_dying = m_downloadReply;
-            m_downloadReply = NULL;
-            _dying->disconnect(this);
-            _dying->abort();
-            _dying->deleteLater();
-        }
+    retireNamReply(m_downloadReply, this);
+    retireTlsWorker(m_downloadTlsWorker, this, false);
+
+    if (url.scheme().compare("https", Qt::CaseInsensitive) == 0) {
+        m_downloadTlsWorker = new TlsHttpWorker(QString::fromUtf8(url.toEncoded()), "*/*", QString(), this);
+        m_downloadTlsWorker->setUserAgent("Mozilla/5.0 Libris/1.0 (BlackBerry 10)");
+        m_downloadTlsWorker->setProperty("index", index);
+        m_downloadTlsWorker->setProperty("lang", lang);
+        m_downloadTlsWorker->setProperty("mode", mode);
+        connect(m_downloadTlsWorker, SIGNAL(requestFinished(bool,int,QByteArray,QString)),
+                this, SLOT(onDownloadTlsFinished(bool,int,QByteArray,QString)));
+        m_downloadTlsWorker->start();
+        return;
     }
 
     QNetworkRequest req(url);
@@ -1656,6 +1780,35 @@ void TtsManager::downloadAudioUrl(const QUrl &url, int index, const QString &lan
     m_downloadReply->setProperty("lang", lang);
     m_downloadReply->setProperty("mode", mode);
     connect(m_downloadReply, SIGNAL(finished()), this, SLOT(onDownloadReplyFinished()));
+}
+
+void TtsManager::onDownloadTlsFinished(bool ok, int httpStatus, const QByteArray &data, const QString &errorString)
+{
+    Q_UNUSED(httpStatus);
+    TlsHttpWorker *worker = qobject_cast<TlsHttpWorker*>(sender());
+    if (worker != m_downloadTlsWorker) {
+        if (worker) worker->deleteLater();
+        return;
+    }
+    int idx = worker->property("index").toInt();
+    QString lang = worker->property("lang").toString();
+    QString mode = worker->property("mode").toString();
+    m_downloadTlsWorker = NULL;
+    worker->deleteLater();
+
+    if (ok && !data.isEmpty()) {
+        handleAudioData(idx, lang, mode, data);
+    } else if (mode == "play" && idx == m_currentIndex) {
+        m_loading = false;
+        emit loadingChanged(false);
+        m_playing = false;
+        emit playingChanged(false);
+        emit errorOccurred(QString::fromUtf8("Không thể tải file âm thanh từ máy chủ: ") + errorString);
+    } else if (mode == "batch") {
+        m_cachingIndex++;
+        emit cacheProgressChanged(m_cachingIndex, m_sentences.size());
+        processNextBatchCache();
+    }
 }
 
 void TtsManager::onDownloadReplyFinished()
@@ -1692,15 +1845,9 @@ void TtsManager::playCurrentSentence()
 {
     if (m_currentIndex < 0 || m_currentIndex >= m_sentences.size()) return;
 
-    if (m_currentReply) {
-        {
-            QNetworkReply *_dying = m_currentReply;
-            m_currentReply = NULL;
-            _dying->disconnect(this);
-            _dying->abort();
-            _dying->deleteLater();
-        }
-    }
+    retireNamReply(m_currentReply, this);
+    retireTlsWorker(m_currentTlsWorker, this, false);
+    retireEspeakWorker(false);
 
     m_player->stop();
 
@@ -1725,7 +1872,6 @@ void TtsManager::playCurrentSentence()
         m_loading = false;
         emit loadingChanged(false);
 
-        // Ensure we point to the file that actually exists (.wav or .mp3)
         if (!QFile::exists(cachedPath)) {
             QString altPath = cachedPath.endsWith(".wav") ? (cachedPath.left(cachedPath.length() - 4) + ".mp3") : (cachedPath.left(cachedPath.length() - 4) + ".wav");
             if (QFile::exists(altPath)) {
@@ -1733,18 +1879,16 @@ void TtsManager::playCurrentSentence()
             }
         }
 
-        m_player->setSourceUrl(QUrl::fromLocalFile(cachedPath));
-        m_player->setSpeed(m_speed);
-        applyPitchToPlayer();
-        m_player->play();
+        if (playLocalAudioFile(cachedPath, m_speed)) {
+            m_playing = true;
+            emit playingChanged(true);
 
-        m_playing = true;
-        emit playingChanged(true);
-
-        if (m_ttsMode != "offline") {
-            schedulePrefetch(m_currentIndex + 1);
+            if (m_ttsMode != "offline") {
+                schedulePrefetch(m_currentIndex + 1);
+            }
+            return;
         }
-        return;
+        QFile::remove(cachedPath);
     }
 
     // 2. Offline Mode check
@@ -1758,20 +1902,39 @@ void TtsManager::playCurrentSentence()
         return;
     }
 
-    // 3. Online fetch directly (bypass BB10 Qt bearer management plugin quirks)
+    // 3. Online fetch (TLS 1.2 worker for HTTPS; QNAM only for HTTP fallback)
     m_loading = true;
     emit loadingChanged(true);
 
     QString text = m_sentences[m_currentIndex];
-    m_currentReply = sendProviderRequest(text, effLang, m_currentIndex, "play");
-    if (!m_currentReply) {
+    if (!dispatchProviderRequest(text, effLang, m_currentIndex, "play",
+                                 m_currentReply, m_currentTlsWorker,
+                                 SLOT(onNetworkReplyFinished()),
+                                 SLOT(onCurrentTlsFinished(bool,int,QByteArray,QString)))) {
         m_loading = false;
         emit loadingChanged(false);
         m_playing = false;
         emit playingChanged(false);
         return;
     }
-    connect(m_currentReply, SIGNAL(finished()), this, SLOT(onNetworkReplyFinished()));
+}
+
+void TtsManager::onCurrentTlsFinished(bool ok, int httpStatus, const QByteArray &data, const QString &errorString)
+{
+    TlsHttpWorker *worker = qobject_cast<TlsHttpWorker*>(sender());
+    if (worker != m_currentTlsWorker) {
+        if (worker) worker->deleteLater();
+        return;
+    }
+    int idx = worker->property("index").toInt();
+    QString lang = worker->property("lang").toString();
+    QString provider = worker->property("provider").toString();
+    int ep = worker->property("googleEndpointIdx").toInt();
+    QString mode = worker->property("mode").toString();
+    m_currentTlsWorker = NULL;
+    worker->deleteLater();
+    if (lang.isEmpty()) lang = effectiveLanguageForSentence(idx);
+    processPlayResult(ok, httpStatus, data, errorString, idx, lang, provider, ep, mode);
 }
 
 void TtsManager::onNetworkReplyFinished()
@@ -1785,24 +1948,29 @@ void TtsManager::onNetworkReplyFinished()
     int idx = reply->property("index").toInt();
     QString lang = reply->property("lang").toString();
     QString provider = reply->property("provider").toString();
+    int ep = reply->property("googleEndpointIdx").toInt();
     QString mode = reply->property("mode").toString();
     if (lang.isEmpty()) lang = effectiveLanguageForSentence(idx);
 
     int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    bool ok = (reply->error() == QNetworkReply::NoError);
+    QByteArray data = reply->readAll();
+    processPlayResult(ok, statusCode, data, reply->errorString(), idx, lang, provider, ep, mode);
+}
 
-    if (reply->error() == QNetworkReply::NoError) {
+void TtsManager::processPlayResult(bool ok, int statusCode, const QByteArray &data, const QString &errorString,
+                                   int idx, const QString &lang, const QString &provider, int googleEndpointIdx, const QString &mode)
+{
+    if (ok) {
         m_rateLimitRetryCount = 0;
-        QByteArray data = reply->readAll();
         if (provider == "google") {
-            // Verify valid audio MP3 data (size > 300 and not HTML captcha / error page)
             if (data.size() > 300 && !data.startsWith("<html") && !data.startsWith("<!DOCTYPE") && !data.startsWith("<HTML")) {
-                int successfulEp = reply->property("googleEndpointIdx").toInt();
-                m_googleEndpointIndex = successfulEp;
+                m_googleEndpointIndex = googleEndpointIdx;
                 handleAudioData(idx, lang, mode, data);
                 return;
             } else {
                 qWarning() << "[TtsManager] Google returned non-audio response (size:" << data.size()
-                           << ") from endpoint" << reply->property("googleEndpointIdx").toInt()
+                           << ") from endpoint" << googleEndpointIdx
                            << "-> Triggering auto-failover";
             }
         } else if (provider == "gemini") {
@@ -1825,11 +1993,10 @@ void TtsManager::onNetworkReplyFinished()
             return;
         }
     } else {
-        qWarning() << "[TtsManager] Network error:" << reply->error() << reply->errorString()
+        qWarning() << "[TtsManager] Network error:" << errorString
                    << "statusCode:" << statusCode
-                   << "from provider" << provider << "endpoint" << reply->property("googleEndpointIdx").toInt();
+                   << "from provider" << provider << "endpoint" << googleEndpointIdx;
 
-        // Automatic retry with exponential backoff for HTTP 429 Rate Limit
         if (statusCode == 429) {
             if (mode == "play" && idx == m_currentIndex) {
                 if (m_rateLimitRetryCount < 3) {
@@ -1859,12 +2026,11 @@ void TtsManager::onNetworkReplyFinished()
         }
 
         if (provider == "gemini") {
-            QByteArray errBody = reply->readAll();
             QString errorMsg;
             QByteArray dummy;
-            parseGeminiAudioResponse(errBody, dummy, errorMsg);
+            parseGeminiAudioResponse(data, dummy, errorMsg);
             if (errorMsg.isEmpty()) {
-                errorMsg = reply->errorString();
+                errorMsg = errorString;
             }
             m_rateLimitRetryCount = 0;
             m_loading = false;
@@ -1876,17 +2042,16 @@ void TtsManager::onNetworkReplyFinished()
         }
     }
 
-    // Auto-failover for Google TTS to next endpoint
     if (provider == "google") {
-        int currentEp = reply->property("googleEndpointIdx").toInt();
-        int nextEp = currentEp + 1;
+        int nextEp = googleEndpointIdx + 1;
         if (nextEp < s_googleEndpointCount && idx == m_currentIndex) {
-            qDebug() << "[TtsManager] Google auto-failover: switching from" << s_googleEndpoints[currentEp].name
+            qDebug() << "[TtsManager] Google auto-failover: switching from" << s_googleEndpoints[googleEndpointIdx].name
                      << "to" << s_googleEndpoints[nextEp].name << "for sentence" << idx;
             QString text = m_sentences[idx];
-            m_currentReply = sendProviderRequest(text, lang, idx, mode, nextEp);
-            if (m_currentReply) {
-                connect(m_currentReply, SIGNAL(finished()), this, SLOT(onNetworkReplyFinished()));
+            if (dispatchProviderRequest(text, lang, idx, mode,
+                                        m_currentReply, m_currentTlsWorker,
+                                        SLOT(onNetworkReplyFinished()),
+                                        SLOT(onCurrentTlsFinished(bool,int,QByteArray,QString)), nextEp)) {
                 m_loading = true;
                 emit loadingChanged(true);
                 return;
@@ -1919,10 +2084,10 @@ void TtsManager::onRateLimitRetryTimeout()
     emit loadingChanged(true);
 
     QString text = m_sentences[m_pendingRetryIndex];
-    m_currentReply = sendProviderRequest(text, m_pendingRetryLang, m_pendingRetryIndex, m_pendingRetryMode);
-    if (m_currentReply) {
-        connect(m_currentReply, SIGNAL(finished()), this, SLOT(onNetworkReplyFinished()));
-    } else {
+    if (!dispatchProviderRequest(text, m_pendingRetryLang, m_pendingRetryIndex, m_pendingRetryMode,
+                                 m_currentReply, m_currentTlsWorker,
+                                 SLOT(onNetworkReplyFinished()),
+                                 SLOT(onCurrentTlsFinished(bool,int,QByteArray,QString)))) {
         m_loading = false;
         emit loadingChanged(false);
         m_playing = false;
@@ -1940,14 +2105,14 @@ void TtsManager::schedulePrefetch(int nextIndex)
 
     m_pendingPrefetchIndex = nextIndex;
 
-    int delay = (m_currentReply != NULL) ? 3500 : 2500;
+    int delay = (m_currentReply != NULL || m_currentTlsWorker != NULL) ? 3500 : 2500;
     m_prefetchTimer->start(delay);
 }
 
 void TtsManager::onPrefetchTimerTimeout()
 {
     if (!m_active) return;
-    if (m_currentReply != NULL) {
+    if (m_currentReply != NULL || m_currentTlsWorker != NULL) {
         m_prefetchTimer->start(1500);
         return;
     }
@@ -1963,13 +2128,31 @@ void TtsManager::prefetchSentence(int index)
     if (index < 0 || index >= m_sentences.size()) return;
     QString effLang = effectiveLanguageForSentence(index);
     if (isSentenceCached(index, effLang)) return;
-    if (m_prefetchReply) return;
+    if (m_prefetchReply || m_prefetchTlsWorker) return;
 
     QString text = m_sentences[index];
-    m_prefetchReply = sendProviderRequest(text, effLang, index, "prefetch");
-    if (m_prefetchReply) {
-        connect(m_prefetchReply, SIGNAL(finished()), this, SLOT(onPrefetchReplyFinished()));
+    dispatchProviderRequest(text, effLang, index, "prefetch",
+                            m_prefetchReply, m_prefetchTlsWorker,
+                            SLOT(onPrefetchReplyFinished()),
+                            SLOT(onPrefetchTlsFinished(bool,int,QByteArray,QString)));
+}
+
+void TtsManager::onPrefetchTlsFinished(bool ok, int httpStatus, const QByteArray &data, const QString &errorString)
+{
+    Q_UNUSED(errorString);
+    TlsHttpWorker *worker = qobject_cast<TlsHttpWorker*>(sender());
+    if (worker != m_prefetchTlsWorker) {
+        if (worker) worker->deleteLater();
+        return;
     }
+    int idx = worker->property("index").toInt();
+    QString lang = worker->property("lang").toString();
+    QString provider = worker->property("provider").toString();
+    int ep = worker->property("googleEndpointIdx").toInt();
+    m_prefetchTlsWorker = NULL;
+    worker->deleteLater();
+    if (lang.isEmpty()) lang = effectiveLanguageForSentence(idx);
+    processPrefetchResult(ok, httpStatus, data, idx, lang, provider, ep);
 }
 
 void TtsManager::onPrefetchReplyFinished()
@@ -1983,20 +2166,25 @@ void TtsManager::onPrefetchReplyFinished()
     int idx = reply->property("index").toInt();
     QString lang = reply->property("lang").toString();
     QString provider = reply->property("provider").toString();
+    int ep = reply->property("googleEndpointIdx").toInt();
     if (lang.isEmpty()) lang = effectiveLanguageForSentence(idx);
 
     int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    processPrefetchResult(reply->error() == QNetworkReply::NoError, statusCode, reply->readAll(), idx, lang, provider, ep);
+}
+
+void TtsManager::processPrefetchResult(bool ok, int statusCode, const QByteArray &data,
+                                       int idx, const QString &lang, const QString &provider, int googleEndpointIdx)
+{
     if (statusCode == 429) {
         qDebug() << "[TtsManager] Prefetch hit rate limit (429) for sentence" << idx << "-> dropped silently";
         return;
     }
 
-    if (reply->error() == QNetworkReply::NoError) {
-        QByteArray data = reply->readAll();
+    if (ok) {
         if (provider == "google") {
             if (data.size() > 300 && !data.startsWith("<html") && !data.startsWith("<!DOCTYPE") && !data.startsWith("<HTML")) {
-                int successfulEp = reply->property("googleEndpointIdx").toInt();
-                m_googleEndpointIndex = successfulEp;
+                m_googleEndpointIndex = googleEndpointIdx;
                 handleAudioData(idx, lang, "prefetch", data);
                 return;
             }
@@ -2014,14 +2202,13 @@ void TtsManager::onPrefetchReplyFinished()
     }
 
     if (provider == "google") {
-        int currentEp = reply->property("googleEndpointIdx").toInt();
-        int nextEp = currentEp + 1;
+        int nextEp = googleEndpointIdx + 1;
         if (nextEp < s_googleEndpointCount && idx < m_sentences.size()) {
             QString text = m_sentences[idx];
-            m_prefetchReply = sendProviderRequest(text, lang, idx, "prefetch", nextEp);
-            if (m_prefetchReply) {
-                connect(m_prefetchReply, SIGNAL(finished()), this, SLOT(onPrefetchReplyFinished()));
-            }
+            dispatchProviderRequest(text, lang, idx, "prefetch",
+                                    m_prefetchReply, m_prefetchTlsWorker,
+                                    SLOT(onPrefetchReplyFinished()),
+                                    SLOT(onPrefetchTlsFinished(bool,int,QByteArray,QString)), nextEp);
         }
     }
 }
@@ -2061,13 +2248,31 @@ void TtsManager::processNextBatchCache()
 
     QString effLang = effectiveLanguageForSentence(m_cachingIndex);
     QString text = m_sentences[m_cachingIndex];
-    m_batchCacheReply = sendProviderRequest(text, effLang, m_cachingIndex, "batch");
-    if (m_batchCacheReply) {
-        connect(m_batchCacheReply, SIGNAL(finished()), this, SLOT(onBatchCacheReplyFinished()));
-    } else {
+    if (!dispatchProviderRequest(text, effLang, m_cachingIndex, "batch",
+                                 m_batchCacheReply, m_batchCacheTlsWorker,
+                                 SLOT(onBatchCacheReplyFinished()),
+                                 SLOT(onBatchCacheTlsFinished(bool,int,QByteArray,QString)))) {
         m_isCaching = false;
         emit isCachingChanged(false);
     }
+}
+
+void TtsManager::onBatchCacheTlsFinished(bool ok, int httpStatus, const QByteArray &data, const QString &errorString)
+{
+    Q_UNUSED(errorString);
+    TlsHttpWorker *worker = qobject_cast<TlsHttpWorker*>(sender());
+    if (worker != m_batchCacheTlsWorker) {
+        if (worker) worker->deleteLater();
+        return;
+    }
+    int idx = worker->property("index").toInt();
+    QString lang = worker->property("lang").toString();
+    QString provider = worker->property("provider").toString();
+    int ep = worker->property("googleEndpointIdx").toInt();
+    m_batchCacheTlsWorker = NULL;
+    worker->deleteLater();
+    if (lang.isEmpty()) lang = effectiveLanguageForSentence(idx);
+    processBatchResult(ok, httpStatus, data, idx, lang, provider, ep);
 }
 
 void TtsManager::onBatchCacheReplyFinished()
@@ -2081,9 +2286,16 @@ void TtsManager::onBatchCacheReplyFinished()
     int idx = reply->property("index").toInt();
     QString lang = reply->property("lang").toString();
     QString provider = reply->property("provider").toString();
+    int ep = reply->property("googleEndpointIdx").toInt();
     if (lang.isEmpty()) lang = effectiveLanguageForSentence(idx);
 
     int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    processBatchResult(reply->error() == QNetworkReply::NoError, statusCode, reply->readAll(), idx, lang, provider, ep);
+}
+
+void TtsManager::processBatchResult(bool ok, int statusCode, const QByteArray &data,
+                                    int idx, const QString &lang, const QString &provider, int googleEndpointIdx)
+{
     if (statusCode == 429) {
         qDebug() << "[TtsManager] Batch cache hit rate limit (429) on item" << idx << "-> backing off 4000ms";
         if (m_isCaching) {
@@ -2092,12 +2304,10 @@ void TtsManager::onBatchCacheReplyFinished()
         return;
     }
 
-    if (reply->error() == QNetworkReply::NoError) {
-        QByteArray data = reply->readAll();
+    if (ok) {
         if (provider == "google") {
             if (data.size() > 300 && !data.startsWith("<html") && !data.startsWith("<!DOCTYPE") && !data.startsWith("<HTML")) {
-                int successfulEp = reply->property("googleEndpointIdx").toInt();
-                m_googleEndpointIndex = successfulEp;
+                m_googleEndpointIndex = googleEndpointIdx;
                 handleAudioData(idx, lang, "batch", data);
                 return;
             }
@@ -2114,15 +2324,14 @@ void TtsManager::onBatchCacheReplyFinished()
         }
     }
 
-    // Auto-failover for batch cache
     if (provider == "google") {
-        int currentEp = reply->property("googleEndpointIdx").toInt();
-        int nextEp = currentEp + 1;
+        int nextEp = googleEndpointIdx + 1;
         if (nextEp < s_googleEndpointCount && m_isCaching && idx == m_cachingIndex) {
             QString text = m_sentences[idx];
-            m_batchCacheReply = sendProviderRequest(text, lang, idx, "batch", nextEp);
-            if (m_batchCacheReply) {
-                connect(m_batchCacheReply, SIGNAL(finished()), this, SLOT(onBatchCacheReplyFinished()));
+            if (dispatchProviderRequest(text, lang, idx, "batch",
+                                        m_batchCacheReply, m_batchCacheTlsWorker,
+                                        SLOT(onBatchCacheReplyFinished()),
+                                        SLOT(onBatchCacheTlsFinished(bool,int,QByteArray,QString)), nextEp)) {
                 return;
             }
         }
@@ -2150,15 +2359,8 @@ void TtsManager::clearCache()
 
 void TtsManager::testGeminiApiKey(const QString &keyToTest)
 {
-    if (m_geminiTestReply) {
-        {
-            QNetworkReply *_dying = m_geminiTestReply;
-            m_geminiTestReply = NULL;
-            _dying->disconnect(this);
-            _dying->abort();
-            _dying->deleteLater();
-        }
-    }
+    retireNamReply(m_geminiTestReply, this);
+    retireTlsWorker(m_geminiTestTlsWorker, this, false);
 
     QString key = keyToTest.trimmed();
     if (key.isEmpty()) {
@@ -2193,12 +2395,8 @@ void TtsManager::testGeminiApiKey(const QString &keyToTest)
     QString model = normalizeGeminiTtsModel(m_geminiModel);
     QString voice = m_geminiVoice.trimmed().isEmpty() ? "Puck" : m_geminiVoice.trimmed();
 
-    QUrl url(QString("https://generativelanguage.googleapis.com/v1beta/models/%1:generateContent?key=%2")
-             .arg(model, key));
-
-    QNetworkRequest req(url);
-    setupReplyBypassReq(req);
-    req.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+    QString urlStr = QString("https://generativelanguage.googleapis.com/v1beta/models/%1:generateContent?key=%2")
+                         .arg(model, key);
 
     QString testPhrase = QString::fromUtf8("Libris xin chào! Kết nối API thành công.");
     QString escapedPhrase = escapeJsonString(testPhrase);
@@ -2209,25 +2407,19 @@ void TtsManager::testGeminiApiKey(const QString &keyToTest)
     ).arg(escapedPhrase, voice);
 
     m_geminiTestTime.start();
-    m_geminiTestReply = m_nam->post(req, jsonBody.toUtf8());
-    setupReplyBypass(m_geminiTestReply);
-    m_geminiTestReply->setProperty("model", model);
-    m_geminiTestReply->setProperty("key", key);
-
-    connect(m_geminiTestReply, SIGNAL(finished()), this, SLOT(onGeminiTestReplyFinished()));
+    TlsHttpWorker *worker = new TlsHttpWorker(urlStr, "application/json", QString(), this);
+    worker->setPostData(jsonBody.toUtf8(), "application/json");
+    worker->setProperty("model", model);
+    connect(worker, SIGNAL(requestFinished(bool,int,QByteArray,QString)),
+            this, SLOT(onGeminiTestTlsFinished(bool,int,QByteArray,QString)));
+    m_geminiTestTlsWorker = worker;
+    worker->start();
 }
 
 void TtsManager::cancelGeminiTest()
 {
-    if (m_geminiTestReply) {
-        {
-            QNetworkReply *_dying = m_geminiTestReply;
-            m_geminiTestReply = NULL;
-            _dying->disconnect(this);
-            _dying->abort();
-            _dying->deleteLater();
-        }
-    }
+    retireNamReply(m_geminiTestReply, this);
+    retireTlsWorker(m_geminiTestTlsWorker, this, false);
     if (m_isTestingGemini) {
         m_isTestingGemini = false;
         m_geminiTestState = "idle";
@@ -2236,6 +2428,19 @@ void TtsManager::cancelGeminiTest()
         emit geminiTestStateChanged(m_geminiTestState);
         emit geminiTestStatusChanged(m_geminiTestStatus);
     }
+}
+
+void TtsManager::onGeminiTestTlsFinished(bool ok, int httpStatus, const QByteArray &data, const QString &errorString)
+{
+    TlsHttpWorker *worker = qobject_cast<TlsHttpWorker*>(sender());
+    if (worker != m_geminiTestTlsWorker) {
+        if (worker) worker->deleteLater();
+        return;
+    }
+    QString modelName = worker->property("model").toString();
+    m_geminiTestTlsWorker = NULL;
+    worker->deleteLater();
+    processGeminiTestResult(ok, httpStatus, data, errorString, modelName);
 }
 
 void TtsManager::onGeminiTestReplyFinished()
@@ -2250,15 +2455,20 @@ void TtsManager::onGeminiTestReplyFinished()
         return;
     }
 
+    int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    QByteArray data = reply->readAll();
+    QString modelName = reply->property("model").toString();
+    processGeminiTestResult(reply->error() == QNetworkReply::NoError && (statusCode == 200 || statusCode == 0),
+                            statusCode, data, reply->errorString(), modelName);
+}
+
+void TtsManager::processGeminiTestResult(bool ok, int statusCode, const QByteArray &data, const QString &errorString, const QString &modelName)
+{
     int elapsedMs = m_geminiTestTime.elapsed();
     m_isTestingGemini = false;
     emit isTestingGeminiChanged(false);
 
-    int statusCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-    QByteArray data = reply->readAll();
-    QString modelName = reply->property("model").toString();
-
-    if (reply->error() == QNetworkReply::NoError && (statusCode == 200 || statusCode == 0)) {
+    if (ok && (statusCode == 200 || statusCode == 0)) {
         QByteArray audioBytes;
         QString parseErr;
         if (parseGeminiAudioResponse(data, audioBytes, parseErr)) {
@@ -2270,11 +2480,13 @@ void TtsManager::onGeminiTestReplyFinished()
                 sampleFile.close();
             }
 
-            m_player->stop();
-            m_player->setSourceUrl(QUrl::fromLocalFile(testSamplePath));
-            m_player->setSpeed(1.0);
-            applyPitchToPlayer();
-            m_player->play();
+            if (!playLocalAudioFile(testSamplePath, 1.0)) {
+                m_geminiTestState = "error";
+                m_geminiTestStatus = tr("✗ Không thể phát âm thanh mẫu vừa tải.");
+                emit geminiTestStateChanged(m_geminiTestState);
+                emit geminiTestStatusChanged(m_geminiTestStatus);
+                return;
+            }
 
             m_geminiTestState = "success";
             m_geminiTestStatus = tr("✓ Kết nối thành công (200 OK - %1 ms)! API Key hợp lệ và đang phát thử giọng đọc.").arg(elapsedMs);
@@ -2301,7 +2513,7 @@ void TtsManager::onGeminiTestReplyFinished()
         QString apiErrorMsg;
         parseGeminiAudioResponse(data, dummy, apiErrorMsg);
         if (apiErrorMsg.isEmpty()) {
-            apiErrorMsg = reply->errorString();
+            apiErrorMsg = errorString;
         }
 
         m_geminiTestState = "error";

@@ -16,6 +16,7 @@
 EpubParser::EpubParser()
     : m_seriesIndex(0)
     , m_zipOpen(false)
+    , m_fallbackTitlesResolved(false)
 {
     memset(&m_zip, 0, sizeof(m_zip));
 }
@@ -31,6 +32,8 @@ void EpubParser::close()
         mz_zip_reader_end(&m_zip);
         m_zipOpen = false;
     }
+    m_zipOpen = false;
+    m_fallbackTitlesResolved = false;
     if (m_zipFile.isOpen()) {
         m_zipFile.close();
     }
@@ -624,7 +627,7 @@ static void parseNavList(const pugi::xml_node &listNode, int level, const QStrin
     }
 }
 
-bool EpubParser::open(const QString &filePath)
+bool EpubParser::open(const QString &filePath, bool metadataOnly)
 {
     close();
     m_filePath = filePath;
@@ -891,6 +894,10 @@ bool EpubParser::open(const QString &filePath)
         m_coverHref = m_opfDir + href;
     }
 
+    if (metadataOnly) {
+        return true;
+    }
+
     // Spine: order of chapter IDs
     pugi::xpath_node_set spineItems = docOpf.select_nodes("//spine/itemref");
     for (size_t i = 0; i < spineItems.size(); ++i) {
@@ -1094,9 +1101,75 @@ bool EpubParser::open(const QString &filePath)
         m_tocEntries = navToc;
     }
 
-    // 3. Fallback: Chapter Content Heading Inspection
-    // For any chapter still missing a title or with a generic "Chương X" title,
-    // read the chapter's XHTML/HTML head and extract clean human-readable title.
+    // Fallback: If no TOC entries were discovered from NCX or NAV, populate from spine chapters
+    if (m_tocEntries.isEmpty()) {
+        for (int i = 0; i < m_chapters.size(); ++i) {
+            EpubTocEntry entry;
+            entry.title = m_chapters[i].title;
+            entry.chapterIndex = i;
+            entry.anchor = QString();
+            entry.level = 0;
+            entry.href = m_chapters[i].href;
+            m_tocEntries.append(entry);
+        }
+    } else {
+        for (int k = 0; k < m_tocEntries.size(); ++k) {
+            int cIdx = m_tocEntries[k].chapterIndex;
+            if (cIdx >= 0 && cIdx < m_chapters.size()) {
+                if (isGenericTitle(m_tocEntries[k].title) && !isGenericTitle(m_chapters[cIdx].title)) {
+                    m_tocEntries[k].title = combineChapterTitle(m_tocEntries[k].title, m_chapters[cIdx].title, cIdx + 1);
+                }
+            }
+        }
+    }
+
+    // Defer expensive HTML heading scans across all generic chapters until needed (TOC / background)
+    m_fallbackTitlesResolved = true;
+    for (int i = 0; i < m_chapters.size(); ++i) {
+        if (m_chapters[i].id != "libris_cover_page" && isGenericTitle(m_chapters[i].title)) {
+            m_fallbackTitlesResolved = false;
+            break;
+        }
+    }
+    if (m_fallbackTitlesResolved) {
+        for (int k = 0; k < m_tocEntries.size(); ++k) {
+            if (isGenericTitle(m_tocEntries[k].title)) {
+                m_fallbackTitlesResolved = false;
+                break;
+            }
+        }
+    }
+
+    // Ensure Cover page is present as the first entry in TOC if chapter 0 is cover
+    if (!m_chapters.isEmpty()) {
+        bool hasCoverInToc = false;
+        for (int i = 0; i < m_tocEntries.size(); ++i) {
+            if (m_tocEntries[i].chapterIndex == 0) {
+                hasCoverInToc = true;
+                break;
+            }
+        }
+        if (!hasCoverInToc && (m_chapters[0].title == "Bìa sách" || m_chapters[0].id == "libris_cover_page")) {
+            EpubTocEntry coverEntry;
+            coverEntry.title = "Bìa sách";
+            coverEntry.chapterIndex = 0;
+            coverEntry.anchor = QString();
+            coverEntry.level = 0;
+            coverEntry.href = m_chapters[0].href;
+            m_tocEntries.prepend(coverEntry);
+        }
+    }
+
+    return !m_chapters.isEmpty();
+}
+
+void EpubParser::resolveFallbackChapterTitles()
+{
+    if (m_fallbackTitlesResolved || !m_zipOpen) {
+        return;
+    }
+    m_fallbackTitlesResolved = true;
+
     for (int i = 0; i < m_chapters.size(); ++i) {
         if (m_chapters[i].id == "libris_cover_page") continue;
 
@@ -1126,7 +1199,6 @@ bool EpubParser::open(const QString &filePath)
         }
     }
 
-    // Also check any individual TOC entry that is still generic (especially those with anchors)
     for (int k = 0; k < m_tocEntries.size(); ++k) {
         if (isGenericTitle(m_tocEntries[k].title)) {
             int cIdx = m_tocEntries[k].chapterIndex;
@@ -1150,51 +1222,6 @@ bool EpubParser::open(const QString &filePath)
             }
         }
     }
-
-    // Fallback: If no TOC entries were discovered from NCX or NAV, populate from spine chapters
-    if (m_tocEntries.isEmpty()) {
-        for (int i = 0; i < m_chapters.size(); ++i) {
-            EpubTocEntry entry;
-            entry.title = m_chapters[i].title;
-            entry.chapterIndex = i;
-            entry.anchor = QString();
-            entry.level = 0;
-            entry.href = m_chapters[i].href;
-            m_tocEntries.append(entry);
-        }
-    } else {
-        // Sync any remaining generic TOC entry titles with m_chapters if chapter has a better title
-        for (int k = 0; k < m_tocEntries.size(); ++k) {
-            int cIdx = m_tocEntries[k].chapterIndex;
-            if (cIdx >= 0 && cIdx < m_chapters.size()) {
-                if (isGenericTitle(m_tocEntries[k].title) && !isGenericTitle(m_chapters[cIdx].title)) {
-                    m_tocEntries[k].title = combineChapterTitle(m_tocEntries[k].title, m_chapters[cIdx].title, cIdx + 1);
-                }
-            }
-        }
-    }
-
-    // Ensure Cover page is present as the first entry in TOC if chapter 0 is cover
-    if (!m_chapters.isEmpty()) {
-        bool hasCoverInToc = false;
-        for (int i = 0; i < m_tocEntries.size(); ++i) {
-            if (m_tocEntries[i].chapterIndex == 0) {
-                hasCoverInToc = true;
-                break;
-            }
-        }
-        if (!hasCoverInToc && (m_chapters[0].title == "Bìa sách" || m_chapters[0].id == "libris_cover_page")) {
-            EpubTocEntry coverEntry;
-            coverEntry.title = "Bìa sách";
-            coverEntry.chapterIndex = 0;
-            coverEntry.anchor = QString();
-            coverEntry.level = 0;
-            coverEntry.href = m_chapters[0].href;
-            m_tocEntries.prepend(coverEntry);
-        }
-    }
-
-    return !m_chapters.isEmpty();
 }
 
 QString EpubParser::extractChapterTitle(int chapterIndex, const QString &anchor)
@@ -1430,18 +1457,18 @@ QString EpubParser::extractCover(const QString &cacheDir)
     QDir().mkpath(cacheDir);
 
     QString hash = QString(QCryptographicHash::hash(m_filePath.toUtf8(), QCryptographicHash::Md5).toHex());
+    QString existing = findCachedCoverFile(cacheDir, hash);
+    if (!existing.isEmpty()) {
+        m_coverPath = existing;
+        return existing;
+    }
+
     QString cleanHref = QDir::cleanPath(m_coverHref);
     while (cleanHref.startsWith('/')) cleanHref.remove(0, 1);
 
     QString ext = QFileInfo(cleanHref).suffix().toLower();
-    if (ext != "png" && ext != "gif") {
+    if (ext != "png" && ext != "gif" && ext != "webp") {
         ext = "jpg";
-    }
-    QString outPath = cacheDir + "/" + hash + "." + ext;
-
-    if (QFile::exists(outPath)) {
-        m_coverPath = outPath;
-        return outPath;
     }
 
     QByteArray data = readZipEntry(cleanHref);
@@ -1453,15 +1480,11 @@ QString EpubParser::extractCover(const QString &cacheDir)
         return QString();
     }
 
-    QFile file(outPath);
-    if (file.open(QIODevice::WriteOnly)) {
-        file.write(data);
-        file.close();
+    QString outPath = writeCachedCoverBytes(data, cacheDir, hash, ext);
+    if (!outPath.isEmpty()) {
         m_coverPath = outPath;
-        return outPath;
     }
-
-    return QString();
+    return outPath;
 }
 
 QString EpubParser::bookCss(const QString &cacheDir)

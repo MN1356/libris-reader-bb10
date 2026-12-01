@@ -12,6 +12,14 @@ Page {
         bookManager.isScanningChanged.connect(librarySettingsPage.onScanningStateChanged);
     }
 
+    function cleanup() {
+        try {
+            if (typeof bookManager !== "undefined" && bookManager) {
+                bookManager.isScanningChanged.disconnect(librarySettingsPage.onScanningStateChanged);
+            }
+        } catch (e) {}
+    }
+
     function onScanningStateChanged() {
         if (pendingScanToast && !bookManager.isScanning) {
             pendingScanToast = false;
@@ -34,12 +42,22 @@ Page {
             scrollRole: ScrollRole.Main
             horizontalAlignment: HorizontalAlignment.Fill
             verticalAlignment: VerticalAlignment.Fill
+            scrollViewProperties.overScrollEffectMode: OverScrollEffectMode.None
+            attachedObjects: [
+                LayoutUpdateHandler {
+                    onLayoutFrameChanged: {
+                        if (layoutFrame.height > 0) scrollContentContainer.minHeight = layoutFrame.height;
+                    }
+                }
+            ]
 
             Container {
+                id: scrollContentContainer
                 horizontalAlignment: HorizontalAlignment.Fill
+                background: Color.create(bookManager.uiBg)
                 bottomPadding: bookManager.dp(32)
 
-                Header {
+                SectionHeader {
                     title: qsTr("GIAO DIỆN TỦ SÁCH") + Retranslate.onLanguageChanged
                 }
 
@@ -73,7 +91,7 @@ Page {
                     }
                 }
 
-                Header {
+                SectionHeader {
                     title: qsTr("QUÉT DỮ LIỆU") + Retranslate.onLanguageChanged
                 }
 
@@ -87,12 +105,20 @@ Page {
 
                     Container {
                         horizontalAlignment: HorizontalAlignment.Fill
-                        background: Color.create(bookManager.uiCard)
-                        topPadding: bookManager.dp(12)
-                        bottomPadding: bookManager.dp(12)
-                        leftPadding: bookManager.dp(14)
-                        rightPadding: bookManager.dp(14)
-                        layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
+                        background: Color.create(bookManager.uiHairline)
+                        leftPadding: 1
+                        rightPadding: 1
+                        topPadding: 1
+                        bottomPadding: 1
+
+                        Container {
+                            horizontalAlignment: HorizontalAlignment.Fill
+                            background: Color.create(bookManager.uiCard)
+                            topPadding: bookManager.dp(12)
+                            bottomPadding: bookManager.dp(12)
+                            leftPadding: bookManager.dp(14)
+                            rightPadding: bookManager.dp(14)
+                            layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
 
                         Label {
                             text: qsTr("Thư mục quét sách") + Retranslate.onLanguageChanged
@@ -119,6 +145,7 @@ Page {
                             }
                         }
                     }
+                    }
 
                     Button {
                         topMargin: bookManager.dp(10)
@@ -134,7 +161,7 @@ Page {
                     }
                 }
 
-                Header {
+                SectionHeader {
                     title: qsTr("BẢO TOÀN DỮ LIỆU") + Retranslate.onLanguageChanged
                 }
 
@@ -147,15 +174,23 @@ Page {
 
                     Container {
                         horizontalAlignment: HorizontalAlignment.Fill
-                        background: Color.create(bookManager.uiCard)
-                        topPadding: bookManager.dp(14)
-                        bottomPadding: bookManager.dp(14)
-                        leftPadding: bookManager.dp(14)
-                        rightPadding: bookManager.dp(14)
+                        background: Color.create(bookManager.uiHairline)
+                        leftPadding: 1
+                        rightPadding: 1
+                        topPadding: 1
+                        bottomPadding: 1
+
+                        Container {
+                            horizontalAlignment: HorizontalAlignment.Fill
+                            background: Color.create(bookManager.uiCard)
+                            topPadding: bookManager.dp(14)
+                            bottomPadding: bookManager.dp(14)
+                            leftPadding: bookManager.dp(14)
+                            rightPadding: bookManager.dp(14)
 
                         Label {
                             multiline: true
-                            text: qsTr("Tự động sao lưu lịch sử, tiến độ và ghi chú vào bộ nhớ chung khi cài lại app.") + Retranslate.onLanguageChanged
+                            text: qsTr("Tự động sao lưu tiến độ và ghi chú ra bộ nhớ chung.") + Retranslate.onLanguageChanged
                             textStyle.base: SystemDefaults.TextStyles.SmallText
                             textStyle.color: Color.create(bookManager.uiMuted)
                             bottomMargin: bookManager.dp(8)
@@ -245,12 +280,13 @@ Page {
                             textStyle.color: Color.create(bookManager.uiMuted)
                         }
                     }
+                    }
                 }
 
                 // =========================================================
                 // LỊCH SỬ ĐỌC
                 // =========================================================
-                Header {
+                SectionHeader {
                     title: qsTr("LỊCH SỬ ĐỌC") + Retranslate.onLanguageChanged
                 }
 

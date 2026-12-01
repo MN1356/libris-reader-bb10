@@ -10,7 +10,45 @@
 #include <QDir>
 #include <QTime>
 #include <QTimer>
+#include <QThread>
+#include <QList>
+#include <QPair>
 #include <bb/multimedia/MediaPlayer>
+#include "TlsHttpClient.hpp"
+
+class EspeakSynthWorker : public QThread
+{
+    Q_OBJECT
+
+public:
+    EspeakSynthWorker(int gen, int index, const QString &spokenText,
+                      const QString &voiceSpec, int rate, int pitch,
+                      const QString &wavPath, QObject *parent = 0)
+        : QThread(parent)
+        , m_gen(gen)
+        , m_index(index)
+        , m_spokenText(spokenText)
+        , m_voiceSpec(voiceSpec)
+        , m_rate(rate)
+        , m_pitch(pitch)
+        , m_wavPath(wavPath)
+    {}
+
+signals:
+    void synthFinished(int gen, int index, bool ok, const QString &wavPath, const QString &err);
+
+protected:
+    void run();
+
+private:
+    int m_gen;
+    int m_index;
+    QString m_spokenText;
+    QString m_voiceSpec;
+    int m_rate;
+    int m_pitch;
+    QString m_wavPath;
+};
 
 class TtsManager : public QObject
 {
@@ -49,6 +87,7 @@ class TtsManager : public QObject
     Q_PROPERTY(QString geminiTestState READ geminiTestState NOTIFY geminiTestStateChanged)
     Q_PROPERTY(bool isTestingGemini READ isTestingGemini NOTIFY isTestingGeminiChanged)
     Q_PROPERTY(QString espeakViRegion READ espeakViRegion WRITE setEspeakViRegion NOTIFY espeakChanged)
+    Q_PROPERTY(QString espeakEnRegion READ espeakEnRegion WRITE setEspeakEnRegion NOTIFY espeakChanged)
     Q_PROPERTY(QString espeakVariant READ espeakVariant WRITE setEspeakVariant NOTIFY espeakChanged)
     Q_PROPERTY(bool espeakAvailable READ espeakAvailable NOTIFY espeakChanged)
     Q_PROPERTY(QString bookTitle READ bookTitle NOTIFY bookContextChanged)
@@ -140,6 +179,8 @@ public:
 
     QString espeakViRegion() const { return m_espeakViRegion; }
     Q_INVOKABLE void setEspeakViRegion(const QString &r);
+    QString espeakEnRegion() const { return m_espeakEnRegion; }
+    Q_INVOKABLE void setEspeakEnRegion(const QString &r);
     QString espeakVariant() const { return m_espeakVariant; }
     Q_INVOKABLE void setEspeakVariant(const QString &v);
     bool espeakAvailable() const;
@@ -216,13 +257,19 @@ private slots:
     void onPlaybackCompleted();
     void onMediaStateChanged(bb::multimedia::MediaState::Type state);
     void onNetworkReplyFinished();
+    void onCurrentTlsFinished(bool ok, int httpStatus, const QByteArray &data, const QString &errorString);
     void onPrefetchReplyFinished();
+    void onPrefetchTlsFinished(bool ok, int httpStatus, const QByteArray &data, const QString &errorString);
     void onBatchCacheReplyFinished();
+    void onBatchCacheTlsFinished(bool ok, int httpStatus, const QByteArray &data, const QString &errorString);
     void onDownloadReplyFinished();
+    void onDownloadTlsFinished(bool ok, int httpStatus, const QByteArray &data, const QString &errorString);
     void onGeminiTestReplyFinished();
+    void onGeminiTestTlsFinished(bool ok, int httpStatus, const QByteArray &data, const QString &errorString);
     void onSleepTimerTick();
     void onRateLimitRetryTimeout();
     void onPrefetchTimerTimeout();
+    void onEspeakSynthFinished(int gen, int index, bool ok, const QString &wavPath, const QString &err);
 
 private:
     bb::multimedia::MediaPlayer *m_player;
@@ -232,6 +279,11 @@ private:
     QNetworkReply *m_batchCacheReply;
     QNetworkReply *m_downloadReply;
     QNetworkReply *m_geminiTestReply;
+    TlsHttpWorker *m_currentTlsWorker;
+    TlsHttpWorker *m_prefetchTlsWorker;
+    TlsHttpWorker *m_batchCacheTlsWorker;
+    TlsHttpWorker *m_downloadTlsWorker;
+    TlsHttpWorker *m_geminiTestTlsWorker;
 
     QTimer *m_rateLimitTimer;
     QTimer *m_prefetchTimer;
@@ -284,9 +336,16 @@ private:
     int m_cachingIndex;
     int m_googleEndpointIndex;
     QString m_espeakViRegion;
+    QString m_espeakEnRegion;
     QString m_espeakVariant;
     int m_espeakSlot;
+    EspeakSynthWorker *m_espeakWorker;
+    int m_espeakGen;
+    QList<QPair<QString, QString> > m_pronunciationRules;
+    void retireEspeakWorker(bool waitOnShutdown);
+    QString normalizeTextForTts(const QString &text, const QString &lang) const;
     QString resolveEspeakVoiceSpec(const QString &effLang) const;
+    bool playLocalAudioFile(const QString &path, double playbackSpeed);
     bool playSentenceWithEspeak(int index, const QString &effLang);
 
     void parseSentences(const QString &rawText);
@@ -297,6 +356,17 @@ private:
     QUrl buildGoogleTtsUrl(const QString &text, const QString &lang, int endpointIdx) const;
     QNetworkRequest buildTtsRequest(const QUrl &url) const;
     QNetworkReply* sendProviderRequest(const QString &text, const QString &lang, int index, const QString &mode, int googleEndpointIdx = -1);
+    bool dispatchProviderRequest(const QString &text, const QString &lang, int index, const QString &mode,
+                                 QNetworkReply *&outReply, TlsHttpWorker *&outWorker,
+                                 const char *replySlot, const char *tlsSlot, int googleEndpointIdx = -1);
+    void cancelTransfers(bool includeBackground, bool waitOnShutdown = false);
+    void processPlayResult(bool ok, int httpStatus, const QByteArray &data, const QString &errorString,
+                           int idx, const QString &lang, const QString &provider, int googleEndpointIdx, const QString &mode);
+    void processPrefetchResult(bool ok, int httpStatus, const QByteArray &data,
+                               int idx, const QString &lang, const QString &provider, int googleEndpointIdx);
+    void processBatchResult(bool ok, int httpStatus, const QByteArray &data,
+                            int idx, const QString &lang, const QString &provider, int googleEndpointIdx);
+    void processGeminiTestResult(bool ok, int httpStatus, const QByteArray &data, const QString &errorString, const QString &modelName);
     void handleAudioData(int index, const QString &lang, const QString &mode, const QByteArray &data);
     void downloadAudioUrl(const QUrl &url, int index, const QString &lang, const QString &mode);
     void playCurrentSentence();

@@ -1,6 +1,7 @@
 import bb.cascades 1.3
 import bb.cascades.pickers 1.0
 import bb.system 1.2
+import "settings"
 
 Page {
     id: libraryPage
@@ -55,10 +56,24 @@ Page {
 
         actions: [
             ActionItem {
+                title: qsTr("Nhập sách") + Retranslate.onLanguageChanged
+                imageSource: "asset:///icons/ic_import.png"
+                onTriggered: {
+                    app.switchToTab("import");
+                }
+            },
+            ActionItem {
                 title: qsTr("Trang chủ") + Retranslate.onLanguageChanged
                 imageSource: "asset:///icons/ic_home.png"
                 onTriggered: {
                     app.switchToTab("home");
+                }
+            },
+            ActionItem {
+                title: qsTr("Quét lại") + Retranslate.onLanguageChanged
+                imageSource: "asset:///icons/ic_refresh.png"
+                onTriggered: {
+                    bookManager.scanLibrary();
                 }
             },
             ActionItem {
@@ -87,7 +102,10 @@ Page {
             imageSource: bookManager.libraryViewMode === "mosaic" ? "asset:///icons/ic_list.png" : "asset:///icons/ic_grid.png"
             ActionBar.placement: ActionBarPlacement.OnBar
             shortcuts: [
-                Shortcut { key: "V" }
+                Shortcut {
+                    key: "V"
+                    enabled: !libraryPage.isSearching && !searchInputField.focused
+                }
             ]
             onTriggered: {
                 bookManager.toggleLibraryViewMode();
@@ -106,8 +124,10 @@ Page {
             imageSource: "asset:///icons/ic_open_file.png"
             ActionBar.placement: ActionBarPlacement.InOverflow
             shortcuts: [
-                Shortcut { key: "O" },
-                Shortcut { key: "E" }
+                Shortcut {
+                    key: "O"
+                    enabled: !libraryPage.isSearching && !searchInputField.focused
+                }
             ]
             onTriggered: {
                 app.openFilePicker();
@@ -118,7 +138,10 @@ Page {
             imageSource: "asset:///icons/ic_opds.png"
             ActionBar.placement: ActionBarPlacement.InOverflow
             shortcuts: [
-                Shortcut { key: "K" }
+                Shortcut {
+                    key: "K"
+                    enabled: !libraryPage.isSearching && !searchInputField.focused
+                }
             ]
             onTriggered: {
                 app.openOpds();
@@ -129,10 +152,22 @@ Page {
             imageSource: "asset:///icons/ic_wifi.png"
             ActionBar.placement: ActionBarPlacement.InOverflow
             shortcuts: [
-                Shortcut { key: "W" }
+                Shortcut {
+                    key: "W"
+                    enabled: !libraryPage.isSearching && !searchInputField.focused
+                }
             ]
             onTriggered: {
                 app.openWifiDrop();
+            }
+        },
+        ActionItem {
+            title: qsTr("Chọn nhiều") + Retranslate.onLanguageChanged
+            imageSource: "asset:///icons/ic_done.png"
+            ActionBar.placement: ActionBarPlacement.InOverflow
+            enabled: bookManager.bookCount > 0
+            onTriggered: {
+                libraryPage.startMultiSelect();
             }
         },
         ActionItem {
@@ -172,6 +207,132 @@ Page {
 
     property string pendingDeletePath: ""
     property string pendingDeleteTitle: ""
+    property variant pendingBatchDeletePaths: []
+    property bool allSelected: false
+
+    function activeBookListView() {
+        return bookManager.libraryViewMode === "mosaic" ? mosaicListView : detailedListView;
+    }
+
+    function startMultiSelect() {
+        var lv = activeBookListView();
+        if (!lv || bookManager.bookCount <= 0) return;
+        lv.clearSelection();
+        lv.multiSelectHandler.active = true;
+        updateMultiSelectStatus(lv);
+    }
+
+    function exitMultiSelect(lv) {
+        if (!lv) lv = activeBookListView();
+        if (!lv) return;
+        lv.clearSelection();
+        lv.multiSelectHandler.active = false;
+        allSelected = false;
+    }
+
+    function selectedBooksFor(lv) {
+        var out = [];
+        if (!lv || !lv.dataModel) return out;
+        var sel = lv.selectionList();
+        if (!sel) return out;
+        var grouped = (bookManager.groupBy !== "none");
+        for (var i = 0; i < sel.length; ++i) {
+            var idx = sel[i];
+            if (grouped && idx.length < 2) continue;
+            var item = lv.dataModel.data(idx);
+            if (!item) continue;
+            var p = item.filePath ? item.filePath : item.path;
+            if (p) {
+                out.push({ path: p, item: item });
+            }
+        }
+        return out;
+    }
+
+    function updateMultiSelectStatus(lv) {
+        if (!lv) return;
+        var entries = selectedBooksFor(lv);
+        var count = entries.length;
+        var total = bookManager.bookCount;
+        allSelected = (total > 0 && count >= total);
+        if (count === 0) {
+            lv.multiSelectHandler.status = qsTr("Chưa chọn sách") + Retranslate.onLanguageChanged;
+        } else {
+            lv.multiSelectHandler.status = qsTr("Đã chọn %1 sách").arg(count) + Retranslate.onLanguageChanged;
+        }
+    }
+
+    function toggleSelectAll(lv) {
+        if (!lv) return;
+        var count = selectedBooksFor(lv).length;
+        if (count > 0 && count >= bookManager.bookCount) {
+            lv.clearSelection();
+        } else {
+            lv.selectAll();
+        }
+        updateMultiSelectStatus(lv);
+    }
+
+    function runBatchAction(lv, op) {
+        var entries = selectedBooksFor(lv);
+        if (entries.length === 0) {
+            showToast(qsTr("Chưa chọn sách nào.") + Retranslate.onLanguageChanged);
+            return;
+        }
+        var paths = [];
+        for (var i = 0; i < entries.length; ++i) {
+            paths.push(entries[i].path);
+        }
+
+        if (op === "shelf") {
+            shelfManagerSheet.openForBooks(paths);
+            return;
+        }
+        if (op === "favorite") {
+            var allFav = true;
+            for (var j = 0; j < entries.length; ++j) {
+                if (!entries[j].item.isFavorite) { allFav = false; break; }
+            }
+            var nextFav = !allFav;
+            var favCnt = bookManager.batchSetFavorite(paths, nextFav);
+            showToast((nextFav ? qsTr("Đã thêm %1 sách vào yêu thích") : qsTr("Đã bỏ %1 sách khỏi yêu thích")).arg(favCnt) + Retranslate.onLanguageChanged);
+            exitMultiSelect(lv);
+            return;
+        }
+        if (op === "readingList") {
+            var allRl = true;
+            for (var k = 0; k < entries.length; ++k) {
+                if (!entries[k].item.isReadingList) { allRl = false; break; }
+            }
+            var nextRl = !allRl;
+            var rlCnt = bookManager.batchSetReadingList(paths, nextRl);
+            showToast((nextRl ? qsTr("Đã thêm %1 sách vào DS đọc") : qsTr("Đã bỏ %1 sách khỏi DS đọc")).arg(rlCnt) + Retranslate.onLanguageChanged);
+            exitMultiSelect(lv);
+            return;
+        }
+        if (op === "completed") {
+            var allDone = true;
+            for (var m = 0; m < entries.length; ++m) {
+                if (!(entries[m].item.progress >= 100)) { allDone = false; break; }
+            }
+            var nextDone = !allDone;
+            var doneCnt = bookManager.batchSetCompleted(paths, nextDone);
+            showToast((nextDone ? qsTr("Đã đánh dấu xong %1 sách") : qsTr("Đã đánh dấu chưa đọc %1 sách")).arg(doneCnt) + Retranslate.onLanguageChanged);
+            exitMultiSelect(lv);
+            return;
+        }
+        if (op === "remove") {
+            var remCnt = bookManager.batchRemoveFromLibrary(paths);
+            showToast(qsTr("Đã xóa %1 sách khỏi thư viện").arg(remCnt) + Retranslate.onLanguageChanged);
+            exitMultiSelect(lv);
+            return;
+        }
+        if (op === "delete") {
+            pendingBatchDeletePaths = paths;
+            batchDeleteDialog.body = qsTr("%1 tệp sách đã chọn sẽ bị xóa vĩnh viễn khỏi bộ nhớ máy. Bạn có chắc chắn?").arg(paths.length) + Retranslate.onLanguageChanged;
+            batchDeleteDialog.show();
+        }
+    }
 
     function openShelfAssign(filePath, title) {
         shelfManagerSheet.openForBook(filePath, title);
@@ -186,15 +347,58 @@ Page {
     }
 
     titleBar: TitleBar {
-        title: qsTr("Tủ Sách") + Retranslate.onLanguageChanged
+        kind: TitleBarKind.FreeForm
         appearance: TitleBarAppearance.Plain
-        acceptAction: ActionItem {
-            title: (libraryPage.isSearching ? qsTr("Đóng") : qsTr("Tìm")) + Retranslate.onLanguageChanged
-            onTriggered: {
-                libraryPage.isSearching = !libraryPage.isSearching;
-                if (!libraryPage.isSearching) {
-                    searchInputField.text = "";
-                    bookManager.setSearchQuery("");
+        kindProperties: FreeFormTitleBarKindProperties {
+            expandableArea {
+                indicatorVisibility: TitleBarExpandableAreaIndicatorVisibility.Hidden
+            }
+            Container {
+                horizontalAlignment: HorizontalAlignment.Fill
+                verticalAlignment: VerticalAlignment.Fill
+                leftPadding: bookManager.dp(16)
+                rightPadding: bookManager.dp(8)
+                background: Color.create(bookManager.uiCard)
+                layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
+
+                Label {
+                    verticalAlignment: VerticalAlignment.Center
+                    layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
+                    text: qsTr("Tủ Sách") + Retranslate.onLanguageChanged
+                    textStyle.base: SystemDefaults.TextStyles.TitleText
+                    textStyle.fontWeight: FontWeight.W500
+                    textStyle.color: Color.create(bookManager.uiInk)
+                    autoSize.maxLineCount: 1
+                }
+
+                Container {
+                    verticalAlignment: VerticalAlignment.Center
+                    preferredWidth: bookManager.dp(56)
+                    preferredHeight: bookManager.dp(54)
+                    focusPolicy: FocusPolicy.Touch
+                    layout: DockLayout {}
+                    gestureHandlers: [
+                        TapHandler {
+                            onTapped: {
+                                libraryPage.isSearching = !libraryPage.isSearching;
+                                if (!libraryPage.isSearching) {
+                                    searchInputField.text = "";
+                                    bookManager.setSearchQuery("");
+                                }
+                            }
+                        }
+                    ]
+                    ImageView {
+                        accessibility.name: (libraryPage.isSearching ? qsTr("Đóng") : qsTr("Tìm")) + Retranslate.onLanguageChanged
+                        horizontalAlignment: HorizontalAlignment.Center
+                        verticalAlignment: VerticalAlignment.Center
+                        preferredWidth: bookManager.dp(34)
+                        preferredHeight: bookManager.dp(34)
+                        scalingMethod: ScalingMethod.AspectFit
+                        imageSource: libraryPage.isSearching
+                                     ? (bookManager.appTheme === "dark" ? "asset:///icons/ic_clear.png" : "asset:///icons/ic_clear_dark.png")
+                                     : (bookManager.appTheme === "dark" ? "asset:///icons/ic_search.png" : "asset:///icons/ic_search_dark.png")
+                    }
                 }
             }
         }
@@ -300,7 +504,7 @@ Page {
                         value: "reading"
                     }
                     Option {
-                        text: qsTr("Yêu thích") + Retranslate.onLanguageChanged
+                        text: qsTr("Yêu Thích") + Retranslate.onLanguageChanged
                         value: "favorites"
                     }
                     Option {
@@ -559,7 +763,64 @@ Page {
                     visible: bookManager.bookCount > 0 && bookManager.libraryViewMode === "mosaic"
                     horizontalAlignment: HorizontalAlignment.Fill
                     verticalAlignment: VerticalAlignment.Fill
-                    dataModel: bookManager.model
+                    dataModel: visible ? bookManager.model : null
+
+                    multiSelectAction: MultiSelectActionItem {
+                        title: qsTr("Chọn nhiều...") + Retranslate.onLanguageChanged
+                    }
+
+                    multiSelectHandler {
+                        status: qsTr("Chưa chọn sách") + Retranslate.onLanguageChanged
+                        actions: [
+                            ActionItem {
+                                title: libraryPage.allSelected ? (qsTr("Bỏ chọn tất cả") + Retranslate.onLanguageChanged) : (qsTr("Chọn tất cả") + Retranslate.onLanguageChanged)
+                                imageSource: "asset:///icons/ic_done.png"
+                                ActionBar.placement: ActionBarPlacement.OnBar
+                                onTriggered: { libraryPage.toggleSelectAll(mosaicListView); }
+                            },
+                            ActionItem {
+                                title: qsTr("Thêm vào kệ...") + Retranslate.onLanguageChanged
+                                imageSource: "asset:///icons/ic_library.png"
+                                ActionBar.placement: ActionBarPlacement.OnBar
+                                onTriggered: { libraryPage.runBatchAction(mosaicListView, "shelf"); }
+                            },
+                            ActionItem {
+                                title: qsTr("Yêu thích") + Retranslate.onLanguageChanged
+                                imageSource: "asset:///icons/ic_star.png"
+                                ActionBar.placement: ActionBarPlacement.OnBar
+                                onTriggered: { libraryPage.runBatchAction(mosaicListView, "favorite"); }
+                            },
+                            ActionItem {
+                                title: qsTr("DS đọc") + Retranslate.onLanguageChanged
+                                imageSource: "asset:///icons/ic_book.png"
+                                ActionBar.placement: ActionBarPlacement.InOverflow
+                                onTriggered: { libraryPage.runBatchAction(mosaicListView, "readingList"); }
+                            },
+                            ActionItem {
+                                title: qsTr("Đã đọc xong") + Retranslate.onLanguageChanged
+                                imageSource: "asset:///icons/ic_done.png"
+                                ActionBar.placement: ActionBarPlacement.InOverflow
+                                onTriggered: { libraryPage.runBatchAction(mosaicListView, "completed"); }
+                            },
+                            ActionItem {
+                                title: qsTr("Xóa khỏi thư viện") + Retranslate.onLanguageChanged
+                                imageSource: "asset:///icons/ic_clear.png"
+                                ActionBar.placement: ActionBarPlacement.InOverflow
+                                onTriggered: { libraryPage.runBatchAction(mosaicListView, "remove"); }
+                            },
+                            DeleteActionItem {
+                                title: qsTr("Xóa file khỏi máy") + Retranslate.onLanguageChanged
+                                onTriggered: { libraryPage.runBatchAction(mosaicListView, "delete"); }
+                            }
+                        ]
+                        onActiveChanged: { libraryPage.updateMultiSelectStatus(mosaicListView); }
+                        onCanceled: {
+                            mosaicListView.clearSelection();
+                            libraryPage.updateMultiSelectStatus(mosaicListView);
+                        }
+                    }
+
+                    onSelectionChanged: { libraryPage.updateMultiSelectStatus(mosaicListView); }
 
                     layout: GridListLayout {
                         columnCount: bookManager.isHiRes ? 4 : 3
@@ -572,7 +833,7 @@ Page {
                     listItemComponents: [
                         ListItemComponent {
                             type: "header"
-                            Header {
+                            SectionHeader {
                                 title: ListItemData ? ListItemData : ""
                             }
                         },
@@ -891,12 +1152,54 @@ Page {
                                             }
                                         }
                                     }
+
+                                    // Multi-select tint + corner checkbox overlay
+                                    Container {
+                                        visible: ctxCell427.ListItem.selected && ctxCell427.ListItem.view.multiSelectHandler.active
+                                        horizontalAlignment: HorizontalAlignment.Fill
+                                        verticalAlignment: VerticalAlignment.Fill
+                                        background: Color.create("#38D4A359")
+                                    }
+
+                                    Container {
+                                        visible: ctxCell427.ListItem.view.multiSelectHandler.active
+                                        horizontalAlignment: HorizontalAlignment.Left
+                                        verticalAlignment: VerticalAlignment.Top
+                                        topMargin: bookManager.dp(6)
+                                        leftMargin: bookManager.dp(6)
+                                        preferredWidth: bookManager.dp(28)
+                                        preferredHeight: bookManager.dp(28)
+                                        background: Color.create("#FFFFFF")
+                                        leftPadding: 1
+                                        rightPadding: 1
+                                        topPadding: 1
+                                        bottomPadding: 1
+                                        layout: DockLayout {}
+
+                                        Container {
+                                            horizontalAlignment: HorizontalAlignment.Fill
+                                            verticalAlignment: VerticalAlignment.Fill
+                                            background: ctxCell427.ListItem.selected ? Color.create(bookManager.uiAccent) : Color.create("#99000000")
+                                            layout: DockLayout {}
+
+                                            Label {
+                                                visible: ctxCell427.ListItem.selected
+                                                horizontalAlignment: HorizontalAlignment.Center
+                                                verticalAlignment: VerticalAlignment.Center
+                                                text: "✓"
+                                                textStyle.base: SystemDefaults.TextStyles.SmallText
+                                                textStyle.fontWeight: FontWeight.Bold
+                                                textStyle.color: Color.create("#000000")
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
                     ]
 
                     onTriggered: {
+                        if (mosaicListView.multiSelectHandler.active) return;
                         if (bookManager.groupBy !== "none" && indexPath.length < 2) return;
                         var chosenItem = dataModel.data(indexPath);
                         if (!chosenItem) return;
@@ -919,7 +1222,64 @@ Page {
                     visible: bookManager.bookCount > 0 && bookManager.libraryViewMode === "detailed"
                     horizontalAlignment: HorizontalAlignment.Fill
                     verticalAlignment: VerticalAlignment.Fill
-                    dataModel: bookManager.model
+                    dataModel: visible ? bookManager.model : null
+
+                    multiSelectAction: MultiSelectActionItem {
+                        title: qsTr("Chọn nhiều...") + Retranslate.onLanguageChanged
+                    }
+
+                    multiSelectHandler {
+                        status: qsTr("Chưa chọn sách") + Retranslate.onLanguageChanged
+                        actions: [
+                            ActionItem {
+                                title: libraryPage.allSelected ? (qsTr("Bỏ chọn tất cả") + Retranslate.onLanguageChanged) : (qsTr("Chọn tất cả") + Retranslate.onLanguageChanged)
+                                imageSource: "asset:///icons/ic_done.png"
+                                ActionBar.placement: ActionBarPlacement.OnBar
+                                onTriggered: { libraryPage.toggleSelectAll(detailedListView); }
+                            },
+                            ActionItem {
+                                title: qsTr("Thêm vào kệ...") + Retranslate.onLanguageChanged
+                                imageSource: "asset:///icons/ic_library.png"
+                                ActionBar.placement: ActionBarPlacement.OnBar
+                                onTriggered: { libraryPage.runBatchAction(detailedListView, "shelf"); }
+                            },
+                            ActionItem {
+                                title: qsTr("Yêu thích") + Retranslate.onLanguageChanged
+                                imageSource: "asset:///icons/ic_star.png"
+                                ActionBar.placement: ActionBarPlacement.OnBar
+                                onTriggered: { libraryPage.runBatchAction(detailedListView, "favorite"); }
+                            },
+                            ActionItem {
+                                title: qsTr("DS đọc") + Retranslate.onLanguageChanged
+                                imageSource: "asset:///icons/ic_book.png"
+                                ActionBar.placement: ActionBarPlacement.InOverflow
+                                onTriggered: { libraryPage.runBatchAction(detailedListView, "readingList"); }
+                            },
+                            ActionItem {
+                                title: qsTr("Đã đọc xong") + Retranslate.onLanguageChanged
+                                imageSource: "asset:///icons/ic_done.png"
+                                ActionBar.placement: ActionBarPlacement.InOverflow
+                                onTriggered: { libraryPage.runBatchAction(detailedListView, "completed"); }
+                            },
+                            ActionItem {
+                                title: qsTr("Xóa khỏi thư viện") + Retranslate.onLanguageChanged
+                                imageSource: "asset:///icons/ic_clear.png"
+                                ActionBar.placement: ActionBarPlacement.InOverflow
+                                onTriggered: { libraryPage.runBatchAction(detailedListView, "remove"); }
+                            },
+                            DeleteActionItem {
+                                title: qsTr("Xóa file khỏi máy") + Retranslate.onLanguageChanged
+                                onTriggered: { libraryPage.runBatchAction(detailedListView, "delete"); }
+                            }
+                        ]
+                        onActiveChanged: { libraryPage.updateMultiSelectStatus(detailedListView); }
+                        onCanceled: {
+                            detailedListView.clearSelection();
+                            libraryPage.updateMultiSelectStatus(detailedListView);
+                        }
+                    }
+
+                    onSelectionChanged: { libraryPage.updateMultiSelectStatus(detailedListView); }
 
                     layout: StackListLayout {
                         headerMode: bookManager.groupBy !== "none" ? ListHeaderMode.Sticky : ListHeaderMode.None
@@ -928,7 +1288,7 @@ Page {
                     listItemComponents: [
                         ListItemComponent {
                             type: "header"
-                            Header {
+                            SectionHeader {
                                 title: ListItemData ? ListItemData : ""
                             }
                         },
@@ -1014,11 +1374,45 @@ Page {
                                 Container {
                                     horizontalAlignment: HorizontalAlignment.Fill
                                     minHeight: bookManager.dp(140)
+                                    background: (ctxCell819.ListItem.selected && ctxCell819.ListItem.view.multiSelectHandler.active) ?
+                                                Color.create(bookManager.uiActive) : Color.Transparent
                                     topPadding: bookManager.dp(6)
                                     bottomPadding: bookManager.dp(6)
                                     leftPadding: bookManager.dp(14)
                                     rightPadding: bookManager.dp(14)
                                     layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
+
+                                    // Multi-select checkbox column
+                                    Container {
+                                        visible: ctxCell819.ListItem.view.multiSelectHandler.active
+                                        verticalAlignment: VerticalAlignment.Center
+                                        rightMargin: bookManager.dp(12)
+                                        preferredWidth: bookManager.dp(28)
+                                        preferredHeight: bookManager.dp(28)
+                                        background: Color.create(bookManager.uiHairline)
+                                        leftPadding: 1
+                                        rightPadding: 1
+                                        topPadding: 1
+                                        bottomPadding: 1
+                                        layout: DockLayout {}
+
+                                        Container {
+                                            horizontalAlignment: HorizontalAlignment.Fill
+                                            verticalAlignment: VerticalAlignment.Fill
+                                            background: ctxCell819.ListItem.selected ? Color.create(bookManager.uiAccent) : Color.create(bookManager.uiCard)
+                                            layout: DockLayout {}
+
+                                            Label {
+                                                visible: ctxCell819.ListItem.selected
+                                                horizontalAlignment: HorizontalAlignment.Center
+                                                verticalAlignment: VerticalAlignment.Center
+                                                text: "✓"
+                                                textStyle.base: SystemDefaults.TextStyles.SmallText
+                                                textStyle.fontWeight: FontWeight.Bold
+                                                textStyle.color: Color.create("#000000")
+                                            }
+                                        }
+                                    }
 
                                     // Cover Thumbnail (near-full-height)
                                     Container {
@@ -1194,6 +1588,7 @@ Page {
                     ]
 
                     onTriggered: {
+                        if (detailedListView.multiSelectHandler.active) return;
                         if (bookManager.groupBy !== "none" && indexPath.length < 2) return;
                         var chosenItem = dataModel.data(indexPath);
                         if (!chosenItem) return;
@@ -1304,11 +1699,30 @@ Page {
                 }
             }
         },
+        SystemDialog {
+            id: batchDeleteDialog
+            title: qsTr("Xóa các file đã chọn?") + Retranslate.onLanguageChanged
+            confirmButton.label: qsTr("Xóa vĩnh viễn") + Retranslate.onLanguageChanged
+            cancelButton.label: qsTr("Hủy") + Retranslate.onLanguageChanged
+            onFinished: {
+                if (result === SystemUiResult.ConfirmButtonSelection && libraryPage.pendingBatchDeletePaths.length > 0) {
+                    var delCnt = bookManager.batchDeleteBookFiles(libraryPage.pendingBatchDeletePaths);
+                    libraryPage.showToast(delCnt > 0 ? qsTr("Đã xóa %1 file khỏi bộ nhớ.").arg(delCnt) : qsTr("Không thể xóa file khỏi bộ nhớ."));
+                    libraryPage.pendingBatchDeletePaths = [];
+                    libraryPage.exitMultiSelect(libraryPage.activeBookListView());
+                } else if (result !== SystemUiResult.ConfirmButtonSelection) {
+                    libraryPage.pendingBatchDeletePaths = [];
+                }
+            }
+        },
         FilterSortSheet {
             id: filterSortSheet
         },
         ShelfManagerSheet {
             id: shelfManagerSheet
+            onBatchCompleted: {
+                libraryPage.exitMultiSelect(libraryPage.activeBookListView());
+            }
         },
         ArrayDataModel {
             id: customShelvesChipModel
@@ -1319,6 +1733,13 @@ Page {
         bookManager.setIsLoadingBook(false);
         bookManager.pageRenderTimeout.connect(function() {
             bookManager.setIsLoadingBook(false);
+        });
+        bookManager.libraryViewModeChanged.connect(function() {
+            mosaicListView.clearSelection();
+            mosaicListView.multiSelectHandler.active = false;
+            detailedListView.clearSelection();
+            detailedListView.multiSelectHandler.active = false;
+            libraryPage.allSelected = false;
         });
         bookManager.customShelvesChanged.connect(libraryPage.refreshCustomShelvesBar);
         bookManager.categoryFilterChanged.connect(libraryPage.refreshCustomShelvesBar);

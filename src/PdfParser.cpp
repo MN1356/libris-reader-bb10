@@ -6,11 +6,16 @@
 #include "pdfrenderrequest.h"
 #include "pdfabstractdocument.h"
 #include "interfaces/ipdfsettings.h"
+#include "mupdf_text_api.h"
+#include "libris_ocr_api.h"
 
 #include <QFileInfo>
 #include <QFile>
 #include <QDir>
+#include <QBuffer>
+#include <QTime>
 #include <QtGui/QImage>
+#include <bb/PixelFormat>
 #include <QTextCodec>
 #include <QCryptographicHash>
 #include <QDebug>
@@ -19,7 +24,22 @@
 #include <QMutexLocker>
 #include <QWaitCondition>
 #include <QMap>
+#include <QVector>
 #include <QMetaObject>
+
+// Serialize C wrapper calls across worker/UI threads; heap-allocated so detached threads never hit static teardown.
+static QMutex * const s_mupdfMutex = new QMutex();
+static QMutex * const s_ocrMutex = new QMutex();
+
+struct PdfFastWord {
+    double x0;
+    double y0;
+    double x1;
+    double y1;
+    int line;
+    int block;
+    QString text;
+};
 
 class LibrisPdfSettings : public INSRSettings {
 public:
@@ -41,6 +61,63 @@ public:
     virtual bool isStarting() const { return starting; }
 };
 
+static QByteArray librisImageDataToJpeg(const bb::ImageData &data, int quality = 84)
+{
+    int w = data.width();
+    int h = data.height();
+    if (w <= 0 || h <= 0) return QByteArray();
+    const unsigned char *src = data.constPixels();
+    int srcBpl = data.bytesPerLine();
+    if (!src || srcBpl < w * 4) return QByteArray();
+
+    QImage img(w, h, QImage::Format_RGB888);
+    if (img.isNull()) return QByteArray();
+    for (int y = 0; y < h; ++y) {
+        const unsigned char *s = src + y * srcBpl;
+        unsigned char *d = img.scanLine(y);
+        for (int x = 0; x < w; ++x) {
+            d[0] = s[0];
+            d[1] = s[1];
+            d[2] = s[2];
+            s += 4;
+            d += 3;
+        }
+    }
+    QByteArray ba;
+    QBuffer buf(&ba);
+    buf.open(QIODevice::WriteOnly);
+    img.save(&buf, "JPG", quality);
+    return ba;
+}
+
+static bb::ImageData librisJpegToImageData(const QByteArray &jpg)
+{
+    if (jpg.isEmpty()) return bb::ImageData();
+    QImage decoded = QImage::fromData(jpg, "JPG");
+    if (decoded.isNull()) return bb::ImageData();
+    if (decoded.format() != QImage::Format_RGB888) {
+        decoded = decoded.convertToFormat(QImage::Format_RGB888);
+    }
+    int w = decoded.width();
+    int h = decoded.height();
+    bb::ImageData out(bb::PixelFormat::RGBX, w, h);
+    unsigned char *dst = out.pixels();
+    int dstBpl = out.bytesPerLine();
+    for (int y = 0; y < h; ++y) {
+        const unsigned char *s = decoded.constScanLine(y);
+        unsigned char *d = dst + y * dstBpl;
+        for (int x = 0; x < w; ++x) {
+            d[0] = s[0];
+            d[1] = s[1];
+            d[2] = s[2];
+            d[3] = 0xFF;
+            s += 3;
+            d += 4;
+        }
+    }
+    return out;
+}
+
 class PdfStreamWorker : public QThread {
 public:
     explicit PdfStreamWorker(PdfParser *parser)
@@ -49,10 +126,14 @@ public:
         , m_doc(NULL)
         , m_pendingDoc(NULL)
         , m_hasPendingDoc(false)
+        , m_hasPendingMeta(false)
         , m_stop(false)
         , m_generation(0)
         , m_pageWidth(720)
         , m_focusPage(1)
+        , m_activePage(0)
+        , m_activeWidth(0)
+        , m_docPageCount(0)
         , m_inverted(false)
         , m_autoCrop(false)
         , m_rotation(NSRAbstractDocument::NSR_DOCUMENT_ROTATION_0)
@@ -62,20 +143,31 @@ public:
         stopWorker();
     }
 
+    static inline int fastWidthFor(int fullWidth) {
+        return qBound(480, fullWidth / 2, 720);
+    }
+
     void setDocument(NSRAbstractDocument *doc, int gen, int pageWidth, bool inverted, bool autoCrop,
-                     NSRAbstractDocument::NSRDocumentRotation rot) {
+                     NSRAbstractDocument::NSRDocumentRotation rot,
+                     const QString &filePath = QString(), const QString &password = QString(), int pageCount = 0) {
         QMutexLocker lock(&m_mutex);
         if (m_hasPendingDoc && m_pendingDoc && m_pendingDoc != doc) {
             delete m_pendingDoc;
         }
         m_pendingDoc = doc;
         m_hasPendingDoc = true;
+        m_hasPendingMeta = true;
+        m_pendingFilePath = filePath;
+        m_pendingPassword = password;
+        m_pendingPageCount = pageCount;
         m_generation = gen;
         m_pageWidth = qMax(240, pageWidth);
         m_inverted = inverted;
         m_autoCrop = autoCrop;
         m_rotation = rot;
-        m_queue.clear();
+        m_fastQueue.clear();
+        m_hiresQueue.clear();
+        m_activeWidth = 0;
         m_cond.wakeOne();
     }
 
@@ -87,7 +179,9 @@ public:
         m_inverted = inverted;
         m_autoCrop = autoCrop;
         m_rotation = rot;
-        m_queue.clear();
+        m_fastQueue.clear();
+        m_hiresQueue.clear();
+        m_activeWidth = 0;
         m_cond.wakeOne();
     }
 
@@ -95,34 +189,67 @@ public:
         if (focusPage < 1) return;
         QMutexLocker lock(&m_mutex);
         m_focusPage = focusPage;
-        for (int i = m_queue.size() - 1; i >= 0; --i) {
-            if (qAbs(m_queue.at(i) - m_focusPage) > 5) {
-                m_queue.removeAt(i);
+        for (int i = m_fastQueue.size() - 1; i >= 0; --i) {
+            if (qAbs(m_fastQueue.at(i) - m_focusPage) > 6) {
+                m_fastQueue.removeAt(i);
+            }
+        }
+        for (int i = m_hiresQueue.size() - 1; i >= 0; --i) {
+            if (qAbs(m_hiresQueue.at(i) - m_focusPage) > 1) {
+                m_hiresQueue.removeAt(i);
             }
         }
     }
 
-    void enqueuePage(int pageNumber, int gen, int focusPage) {
+    void enqueuePage(int pageNumber, int gen, int focusPage, int knownWidth = 0) {
         if (pageNumber < 1) return;
         QMutexLocker lock(&m_mutex);
         if (gen != m_generation || m_stop) return;
-        if (!m_doc && !m_hasPendingDoc) return;
+        if (!m_doc && !m_hasPendingDoc && m_filePath.isEmpty() && m_pendingFilePath.isEmpty()) return;
         if (focusPage >= 1) {
             m_focusPage = focusPage;
-            for (int i = m_queue.size() - 1; i >= 0; --i) {
-                if (qAbs(m_queue.at(i) - m_focusPage) > 5) {
-                    m_queue.removeAt(i);
+            for (int i = m_fastQueue.size() - 1; i >= 0; --i) {
+                if (qAbs(m_fastQueue.at(i) - m_focusPage) > 6) {
+                    m_fastQueue.removeAt(i);
+                }
+            }
+            for (int i = m_hiresQueue.size() - 1; i >= 0; --i) {
+                if (qAbs(m_hiresQueue.at(i) - m_focusPage) > 1) {
+                    m_hiresQueue.removeAt(i);
                 }
             }
         }
-        if (qAbs(pageNumber - m_focusPage) > 4) {
+        if (qAbs(pageNumber - m_focusPage) > 5) {
             return;
         }
-        if (m_queue.contains(pageNumber)) {
+        QString activePath = !m_pendingFilePath.isEmpty() ? m_pendingFilePath : m_filePath;
+        bool progressive = (activePath.endsWith(".pdf", Qt::CaseInsensitive) && m_pageWidth > 960);
+        if (!progressive) {
+            if (knownWidth >= m_pageWidth) return;
+            if (pageNumber == m_activePage || m_fastQueue.contains(pageNumber)) {
+                return;
+            }
+            m_fastQueue.append(pageNumber);
+            m_cond.wakeOne();
             return;
         }
-        m_queue.append(pageNumber);
-        m_cond.wakeOne();
+
+        if (knownWidth >= m_pageWidth) return;
+        int fastW = fastWidthFor(m_pageWidth);
+        bool added = false;
+        if (knownWidth < fastW && pageNumber != m_activePage && !m_fastQueue.contains(pageNumber)) {
+            m_fastQueue.append(pageNumber);
+            added = true;
+        }
+        if (qAbs(pageNumber - m_focusPage) <= 1 &&
+            !(m_activePage == pageNumber && m_activeWidth >= m_pageWidth) &&
+            !m_hiresQueue.contains(pageNumber)) {
+            m_hiresQueue.append(pageNumber);
+            added = true;
+        }
+        if (added) {
+            m_cond.wakeOne();
+        }
     }
 
     bool stopWorker() {
@@ -130,7 +257,8 @@ public:
             QMutexLocker lock(&m_mutex);
             m_stop = true;
             m_parser = NULL;
-            m_queue.clear();
+            m_fastQueue.clear();
+            m_hiresQueue.clear();
             m_cond.wakeAll();
         }
         bool stopped = true;
@@ -157,14 +285,27 @@ protected:
             int pageNumber = 0;
             int gen = 0;
             int pageWidth = 720;
+            int targetWidth = 720;
+            bool isHiResPass = true;
             bool inverted = false;
             bool autoCrop = false;
             NSRAbstractDocument::NSRDocumentRotation rot = NSRAbstractDocument::NSR_DOCUMENT_ROTATION_0;
+            QString curPath;
+            QString curPw;
 
             {
                 QMutexLocker lock(&m_mutex);
-                while (!m_stop && !m_hasPendingDoc && m_queue.isEmpty()) {
+                m_activePage = 0;
+                m_activeWidth = 0;
+                while (!m_stop && !m_hasPendingDoc && !m_hasPendingMeta &&
+                       m_fastQueue.isEmpty() && m_hiresQueue.isEmpty()) {
                     m_cond.wait(&m_mutex);
+                }
+                if (m_hasPendingMeta) {
+                    m_filePath = m_pendingFilePath;
+                    m_password = m_pendingPassword;
+                    m_docPageCount = m_pendingPageCount;
+                    m_hasPendingMeta = false;
                 }
                 if (m_hasPendingDoc) {
                     NSRAbstractDocument *oldDoc = m_doc;
@@ -178,67 +319,142 @@ protected:
                 if (m_stop) {
                     break;
                 }
-                if (m_queue.isEmpty() || !m_doc) {
+                bool isPdfPath = m_filePath.endsWith(".pdf", Qt::CaseInsensitive);
+                if ((m_fastQueue.isEmpty() && m_hiresQueue.isEmpty()) || (!isPdfPath && !m_doc)) {
                     continue;
                 }
+                bool progressive = (isPdfPath && m_pageWidth > 960);
+                QList<int> &activeQ = !m_fastQueue.isEmpty() ? m_fastQueue : m_hiresQueue;
+                bool poppedFast = !m_fastQueue.isEmpty();
                 int bestIdx = 0;
-                int bestDist = qAbs(m_queue.at(0) - m_focusPage);
-                for (int i = 1; i < m_queue.size(); ++i) {
-                    int cand = m_queue.at(i);
+                int bestDist = qAbs(activeQ.at(0) - m_focusPage);
+                for (int i = 1; i < activeQ.size(); ++i) {
+                    int cand = activeQ.at(i);
                     int d = qAbs(cand - m_focusPage);
-                    int bestPg = m_queue.at(bestIdx);
+                    int bestPg = activeQ.at(bestIdx);
                     if (d < bestDist || (d == bestDist && (cand >= m_focusPage) && (bestPg < m_focusPage))) {
                         bestIdx = i;
                         bestDist = d;
                     }
                 }
-                pageNumber = m_queue.takeAt(bestIdx);
+                pageNumber = activeQ.takeAt(bestIdx);
                 gen = m_generation;
                 pageWidth = m_pageWidth;
+                if (progressive && poppedFast) {
+                    targetWidth = fastWidthFor(pageWidth);
+                    isHiResPass = false;
+                } else {
+                    targetWidth = pageWidth;
+                    isHiResPass = true;
+                }
+                m_activePage = pageNumber;
+                m_activeWidth = targetWidth;
                 inverted = m_inverted;
                 autoCrop = m_autoCrop;
                 rot = m_rotation;
+                curPath = m_filePath;
+                curPw = m_password;
             }
 
-            if (m_parser && m_parser->hasStreamPage(pageNumber, gen)) {
+            if (m_parser && m_parser->hasStreamPage(pageNumber, gen, targetWidth)) {
                 QMetaObject::invokeMethod(m_parser, "onStreamPageReady", Qt::QueuedConnection,
                                           Q_ARG(int, gen), Q_ARG(int, pageNumber));
                 continue;
             }
 
-            if (!m_doc || pageNumber < 1 || pageNumber > m_doc->getPageCount()) {
-                qWarning() << "[PdfStreamWorker] Invalid doc/page:" << (m_doc != NULL) << "pg=" << pageNumber << "cnt=" << (m_doc ? m_doc->getPageCount() : -1);
+            // Compressed cache only holds full-res renders, so hitting it satisfies any pass cleanly.
+            if (m_parser && m_parser->tryCompressedCache(gen, pageNumber)) {
+                qDebug() << "[PdfStreamWorker] cache-hit pg=" << pageNumber;
+                QMetaObject::invokeMethod(m_parser, "onStreamPageReady", Qt::QueuedConnection,
+                                          Q_ARG(int, gen), Q_ARG(int, pageNumber));
                 continue;
             }
 
-            m_doc->setPageWidth(pageWidth);
-            m_doc->setZoomToWidth(true);
-            m_doc->setInvertedColors(inverted);
-            m_doc->setAutoCrop(autoCrop);
-            m_doc->setRotation(rot);
-            m_doc->setTextOnly(false);
-
-            NSRRenderInfo info = m_doc->renderPage(pageNumber);
             bb::ImageData img;
             QString extractedText;
-            if (info.isSuccessRender()) {
-                img = m_doc->getCurrentPage();
-                extractedText = m_doc->getText();
+            QTime timer;
+            timer.start();
+            bool usedMupdf = false;
+
+            if (curPath.endsWith(".pdf", Qt::CaseInsensitive)) {
+                int rotDeg = 0;
+                if (rot == NSRAbstractDocument::NSR_DOCUMENT_ROTATION_90) rotDeg = 90;
+                else if (rot == NSRAbstractDocument::NSR_DOCUMENT_ROTATION_180) rotDeg = 180;
+                else if (rot == NSRAbstractDocument::NSR_DOCUMENT_ROTATION_270) rotDeg = 270;
+
+                QByteArray pathBytes = curPath.toUtf8();
+                QByteArray pwBytes = curPw.toUtf8();
+                unsigned char *rgbx = NULL;
+                int rw = 0, rh = 0;
+                {
+                    QMutexLocker mLock(s_mupdfMutex);
+                    int rc = libris_mupdf_render_page(
+                        pathBytes.constData(),
+                        pwBytes.isEmpty() ? "" : pwBytes.constData(),
+                        pageNumber,
+                        targetWidth,
+                        rotDeg,
+                        inverted ? 1 : 0,
+                        autoCrop ? 1 : 0,
+                        &rgbx,
+                        &rw,
+                        &rh
+                    );
+                    if (rc > 0 && rgbx && rw > 0 && rh > 0) {
+                        img = bb::ImageData::fromPixels(rgbx, bb::PixelFormat::RGBX, rw, rh, rw * 4);
+                        usedMupdf = true;
+                    }
+                    libris_mupdf_free_bitmap(rgbx);
+                }
             }
-            qDebug() << "[PdfStreamWorker] rendered pg=" << pageNumber << "ok=" << info.isSuccessRender()
-                     << "size=" << img.width() << "x" << img.height() << "w=" << pageWidth << "inv=" << inverted;
+
+            if (!usedMupdf && m_doc) {
+                if (pageNumber < 1 || pageNumber > m_doc->getPageCount()) {
+                    qWarning() << "[PdfStreamWorker] Invalid doc/page:" << (m_doc != NULL) << "pg=" << pageNumber;
+                    continue;
+                }
+                m_doc->setPageWidth(targetWidth);
+                m_doc->setZoomToWidth(true);
+                m_doc->setInvertedColors(inverted);
+                m_doc->setAutoCrop(autoCrop);
+                m_doc->setRotation(rot);
+                m_doc->setTextOnly(false);
+
+                NSRRenderInfo info = m_doc->renderPage(pageNumber);
+                if (info.isSuccessRender()) {
+                    img = m_doc->getCurrentPage();
+                    extractedText = m_doc->getText();
+                }
+            }
+
+            qDebug() << "[PdfStreamWorker] rendered pg=" << pageNumber
+                     << (usedMupdf ? "mupdf" : "nsr")
+                     << (isHiResPass ? "hires" : "fast")
+                     << "ms=" << timer.elapsed()
+                     << "size=" << img.width() << "x" << img.height()
+                     << "w=" << targetWidth << "inv=" << inverted;
 
             bool validGen = false;
+            bool queueIdle = false;
             PdfParser *targetParser = NULL;
             {
                 QMutexLocker lock(&m_mutex);
-                validGen = (!m_stop && !m_hasPendingDoc && gen == m_generation);
+                validGen = (!m_stop && !m_hasPendingDoc && !m_hasPendingMeta && gen == m_generation);
+                queueIdle = m_fastQueue.isEmpty() && m_hiresQueue.isEmpty();
                 targetParser = m_parser;
+                m_activePage = 0;
+                m_activeWidth = 0;
             }
             if (validGen && img.width() > 0 && img.height() > 0 && targetParser) {
                 targetParser->storeStreamPage(gen, pageNumber, img, extractedText);
                 QMetaObject::invokeMethod(targetParser, "onStreamPageReady", Qt::QueuedConnection,
                                           Q_ARG(int, gen), Q_ARG(int, pageNumber));
+                if (queueIdle && isHiResPass) {
+                    QByteArray jpg = librisImageDataToJpeg(img, 84);
+                    if (!jpg.isEmpty()) {
+                        targetParser->storeCompressedPage(gen, pageNumber, jpg);
+                    }
+                }
             }
         }
         if (m_doc) {
@@ -254,14 +470,24 @@ private:
     NSRAbstractDocument *m_doc;
     NSRAbstractDocument *m_pendingDoc;
     bool m_hasPendingDoc;
+    bool m_hasPendingMeta;
     bool m_stop;
     int m_generation;
     int m_pageWidth;
     int m_focusPage;
+    int m_activePage;
+    int m_activeWidth;
+    int m_docPageCount;
     bool m_inverted;
     bool m_autoCrop;
     NSRAbstractDocument::NSRDocumentRotation m_rotation;
-    QList<int> m_queue;
+    QString m_filePath;
+    QString m_password;
+    QString m_pendingFilePath;
+    QString m_pendingPassword;
+    int m_pendingPageCount;
+    QList<int> m_fastQueue;
+    QList<int> m_hiresQueue;
 };
 
 struct PdfParserPrivate {
@@ -287,12 +513,21 @@ struct PdfParserPrivate {
     mutable QMutex streamMutex;
     QMap<int, bb::ImageData> streamCache;
     QList<int> streamLru;
+    QMap<int, QByteArray> compressedCache;
+    QList<int> compressedLru;
     int streamGeneration;
 
     mutable QMutex textDocMutex;
     NSRAbstractDocument *textDoc;
     QMap<int, QString> textCache;
     QList<int> textLru;
+    QMap<int, QVariantList> wordsCache;
+    QMap<int, QVector<PdfFastWord> > fastWordsCache;
+    QList<int> wordsLru;
+    QMap<int, QVariantList> ocrWordsCache;
+    QMap<int, QVector<PdfFastWord> > ocrFastWordsCache;
+    QMap<int, QString> ocrTextCache;
+    QMap<int, QStringList> pageImagesCache;
 
     PdfParserPrivate()
         : seriesIndex(0)
@@ -317,6 +552,7 @@ PdfParser::PdfParser(QObject *parent)
     d->session = new LibrisPdfSession();
     d->core = new LibrisPdfCore(d->pdfSettings, NULL, this);
     d->streamWorker = new PdfStreamWorker(this);
+    d->streamWorker->setStackSize(2 * 1024 * 1024);
     d->streamWorker->start();
 
     connect(d->core, SIGNAL(pageRendered(int)), this, SLOT(onCorePageRendered(int)));
@@ -362,6 +598,8 @@ PdfParser::~PdfParser()
         delete d;
         d = NULL;
     }
+    QMutexLocker mLock(s_mupdfMutex);
+    libris_mupdf_close_cache();
 }
 
 void PdfParser::prepareForDestruction()
@@ -386,7 +624,8 @@ bool PdfParser::open(const QString &filePath, int targetPage)
     }
 
     d->filePath = filePath;
-    d->title = fi.completeBaseName();
+    QString cleanBase = fi.completeBaseName().replace('_', ' ').simplified();
+    d->title = cleanBase;
     d->author = "Tài liệu " + fi.suffix().toUpper();
     d->currentPage = (targetPage >= 1) ? targetPage : 1;
 
@@ -399,15 +638,30 @@ bool PdfParser::open(const QString &filePath, int targetPage)
 
     d->core->setScreenWidth(d->screenWidth);
     d->core->loadSession(d->session);
-    d->core->setZoom(0.0, LibrisPdfRenderRequest::NSR_RENDER_REASON_ZOOM_TO_WIDTH);
+    if (!filePath.endsWith(".pdf", Qt::CaseInsensitive)) {
+        d->core->setZoom(0.0, LibrisPdfRenderRequest::NSR_RENDER_REASON_ZOOM_TO_WIDTH);
+    }
 
     {
         QMutexLocker lock(&d->streamMutex);
         d->streamGeneration++;
         d->streamCache.clear();
         d->streamLru.clear();
+        d->compressedCache.clear();
+        d->compressedLru.clear();
         d->textCache.clear();
         d->textLru.clear();
+        d->wordsCache.clear();
+        d->fastWordsCache.clear();
+        d->wordsLru.clear();
+        d->ocrWordsCache.clear();
+        d->ocrFastWordsCache.clear();
+        d->ocrTextCache.clear();
+        d->pageImagesCache.clear();
+    }
+    {
+        QMutexLocker mLock(s_mupdfMutex);
+        libris_mupdf_close_cache();
     }
     {
         QMutexLocker tLock(&d->textDocMutex);
@@ -415,18 +669,20 @@ bool PdfParser::open(const QString &filePath, int targetPage)
             delete d->textDoc;
             d->textDoc = NULL;
         }
-        d->textDoc = d->core->fileHandlerByPath(filePath);
+        // Lazy-open NSR fallback text handler only when non-PDF or when MuPDF finds no text
+        if (!filePath.endsWith(".pdf", Qt::CaseInsensitive)) {
+            d->textDoc = d->core->fileHandlerByPath(filePath);
+        }
     }
     if (d->streamWorker) {
-        NSRAbstractDocument *streamDoc = d->core->fileHandlerByPath(filePath);
-        qDebug() << "[PdfParser::open] streamDoc=" << (streamDoc != NULL)
-                 << "valid=" << (streamDoc ? streamDoc->isValid() : false)
-                 << "pages=" << (streamDoc ? streamDoc->getPageCount() : -1)
-                 << "screenWidth=" << d->screenWidth;
+        bool isPdfFile = filePath.endsWith(".pdf", Qt::CaseInsensitive);
+        NSRAbstractDocument *streamDoc = isPdfFile ? NULL : d->core->fileHandlerByPath(filePath);
+        QString pw = d->session ? d->session->getPassword() : QString();
         d->streamWorker->setDocument(streamDoc, d->streamGeneration, d->screenWidth,
                                      d->pdfSettings ? d->pdfSettings->invertedColors : false,
                                      d->pdfSettings ? d->pdfSettings->autoCrop : false,
-                                     NSRAbstractDocument::NSR_DOCUMENT_ROTATION_0);
+                                     NSRAbstractDocument::NSR_DOCUMENT_ROTATION_0,
+                                     filePath, pw, 0);
         d->streamWorker->setFocusPage(d->currentPage);
     }
 
@@ -441,8 +697,21 @@ void PdfParser::close()
         d->streamGeneration++;
         d->streamCache.clear();
         d->streamLru.clear();
+        d->compressedCache.clear();
+        d->compressedLru.clear();
         d->textCache.clear();
         d->textLru.clear();
+        d->wordsCache.clear();
+        d->fastWordsCache.clear();
+        d->wordsLru.clear();
+        d->ocrWordsCache.clear();
+        d->ocrFastWordsCache.clear();
+        d->ocrTextCache.clear();
+        d->pageImagesCache.clear();
+    }
+    {
+        QMutexLocker mLock(s_mupdfMutex);
+        libris_mupdf_close_cache();
     }
     {
         QMutexLocker tLock(&d->textDocMutex);
@@ -568,6 +837,9 @@ QString PdfParser::pageText(int pageNumber)
 
     {
         QMutexLocker lock(&d->streamMutex);
+        if (d->ocrTextCache.contains(pageNumber)) {
+            return d->ocrTextCache.value(pageNumber);
+        }
         if (d->textCache.contains(pageNumber)) {
             d->textLru.removeAll(pageNumber);
             d->textLru.append(pageNumber);
@@ -576,12 +848,38 @@ QString PdfParser::pageText(int pageNumber)
     }
 
     QString extracted;
-    if (d->core && d->core->isSessionLoaded() && d->currentPage == pageNumber) {
+    if (d->filePath.endsWith(".pdf", Qt::CaseInsensitive)) {
+        QVariantList boxes = pageWordBoxes(pageNumber);
+        if (!boxes.isEmpty()) {
+            int prevBlock = -1;
+            int prevLine = -1;
+            for (int i = 0; i < boxes.size(); ++i) {
+                QVariantMap m = boxes.at(i).toMap();
+                QString t = m.value("text").toString();
+                if (t.isEmpty()) continue;
+                int blk = m.value("block").toInt();
+                int ln = m.value("line").toInt();
+                if (!extracted.isEmpty()) {
+                    if (blk != prevBlock) extracted.append("\n\n");
+                    else if (ln != prevLine) extracted.append("\n");
+                    else extracted.append(' ');
+                }
+                extracted.append(t);
+                prevBlock = blk;
+                prevLine = ln;
+            }
+        }
+    }
+
+    if (extracted.trimmed().isEmpty() && d->core && d->core->isSessionLoaded() && d->currentPage == pageNumber) {
         extracted = currentText();
     }
 
     if (extracted.trimmed().isEmpty()) {
         QMutexLocker tLock(&d->textDocMutex);
+        if (!d->textDoc && d->core && !d->filePath.isEmpty()) {
+            d->textDoc = d->core->fileHandlerByPath(d->filePath);
+        }
         if (d->textDoc && d->textDoc->isValid()) {
             int docPages = d->textDoc->getPageCount();
             if (docPages <= 0 || pageNumber <= docPages) {
@@ -843,21 +1141,23 @@ void PdfParser::onCorePageRendered(int number)
     emit pageRendered(number);
 }
 
-void PdfParser::requestStreamPage(int pageNumber, int focusPage)
+void PdfParser::requestStreamPage(int pageNumber, int focusPage, int knownWidth)
 {
     if (!d || !d->streamWorker || pageNumber < 1) return;
     int gen = 0;
-    bool cached = false;
+    bool cachedWider = false;
     {
         QMutexLocker lock(&d->streamMutex);
-        cached = d->streamCache.contains(pageNumber);
         gen = d->streamGeneration;
+        if (d->streamCache.contains(pageNumber) && d->streamCache.value(pageNumber).width() > knownWidth) {
+            cachedWider = true;
+        }
     }
-    if (cached) {
+    if (cachedWider) {
         emit streamPageRendered(pageNumber);
         return;
     }
-    d->streamWorker->enqueuePage(pageNumber, gen, (focusPage >= 1) ? focusPage : pageNumber);
+    d->streamWorker->enqueuePage(pageNumber, gen, (focusPage >= 1) ? focusPage : pageNumber, knownWidth);
 }
 
 void PdfParser::setStreamPriorityPage(int focusPage)
@@ -867,14 +1167,17 @@ void PdfParser::setStreamPriorityPage(int focusPage)
     }
 }
 
-bool PdfParser::hasStreamPage(int pageNumber, int generation) const
+bool PdfParser::hasStreamPage(int pageNumber, int generation, int minWidth) const
 {
     if (!d) return false;
     QMutexLocker lock(&d->streamMutex);
     if (generation >= 0 && generation != d->streamGeneration) {
         return false;
     }
-    return d->streamCache.contains(pageNumber);
+    if (!d->streamCache.contains(pageNumber)) {
+        return false;
+    }
+    return (minWidth <= 0 || d->streamCache.value(pageNumber).width() >= minWidth);
 }
 
 bb::ImageData PdfParser::streamPageImageData(int pageNumber) const
@@ -882,6 +1185,48 @@ bb::ImageData PdfParser::streamPageImageData(int pageNumber) const
     if (!d) return bb::ImageData();
     QMutexLocker lock(&d->streamMutex);
     return d->streamCache.value(pageNumber);
+}
+
+bb::ImageData PdfParser::takeStreamPageImageData(int pageNumber)
+{
+    if (!d) return bb::ImageData();
+    QMutexLocker lock(&d->streamMutex);
+    bb::ImageData img = d->streamCache.take(pageNumber);
+    d->streamLru.removeAll(pageNumber);
+    return img;
+}
+
+bool PdfParser::tryCompressedCache(int generation, int pageNumber)
+{
+    if (!d) return false;
+    QByteArray jpg;
+    {
+        QMutexLocker lock(&d->streamMutex);
+        if (generation != d->streamGeneration || !d->compressedCache.contains(pageNumber)) {
+            return false;
+        }
+        jpg = d->compressedCache.value(pageNumber);
+        d->compressedLru.removeAll(pageNumber);
+        d->compressedLru.append(pageNumber);
+    }
+    bb::ImageData img = librisJpegToImageData(jpg);
+    if (img.width() <= 0 || img.height() <= 0) return false;
+    storeStreamPage(generation, pageNumber, img);
+    return true;
+}
+
+void PdfParser::storeCompressedPage(int generation, int pageNumber, const QByteArray &jpgData)
+{
+    if (!d || jpgData.isEmpty()) return;
+    QMutexLocker lock(&d->streamMutex);
+    if (generation != d->streamGeneration) return;
+    d->compressedCache.insert(pageNumber, jpgData);
+    d->compressedLru.removeAll(pageNumber);
+    d->compressedLru.append(pageNumber);
+    while (d->compressedLru.size() > 48) {
+        int oldPg = d->compressedLru.takeFirst();
+        d->compressedCache.remove(oldPg);
+    }
 }
 
 void PdfParser::invalidateStreamCache()
@@ -893,6 +1238,11 @@ void PdfParser::invalidateStreamCache()
         d->streamGeneration++;
         d->streamCache.clear();
         d->streamLru.clear();
+        d->compressedCache.clear();
+        d->compressedLru.clear();
+        d->wordsCache.clear();
+        d->fastWordsCache.clear();
+        d->wordsLru.clear();
         gen = d->streamGeneration;
     }
     if (d->streamWorker && d->core) {
@@ -908,12 +1258,14 @@ void PdfParser::storeStreamPage(int generation, int pageNumber, const bb::ImageD
     if (!d || img.width() <= 0 || img.height() <= 0) return;
     QMutexLocker lock(&d->streamMutex);
     if (generation != d->streamGeneration) return;
-    d->streamCache.insert(pageNumber, img);
-    d->streamLru.removeAll(pageNumber);
-    d->streamLru.append(pageNumber);
-    while (d->streamLru.size() > 8) {
-        int evictPage = d->streamLru.takeFirst();
-        d->streamCache.remove(evictPage);
+    if (!d->streamCache.contains(pageNumber) || d->streamCache.value(pageNumber).width() <= img.width()) {
+        d->streamCache.insert(pageNumber, img);
+        d->streamLru.removeAll(pageNumber);
+        d->streamLru.append(pageNumber);
+        while (d->streamLru.size() > 6) {
+            int evictPage = d->streamLru.takeFirst();
+            d->streamCache.remove(evictPage);
+        }
     }
     if (!pageText.trimmed().isEmpty()) {
         d->textCache.insert(pageNumber, pageText);
@@ -924,6 +1276,563 @@ void PdfParser::storeStreamPage(int generation, int pageNumber, const bb::ImageD
             d->textCache.remove(oldPg);
         }
     }
+}
+
+QVariantList PdfParser::pageWordBoxes(int pageNumber)
+{
+    QVariantList result;
+    if (!d || pageNumber < 1 || d->filePath.isEmpty()) return result;
+    if (!d->filePath.endsWith(".pdf", Qt::CaseInsensitive)) {
+        return result;
+    }
+    int total = chapterCount();
+    if (total > 0 && pageNumber > total) return result;
+
+    NSRAbstractDocument::NSRDocumentRotation rot = NSRAbstractDocument::NSR_DOCUMENT_ROTATION_0;
+    if (d->core) {
+        rot = d->core->getRotation();
+    }
+
+    {
+        QMutexLocker lock(&d->streamMutex);
+        if (d->ocrWordsCache.contains(pageNumber)) {
+            QVariantList cached = d->ocrWordsCache.value(pageNumber);
+            d->wordsCache.insert(pageNumber, cached);
+            d->fastWordsCache.insert(pageNumber, d->ocrFastWordsCache.value(pageNumber));
+            return cached;
+        }
+        if (d->wordsCache.contains(pageNumber)) {
+            d->wordsLru.removeAll(pageNumber);
+            d->wordsLru.append(pageNumber);
+            return d->wordsCache.value(pageNumber);
+        }
+    }
+
+    qDebug() << "[PdfParser::pageWordBoxes] enter pg=" << pageNumber;
+    QByteArray pathBytes = d->filePath.toUtf8();
+    QByteArray pwBytes = d->session ? d->session->getPassword().toUtf8() : QByteArray();
+    LibrisPdfWordBox *words = NULL;
+    int count = 0;
+    char *utf8 = NULL;
+    int utf8Len = 0;
+
+    int rc = 0;
+    {
+        QMutexLocker mLock(s_mupdfMutex);
+        rc = libris_mupdf_extract_page_words(
+            pathBytes.constData(),
+            pwBytes.isEmpty() ? "" : pwBytes.constData(),
+            pageNumber,
+            &words,
+            &count,
+            &utf8,
+            &utf8Len
+        );
+    }
+
+    QVector<PdfFastWord> fastVec;
+    if (rc > 0 && words && utf8) {
+        result.reserve(count);
+        fastVec.reserve(count);
+        for (int i = 0; i < count; ++i) {
+            const LibrisPdfWordBox &wb = words[i];
+            if (wb.length <= 0 || wb.offset < 0 || wb.offset + wb.length > utf8Len) {
+                continue;
+            }
+            double x0 = wb.x0, y0 = wb.y0, x1 = wb.x1, y1 = wb.y1;
+            double rx0 = x0, ry0 = y0, rx1 = x1, ry1 = y1;
+            if (rot == NSRAbstractDocument::NSR_DOCUMENT_ROTATION_90) {
+                rx0 = 1.0 - y1; ry0 = x0;
+                rx1 = 1.0 - y0; ry1 = x1;
+            } else if (rot == NSRAbstractDocument::NSR_DOCUMENT_ROTATION_180) {
+                rx0 = 1.0 - x1; ry0 = 1.0 - y1;
+                rx1 = 1.0 - x0; ry1 = 1.0 - y0;
+            } else if (rot == NSRAbstractDocument::NSR_DOCUMENT_ROTATION_270) {
+                rx0 = y0; ry0 = 1.0 - x1;
+                rx1 = y1; ry1 = 1.0 - x0;
+            }
+
+            QString wordStr = QString::fromUtf8(utf8 + wb.offset, wb.length).normalized(QString::NormalizationForm_C);
+            PdfFastWord fw;
+            fw.x0 = rx0;
+            fw.y0 = ry0;
+            fw.x1 = rx1;
+            fw.y1 = ry1;
+            fw.line = wb.line_id;
+            fw.block = wb.block_id;
+            fw.text = wordStr;
+            fastVec.append(fw);
+
+            QVariantMap m;
+            m["x0"] = rx0;
+            m["y0"] = ry0;
+            m["x1"] = rx1;
+            m["y1"] = ry1;
+            m["line"] = wb.line_id;
+            m["block"] = wb.block_id;
+            m["text"] = wordStr;
+            result.append(m);
+        }
+    }
+    {
+        QMutexLocker mLock(s_mupdfMutex);
+        libris_mupdf_free_words(words, utf8);
+    }
+
+    {
+        QMutexLocker lock(&d->streamMutex);
+        d->wordsCache.insert(pageNumber, result);
+        d->fastWordsCache.insert(pageNumber, fastVec);
+        d->wordsLru.removeAll(pageNumber);
+        d->wordsLru.append(pageNumber);
+        while (d->wordsLru.size() > 16) {
+            int oldPg = d->wordsLru.takeFirst();
+            d->wordsCache.remove(oldPg);
+            d->fastWordsCache.remove(oldPg);
+        }
+    }
+    QString sample;
+    for (int i = 0; i < qMin(10, result.size()); ++i) {
+        if (!sample.isEmpty()) sample += ' ';
+        sample += result.at(i).toMap().value("text").toString();
+    }
+    qDebug() << "[PdfParser::pageWordBoxes] exit pg=" << pageNumber << "rc=" << rc << "words=" << result.size() << "sample=" << sample;
+    return result;
+}
+
+int PdfParser::nearestWordIndex(int pageNumber, double nx, double ny)
+{
+    if (!d || pageNumber < 1) return -1;
+    QVector<PdfFastWord> words;
+    {
+        QMutexLocker lock(&d->streamMutex);
+        if (d->fastWordsCache.contains(pageNumber)) {
+            words = d->fastWordsCache.value(pageNumber);
+        }
+    }
+    if (words.isEmpty()) {
+        pageWordBoxes(pageNumber);
+        QMutexLocker lock(&d->streamMutex);
+        words = d->fastWordsCache.value(pageNumber);
+    }
+    if (words.isEmpty()) return -1;
+
+    int bestIdx = 0;
+    double bestScore = 1e9;
+    double bestArea = 1e9;
+    for (int i = 0; i < words.size(); ++i) {
+        const PdfFastWord &w = words.at(i);
+        double dx = 0.0;
+        if (nx < w.x0) dx = w.x0 - nx;
+        else if (nx > w.x1) dx = nx - w.x1;
+        double dy = 0.0;
+        if (ny < w.y0) dy = w.y0 - ny;
+        else if (ny > w.y1) dy = ny - w.y1;
+        double score = dx * dx + (dy * 2.5) * (dy * 2.5);
+        double area = (w.x1 - w.x0) * (w.y1 - w.y0);
+        if (score < bestScore - 1e-9 || (score == 0.0 && bestScore == 0.0 && area < bestArea)) {
+            bestScore = score;
+            bestArea = area;
+            bestIdx = i;
+        }
+    }
+    return bestIdx;
+}
+
+QVariantMap PdfParser::buildSelection(int pageNumber, int idxA, int idxB)
+{
+    QVariantMap out;
+    if (!d || pageNumber < 1) return out;
+    QVector<PdfFastWord> words;
+    {
+        QMutexLocker lock(&d->streamMutex);
+        if (d->fastWordsCache.contains(pageNumber)) {
+            words = d->fastWordsCache.value(pageNumber);
+        }
+    }
+    if (words.isEmpty()) {
+        pageWordBoxes(pageNumber);
+        QMutexLocker lock(&d->streamMutex);
+        words = d->fastWordsCache.value(pageNumber);
+    }
+    int n = words.size();
+    if (n == 0) return out;
+
+    int lo = qMax(0, qMin(n - 1, qMin(idxA, idxB)));
+    int hi = qMax(0, qMin(n - 1, qMax(idxA, idxB)));
+
+    double minX = 1.0, minY = 1.0, maxX = 0.0, maxY = 0.0;
+    QString text;
+    text.reserve((hi - lo + 1) * 7);
+
+    QVariantList bars;
+    int curLine = -999999;
+    double rx0 = 0.0, ry0 = 0.0, rx1 = 0.0, ry1 = 0.0;
+    bool hasRun = false;
+
+    for (int i = lo; i <= hi; ++i) {
+        const PdfFastWord &w = words.at(i);
+        if (w.x0 < minX) minX = w.x0;
+        if (w.y0 < minY) minY = w.y0;
+        if (w.x1 > maxX) maxX = w.x1;
+        if (w.y1 > maxY) maxY = w.y1;
+        if (!text.isEmpty()) text += ' ';
+        text += w.text;
+
+        bool sameVisualLine = false;
+        if (hasRun) {
+            if (w.line == curLine) {
+                sameVisualLine = true;
+            } else {
+                double ov = qMin(ry1, w.y1) - qMax(ry0, w.y0);
+                double minH = qMin(ry1 - ry0, w.y1 - w.y0);
+                if (minH > 0.0 && ov > 0.45 * minH && w.x0 >= rx0 - 0.02 && w.x0 <= rx1 + 0.10) {
+                    sameVisualLine = true;
+                }
+            }
+        }
+        if (!hasRun || !sameVisualLine) {
+            if (hasRun) {
+                QVariantMap b;
+                b["x0"] = rx0; b["y0"] = ry0; b["x1"] = rx1; b["y1"] = ry1;
+                bars.append(b);
+            }
+            hasRun = true;
+            curLine = w.line;
+            rx0 = w.x0; ry0 = w.y0; rx1 = w.x1; ry1 = w.y1;
+        } else {
+            curLine = w.line;
+            if (w.x0 < rx0) rx0 = w.x0;
+            if (w.y0 < ry0) ry0 = w.y0;
+            if (w.x1 > rx1) rx1 = w.x1;
+            if (w.y1 > ry1) ry1 = w.y1;
+        }
+    }
+    if (hasRun) {
+        QVariantMap b;
+        b["x0"] = rx0; b["y0"] = ry0; b["x1"] = rx1; b["y1"] = ry1;
+        bars.append(b);
+    }
+
+    const PdfFastWord &wLo = words.at(lo);
+    const PdfFastWord &wHi = words.at(hi);
+    out["lo"] = lo;
+    out["hi"] = hi;
+    out["text"] = text.trimmed();
+    out["minX"] = minX;
+    out["minY"] = minY;
+    out["maxX"] = maxX;
+    out["maxY"] = maxY;
+    out["loX0"] = wLo.x0;
+    out["loY0"] = wLo.y0;
+    out["loY1"] = wLo.y1;
+    out["hiX1"] = wHi.x1;
+    out["hiY0"] = wHi.y0;
+    out["hiY1"] = wHi.y1;
+    out["bars"] = bars;
+    return out;
+}
+
+bool PdfParser::hasOcrForPage(int pageNumber) const
+{
+    if (!d || pageNumber < 1) return false;
+    QMutexLocker lock(&d->streamMutex);
+    return d->ocrWordsCache.contains(pageNumber);
+}
+
+bool PdfParser::ocrJobSnapshot(int pageNumber, QString &outFilePath, QString &outPassword, int &outRotDeg) const
+{
+    if (!d || pageNumber < 1) return false;
+    QString fp;
+    {
+        QMutexLocker lock(&d->streamMutex);
+        fp = d->filePath;
+    }
+    if (fp.isEmpty() || !fp.endsWith(".pdf", Qt::CaseInsensitive)) return false;
+    int total = chapterCount();
+    if (total > 0 && pageNumber > total) return false;
+
+    outFilePath = fp;
+    outPassword = d->session ? d->session->getPassword() : QString();
+    int rotDeg = 0;
+    if (d->core) {
+        NSRAbstractDocument::NSRDocumentRotation rot = d->core->getRotation();
+        if (rot == NSRAbstractDocument::NSR_DOCUMENT_ROTATION_90) rotDeg = 90;
+        else if (rot == NSRAbstractDocument::NSR_DOCUMENT_ROTATION_180) rotDeg = 180;
+        else if (rot == NSRAbstractDocument::NSR_DOCUMENT_ROTATION_270) rotDeg = 270;
+    }
+    outRotDeg = rotDeg;
+    return true;
+}
+
+QString PdfParser::executeStandaloneOcr(const QString &filePath, const QString &password, int pageNumber, int rotDeg,
+                                        bool *outSuccess, QVariantList *outWords, const QAtomicInt *cancelled)
+{
+    if (outSuccess) *outSuccess = false;
+    if (outWords) outWords->clear();
+    if (filePath.isEmpty() || !filePath.endsWith(".pdf", Qt::CaseInsensitive) || pageNumber < 1) {
+        return QString();
+    }
+    if (cancelled && int(*cancelled)) return QString();
+
+    QTime timer;
+    timer.start();
+
+    QByteArray pathBytes = filePath.toUtf8();
+    QByteArray pwBytes = password.toUtf8();
+    unsigned char *rgbx = NULL;
+    int imgW = 0;
+    int imgH = 0;
+    int rcImg = 0;
+    {
+        QMutexLocker mLock(s_mupdfMutex);
+        rcImg = libris_mupdf_render_page(
+            pathBytes.constData(),
+            pwBytes.isEmpty() ? "" : pwBytes.constData(),
+            pageNumber,
+            2200,
+            rotDeg,
+            0,
+            0,
+            &rgbx,
+            &imgW,
+            &imgH
+        );
+        if (rcImg <= 0 || !rgbx || imgW <= 8 || imgH <= 8) {
+            if (rgbx) libris_mupdf_free_bitmap(rgbx);
+            qWarning() << "[PdfParser::runPageOcr] render failed pg=" << pageNumber << "rc=" << rcImg;
+            return QString();
+        }
+    }
+
+    if (cancelled && int(*cancelled)) {
+        QMutexLocker mLock(s_mupdfMutex);
+        libris_mupdf_free_bitmap(rgbx);
+        return QString();
+    }
+
+    QVariantList varList;
+    QString fullText;
+    {
+        QMutexLocker oLock(s_ocrMutex);
+        if (libris_ocr_init("app/native/assets/tessdata", "vie") <= 0) {
+            QMutexLocker mLock(s_mupdfMutex);
+            libris_mupdf_free_bitmap(rgbx);
+            qWarning() << "[PdfParser::runPageOcr] libris_ocr_init failed";
+            return QString();
+        }
+
+        LibrisOcrWord *oWords = NULL;
+        int oCount = 0;
+        char *oUtf8 = NULL;
+        int oUtf8Len = 0;
+        int rcOcr = libris_ocr_recognize_rgbx(rgbx, imgW, imgH, imgW * 4, &oWords, &oCount, &oUtf8, &oUtf8Len);
+        {
+            QMutexLocker mLock(s_mupdfMutex);
+            libris_mupdf_free_bitmap(rgbx);
+            rgbx = NULL;
+        }
+
+        if (rcOcr > 0 && oWords && oUtf8) {
+            varList.reserve(oCount);
+            int prevBlock = -1;
+            int prevLine = -1;
+            for (int i = 0; i < oCount; ++i) {
+                const LibrisOcrWord &ow = oWords[i];
+                if (ow.length <= 0 || ow.offset < 0 || ow.offset + ow.length > oUtf8Len) continue;
+                QString wordStr = QString::fromUtf8(oUtf8 + ow.offset, ow.length).normalized(QString::NormalizationForm_C);
+                if (wordStr.isEmpty()) continue;
+
+                if (!fullText.isEmpty()) {
+                    if (ow.block_id != prevBlock) fullText.append("\n\n");
+                    else if (ow.line_id != prevLine) fullText.append('\n');
+                    else fullText.append(' ');
+                }
+                fullText.append(wordStr);
+                prevBlock = ow.block_id;
+                prevLine = ow.line_id;
+
+                QVariantMap m;
+                m["x0"] = (double)ow.x0;
+                m["y0"] = (double)ow.y0;
+                m["x1"] = (double)ow.x1;
+                m["y1"] = (double)ow.y1;
+                m["line"] = ow.line_id;
+                m["block"] = ow.block_id;
+                m["text"] = wordStr;
+                varList.append(m);
+            }
+        }
+        libris_ocr_free_result(oWords, oUtf8);
+    }
+
+    qDebug() << "[PdfParser::runPageOcr] pg=" << pageNumber
+             << "ms=" << timer.elapsed()
+             << "words=" << varList.size()
+             << "sample=" << fullText.left(100);
+    if (outWords) *outWords = varList;
+    if (outSuccess) *outSuccess = !fullText.trimmed().isEmpty();
+    return fullText;
+}
+
+void PdfParser::storeOcrResult(const QString &expectedFilePath, int pageNumber, const QVariantList &words, const QString &fullText)
+{
+    if (!d || pageNumber < 1 || expectedFilePath.isEmpty()) return;
+
+    QVector<PdfFastWord> fastVec;
+    fastVec.reserve(words.size());
+    for (int i = 0; i < words.size(); ++i) {
+        const QVariantMap m = words.at(i).toMap();
+        PdfFastWord fw;
+        fw.x0 = m.value("x0").toDouble();
+        fw.y0 = m.value("y0").toDouble();
+        fw.x1 = m.value("x1").toDouble();
+        fw.y1 = m.value("y1").toDouble();
+        fw.line = m.value("line").toInt();
+        fw.block = m.value("block").toInt();
+        fw.text = m.value("text").toString();
+        fastVec.append(fw);
+    }
+
+    QMutexLocker lock(&d->streamMutex);
+    if (d->filePath == expectedFilePath) {
+        d->ocrWordsCache.insert(pageNumber, words);
+        d->ocrFastWordsCache.insert(pageNumber, fastVec);
+        d->ocrTextCache.insert(pageNumber, fullText);
+        d->wordsCache.insert(pageNumber, words);
+        d->fastWordsCache.insert(pageNumber, fastVec);
+        d->textCache.insert(pageNumber, fullText);
+    }
+}
+
+QString PdfParser::runPageOcr(int pageNumber, bool force, bool *outSuccess)
+{
+    if (outSuccess) *outSuccess = false;
+    if (!d || pageNumber < 1) return QString();
+
+    if (!force) {
+        QMutexLocker lock(&d->streamMutex);
+        if (d->ocrTextCache.contains(pageNumber)) {
+            QString cached = d->ocrTextCache.value(pageNumber);
+            if (outSuccess) *outSuccess = !cached.trimmed().isEmpty();
+            return cached;
+        }
+    }
+
+    QString filePath;
+    QString password;
+    int rotDeg = 0;
+    if (!ocrJobSnapshot(pageNumber, filePath, password, rotDeg)) {
+        return QString();
+    }
+
+    QVariantList varList;
+    bool ok = false;
+    QString fullText = executeStandaloneOcr(filePath, password, pageNumber, rotDeg, &ok, &varList, NULL);
+    if (ok || !varList.isEmpty()) {
+        storeOcrResult(filePath, pageNumber, varList, fullText);
+    }
+    if (outSuccess) *outSuccess = ok;
+    return fullText;
+}
+
+QStringList PdfParser::pageIllustrationPaths(int pageNumber, const QString &cacheDir)
+{
+    QStringList outPaths;
+    if (!d || pageNumber < 1 || cacheDir.isEmpty()) return outPaths;
+
+    QString filePath;
+    QString password;
+    {
+        QMutexLocker lock(&d->streamMutex);
+        if (d->pageImagesCache.contains(pageNumber)) {
+            return d->pageImagesCache.value(pageNumber);
+        }
+        filePath = d->filePath;
+    }
+
+    if (filePath.isEmpty() || !filePath.endsWith(".pdf", Qt::CaseInsensitive)) {
+        return outPaths;
+    }
+    int total = chapterCount();
+    if (total > 0 && pageNumber > total) return outPaths;
+    if (d->session) password = d->session->getPassword();
+
+    QByteArray pathBytes = filePath.toUtf8();
+    QByteArray pwBytes = password.toUtf8();
+    LibrisPdfImageRect *rects = NULL;
+    int rCount = 0;
+    int rc = 0;
+    unsigned char *rgbx = NULL;
+    int imgW = 0, imgH = 0;
+    int rcImg = 0;
+    {
+        QMutexLocker mLock(s_mupdfMutex);
+        rc = libris_mupdf_get_page_image_rects(
+            pathBytes.constData(),
+            pwBytes.isEmpty() ? "" : pwBytes.constData(),
+            pageNumber,
+            &rects,
+            &rCount
+        );
+        if (rc <= 0 || !rects || rCount <= 0) {
+            if (rects) libris_mupdf_free_image_rects(rects);
+            QMutexLocker lock(&d->streamMutex);
+            d->pageImagesCache.insert(pageNumber, outPaths);
+            return outPaths;
+        }
+
+        rcImg = libris_mupdf_render_page(
+            pathBytes.constData(),
+            pwBytes.isEmpty() ? "" : pwBytes.constData(),
+            pageNumber,
+            1200,
+            0,
+            0,
+            0,
+            &rgbx,
+            &imgW,
+            &imgH
+        );
+    }
+    if (rcImg > 0 && rgbx && imgW > 16 && imgH > 16) {
+        QDir().mkpath(cacheDir);
+        QString key = QString::fromLatin1(QCryptographicHash::hash(filePath.toUtf8(), QCryptographicHash::Md5).toHex()).left(8);
+        for (int i = 0; i < rCount; ++i) {
+            int x0 = qBound(0, (int)(rects[i].x0 * imgW), imgW - 1);
+            int y0 = qBound(0, (int)(rects[i].y0 * imgH), imgH - 1);
+            int x1 = qBound(x0 + 1, (int)(rects[i].x1 * imgW), imgW);
+            int y1 = qBound(y0 + 1, (int)(rects[i].y1 * imgH), imgH);
+            int cw = x1 - x0;
+            int ch = y1 - y0;
+            if (cw < 24 || ch < 24) continue;
+
+            QImage crop(cw, ch, QImage::Format_RGB32);
+            for (int row = 0; row < ch; ++row) {
+                const unsigned char *src = rgbx + ((size_t)(y0 + row) * (size_t)imgW + (size_t)x0) * 4;
+                QRgb *dst = reinterpret_cast<QRgb *>(crop.scanLine(row));
+                for (int col = 0; col < cw; ++col) {
+                    dst[col] = qRgb(src[0], src[1], src[2]);
+                    src += 4;
+                }
+            }
+            QString outFile = QString("%1/pdf_ocr_%2_p%3_%4.png").arg(cacheDir, key).arg(pageNumber).arg(i);
+            if (crop.save(outFile, "PNG")) {
+                outPaths.append(outFile);
+            }
+        }
+    }
+    {
+        QMutexLocker mLock(s_mupdfMutex);
+        if (rgbx) libris_mupdf_free_bitmap(rgbx);
+        libris_mupdf_free_image_rects(rects);
+    }
+
+    QMutexLocker lock(&d->streamMutex);
+    if (d->filePath == filePath) {
+        d->pageImagesCache.insert(pageNumber, outPaths);
+    }
+    return outPaths;
 }
 
 void PdfParser::onStreamPageReady(int generation, int pageNumber)
@@ -963,62 +1872,104 @@ void PdfParser::onCoreError(NSRAbstractDocument::NSRDocumentError error)
     emit errorWhileOpening((int)error);
 }
 
+static QString decodePdfInfoString(const QByteArray &raw)
+{
+    if (raw.size() >= 2 && (unsigned char)raw[0] == 0xFE && (unsigned char)raw[1] == 0xFF) {
+        QTextCodec *u16 = QTextCodec::codecForName("UTF-16BE");
+        if (u16) return u16->toUnicode(raw.constData() + 2, raw.size() - 2).trimmed();
+    }
+    QString u8 = QString::fromUtf8(raw).trimmed();
+    if (u8.contains(QChar(0xFFFD))) {
+        return QString::fromLatin1(raw).trimmed();
+    }
+    return u8;
+}
+
+static QString extractPdfInfoField(const QByteArray &data, const char *tag)
+{
+    int idx = data.indexOf(tag);
+    while (idx >= 0) {
+        int openParen = data.indexOf('(', idx);
+        if (openParen >= 0 && (openParen - idx) <= 16) {
+            QByteArray raw;
+            raw.reserve(128);
+            bool escaped = false;
+            int depth = 1;
+            int limit = qMin(data.size(), openParen + 512);
+            for (int pos = openParen + 1; pos < limit; ++pos) {
+                char c = data.at(pos);
+                if (escaped) {
+                    if (c == 'n') raw.append('\n');
+                    else if (c == 'r') raw.append('\r');
+                    else if (c == 't') raw.append('\t');
+                    else raw.append(c);
+                    escaped = false;
+                    continue;
+                }
+                if (c == '\\') {
+                    escaped = true;
+                    continue;
+                }
+                if (c == '(') {
+                    ++depth;
+                } else if (c == ')') {
+                    --depth;
+                    if (depth == 0) {
+                        QString decoded = decodePdfInfoString(raw);
+                        if (!decoded.isEmpty()) return decoded;
+                        break;
+                    }
+                }
+                raw.append(c);
+            }
+        }
+        idx = data.indexOf(tag, idx + 1);
+    }
+    return QString();
+}
+
+bool PdfParser::readBasicPdfMetadata(const QString &filePath, QString &outTitle, QString &outAuthor)
+{
+    outTitle.clear();
+    outAuthor.clear();
+    if (!filePath.endsWith(".pdf", Qt::CaseInsensitive)) {
+        return false;
+    }
+
+    QFile file(filePath);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return false;
+    }
+
+    qint64 size = file.size();
+    if (size <= 0) return false;
+
+    QByteArray data = file.read(qMin(size, (qint64)32768));
+    if (size > 32768) {
+        file.seek(qMax((qint64)0, size - 32768));
+        data.append(file.read(32768));
+    }
+    file.close();
+
+    outTitle = extractPdfInfoField(data, "/Title");
+    outAuthor = extractPdfInfoField(data, "/Author");
+    return !outTitle.isEmpty() || !outAuthor.isEmpty();
+}
+
 void PdfParser::parseMetadata()
 {
     if (!d || !d->filePath.endsWith(".pdf", Qt::CaseInsensitive)) {
         return;
     }
 
-    QFile file(d->filePath);
-    if (!file.open(QIODevice::ReadOnly)) {
-        return;
+    QString title;
+    QString author;
+    if (readBasicPdfMetadata(d->filePath, title, author)) {
+        if (!title.isEmpty()) d->title = title;
+        if (!author.isEmpty()) d->author = author;
     }
 
-    qint64 size = file.size();
-    if (size <= 0) return;
-
-    QByteArray data = file.read(qMin(size, (qint64)8192));
-    if (size > 8192) {
-        file.seek(qMax((qint64)0, size - 8192));
-        data.append(file.read(8192));
-    }
-    file.close();
-
-    struct PdfStrHelper {
-        static QString decode(const QByteArray &raw) {
-            if (raw.size() >= 2 && (unsigned char)raw[0] == 0xFE && (unsigned char)raw[1] == 0xFF) {
-                QTextCodec *u16 = QTextCodec::codecForName("UTF-16BE");
-                if (u16) return u16->toUnicode(raw.constData() + 2, raw.size() - 2).trimmed();
-            }
-            return QString::fromUtf8(raw).trimmed();
-        }
-    };
-
-    // Fast search for /Title (...)
-    int titleIdx = data.indexOf("/Title");
-    if (titleIdx >= 0) {
-        int openParen = data.indexOf('(', titleIdx);
-        int closeParen = (openParen >= 0) ? data.indexOf(')', openParen) : -1;
-        if (openParen >= 0 && (openParen - titleIdx) <= 12 && closeParen > openParen && (closeParen - openParen) < 256) {
-            QString extracted = PdfStrHelper::decode(data.mid(openParen + 1, closeParen - openParen - 1));
-            if (!extracted.isEmpty()) {
-                d->title = extracted;
-            }
-        }
-    }
-
-    // Fast search for /Author (...)
-    int authorIdx = data.indexOf("/Author");
-    if (authorIdx >= 0) {
-        int openParen = data.indexOf('(', authorIdx);
-        int closeParen = (openParen >= 0) ? data.indexOf(')', openParen) : -1;
-        if (openParen >= 0 && (openParen - authorIdx) <= 12 && closeParen > openParen && (closeParen - openParen) < 256) {
-            QString extracted = PdfStrHelper::decode(data.mid(openParen + 1, closeParen - openParen - 1));
-            if (!extracted.isEmpty()) {
-                d->author = extracted;
-            }
-        }
-    }
+    splitTitleAuthorIfGeneric(QFileInfo(d->filePath).completeBaseName(), d->title, d->author);
 }
 
 void PdfParser::parseToc()

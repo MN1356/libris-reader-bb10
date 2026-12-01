@@ -67,7 +67,7 @@ Container {
     Label {
         horizontalAlignment: HorizontalAlignment.Center
         text: trendBarItem.dayName
-        textStyle.base: SystemDefaults.TextStyles.SmallText
+        textStyle.base: SystemDefaults.TextStyles.SubtitleText
         textStyle.fontWeight: trendBarItem.isToday ? FontWeight.Bold : FontWeight.Normal
         textStyle.color: trendBarItem.isToday ? Color.create(bookManager.uiAccent) : Color.create(bookManager.uiMuted)
         autoSize.maxLineCount: 1

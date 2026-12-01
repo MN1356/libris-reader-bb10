@@ -9,13 +9,24 @@ Sheet {
     property string selectedText: ""
     property string htmlContent: ""
     property bool isOpen: false
+    property bool ocrConnected: false
 
     onOpened: {
         isOpen = true;
+        if (!ocrConnected) {
+            bookManager.pdfOcrCompleted.connect(pdfOcrTextSheet.handleOcrCompleted);
+            ocrConnected = true;
+        }
     }
 
     onClosed: {
         isOpen = false;
+        if (ocrConnected) {
+            try {
+                bookManager.pdfOcrCompleted.disconnect(pdfOcrTextSheet.handleOcrCompleted);
+            } catch (e) {}
+            ocrConnected = false;
+        }
     }
 
     signal switchToReflowRequested()
@@ -30,7 +41,7 @@ Sheet {
                 .replace(/\"/g, "&quot;");
     }
 
-    function buildOcrHtml(txt) {
+    function buildOcrHtml(txt, imgPaths) {
         var isDark = (bookManager.theme === "dark");
         var isSepia = (bookManager.theme === "sepia");
         var bg = isDark ? "#0D0B09" : (isSepia ? "#F4ECD8" : "#FAF7F2");
@@ -47,8 +58,17 @@ Sheet {
             if (b.length === 0) continue;
             bodyHtml += "<p>" + escapeHtmlStr(b).replace(/\n/g, "<br/>") + "</p>";
         }
-        if (bodyHtml === "") {
+        if (bodyHtml === "" && norm.length > 0) {
             bodyHtml = "<p>" + escapeHtmlStr(norm) + "</p>";
+        }
+        if (imgPaths && imgPaths.length > 0) {
+            for (var j = 0; j < imgPaths.length; ++j) {
+                var p = imgPaths[j];
+                if (p && p.length > 0) {
+                    var srcUrl = (p.indexOf("file://") === 0) ? p : ("file://" + p);
+                    bodyHtml += "<div style='text-align:center;margin:12px 0;'><img src='" + escapeHtmlStr(srcUrl) + "' style='max-width:100%;height:auto;border-radius:6px;'/></div>";
+                }
+            }
         }
 
         var html = "<!DOCTYPE html><html><head><meta charset='utf-8'/>"
@@ -82,14 +102,42 @@ Sheet {
         var targetPg = (pg && pg >= 1) ? pg : Math.max(1, bookManager.currentChapterIndex);
         pageNumber = targetPg;
         var txt = bookManager.getPdfPageText(targetPg);
+        var imgs = bookManager.getPdfPageImages(targetPg);
         pageText = txt ? txt : "";
         selectedText = "";
-        htmlContent = pageText.length > 0 ? buildOcrHtml(pageText) : "";
-        if (pageText.length > 0) {
+        htmlContent = (pageText.length > 0 || (imgs && imgs.length > 0)) ? buildOcrHtml(pageText, imgs) : "";
+        if (htmlContent.length > 0) {
             ocrWebView.html = htmlContent;
+        }
+        if (!ocrConnected) {
+            bookManager.pdfOcrCompleted.connect(pdfOcrTextSheet.handleOcrCompleted);
+            ocrConnected = true;
         }
         if (!pdfOcrTextSheet.isOpen) {
             pdfOcrTextSheet.open();
+        }
+        if (pageText.length === 0) {
+            bookManager.runPdfOcrOnPage(targetPg, false);
+        }
+    }
+
+    function handleOcrCompleted(pg, success, txt) {
+        if (!pdfOcrTextSheet || pg !== pageNumber) return;
+        var cleanTxt = bookManager.getPdfPageText(pg);
+        if (!cleanTxt || cleanTxt.length === 0) cleanTxt = txt ? txt : "";
+        var imgs = bookManager.getPdfPageImages(pg);
+        pageText = cleanTxt;
+        selectedText = "";
+        htmlContent = (pageText.length > 0 || (imgs && imgs.length > 0)) ? buildOcrHtml(pageText, imgs) : "";
+        if (htmlContent.length > 0) {
+            ocrWebView.html = htmlContent;
+        }
+        if (pageText.length > 0) {
+            ocrToast.body = qsTr("Đã nhận diện xong OCR tiếng Việt") + Retranslate.onLanguageChanged;
+            ocrToast.show();
+        } else if (!success) {
+            ocrToast.body = qsTr("Không nhận diện được văn bản trên trang này") + Retranslate.onLanguageChanged;
+            ocrToast.show();
         }
     }
 
@@ -150,19 +198,40 @@ Sheet {
                 rightPadding: bookManager.dp(14)
                 layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
 
+                ActivityIndicator {
+                    visible: bookManager.pdfOcrBusy
+                    running: bookManager.pdfOcrBusy
+                    preferredWidth: bookManager.dp(22)
+                    preferredHeight: bookManager.dp(22)
+                    rightMargin: bookManager.dp(8)
+                    verticalAlignment: VerticalAlignment.Center
+                }
+
                 Label {
                     layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
                     verticalAlignment: VerticalAlignment.Center
                     multiline: true
-                    text: pdfOcrTextSheet.pageText.length === 0
-                          ? (qsTr("Trang PDF này chưa có lớp chữ OCR.") + Retranslate.onLanguageChanged)
-                          : (pdfOcrTextSheet.selectedText.trim().length > 0
-                             ? (qsTr("Đã chọn %1 ký tự").replace("%1", pdfOcrTextSheet.selectedText.trim().length) + Retranslate.onLanguageChanged)
-                             : (qsTr("Nhấn giữ vào chữ để bôi đen chọn đoạn, hoặc dùng thao tác bên dưới.") + Retranslate.onLanguageChanged))
+                    text: bookManager.pdfOcrBusy
+                          ? (qsTr("Đang nhận diện OCR tiếng Việt...") + Retranslate.onLanguageChanged)
+                          : (pdfOcrTextSheet.pageText.length === 0
+                             ? (qsTr("Trang PDF này chưa có lớp chữ OCR.") + Retranslate.onLanguageChanged)
+                             : (pdfOcrTextSheet.selectedText.trim().length > 0
+                                ? (qsTr("Đã chọn %1 ký tự").replace("%1", pdfOcrTextSheet.selectedText.trim().length) + Retranslate.onLanguageChanged)
+                                : (qsTr("Nhấn giữ vào chữ để bôi đen chọn đoạn, hoặc dùng thao tác bên dưới.") + Retranslate.onLanguageChanged)))
                     textStyle.base: SystemDefaults.TextStyles.SmallText
-                    textStyle.color: pdfOcrTextSheet.selectedText.trim().length > 0
+                    textStyle.color: (bookManager.pdfOcrBusy || pdfOcrTextSheet.selectedText.trim().length > 0)
                                      ? Color.create(bookManager.uiAccent)
                                      : Color.create(bookManager.uiMuted)
+                }
+
+                Button {
+                    leftMargin: bookManager.dp(8)
+                    verticalAlignment: VerticalAlignment.Center
+                    text: qsTr("OCR Tiếng Việt") + Retranslate.onLanguageChanged
+                    enabled: !bookManager.pdfOcrBusy
+                    onClicked: {
+                        bookManager.runPdfOcrOnPage(pdfOcrTextSheet.pageNumber, true);
+                    }
                 }
             }
 
@@ -200,7 +269,7 @@ Sheet {
                     horizontalAlignment: HorizontalAlignment.Fill
                     verticalAlignment: VerticalAlignment.Fill
                     preferredWidth: bookManager.screenWidth > 0 ? bookManager.screenWidth : 720
-                    preferredHeight: 600
+                    preferredHeight: bookManager.dp(320)
                     settings.zoomToFitEnabled: false
 
                     onLoadingChanged: {
@@ -221,7 +290,7 @@ Sheet {
                 }
 
                 Label {
-                    visible: pdfOcrTextSheet.pageText.length === 0
+                    visible: pdfOcrTextSheet.pageText.length === 0 && !bookManager.pdfOcrBusy
                     horizontalAlignment: HorizontalAlignment.Center
                     verticalAlignment: VerticalAlignment.Center
                     leftMargin: bookManager.dp(20)

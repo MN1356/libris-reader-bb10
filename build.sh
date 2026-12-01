@@ -4,6 +4,7 @@ set -eo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TARGET="${1:-device}" # "device" (armle-v7) or "simulator" (x86)
 ACTION="${2:-all}"    # "build", "package", or "all"
+BUILD_MODE="${BUILD_MODE:-release}"
 
 IMAGE="docker.io/accupara/bbndk:latest"
 CONTAINER_CLI="podman"
@@ -20,15 +21,27 @@ if [[ "$TARGET" == "simulator" ]]; then
     ARCH="x86"
     SPEC="blackberry-x86-qcc"
     CONFIG="simulator"
+    BUILD_MODE="debug"
     VARIANT="o-g"
     BAR_CONFIG="Simulator-Debug"
+    QMAKE_MODE_FLAGS="CONFIG+=debug CONFIG-=release"
     BAR_NAME="Libris-simulator-unsigned.bar"
-else
+elif [[ "$BUILD_MODE" == "debug" ]]; then
     ARCH="armle-v7"
     SPEC="blackberry-armv7le-qcc"
     CONFIG="device"
     VARIANT="o.le-v7-g"
     BAR_CONFIG="Device-Debug"
+    QMAKE_MODE_FLAGS="CONFIG+=debug CONFIG-=release"
+    BAR_NAME="Libris-unsigned.bar"
+else
+    ARCH="armle-v7"
+    SPEC="blackberry-armv7le-qcc"
+    CONFIG="device"
+    BUILD_MODE="release"
+    VARIANT="o.le-v7-g"
+    BAR_CONFIG="Device-Release"
+    QMAKE_MODE_FLAGS="CONFIG+=debug CONFIG-=release QMAKE_CXXFLAGS_DEBUG=-O2 QMAKE_CFLAGS_DEBUG=-O2 DEFINES+=QT_NO_DEBUG"
     BAR_NAME="Libris-unsigned.bar"
 fi
 
@@ -51,7 +64,7 @@ else
     python3 "$SCRIPT_DIR/scripts/update_build_metadata.py" --project-dir "$SCRIPT_DIR"
 fi
 
-echo "=== Building Libris for $TARGET ($ARCH) using $CONTAINER_CLI ==="
+echo "=== Building Libris for $TARGET ($ARCH, $BUILD_MODE) using $CONTAINER_CLI ==="
 
 USERNS_FLAGS=()
 VOL_RO="ro"
@@ -86,9 +99,13 @@ $CONTAINER_CLI run --rm --platform=linux/amd64 \
 
         if [[ \"$ACTION\" == \"build\" || \"$ACTION\" == \"all\" ]]; then
             echo '--> Running qmake...'
-            qmake -spec \"$SPEC\" Libris.pro \"CONFIG+=$CONFIG\" CONFIG+=debug CONFIG-=release
+            qmake -spec \"$SPEC\" Libris.pro \"CONFIG+=$CONFIG\" $QMAKE_MODE_FLAGS
             echo '--> Compiling C++ and Cascades code...'
             make -j\$(nproc || echo 4)
+            if [[ \"$TARGET\" == \"device\" && \"$BUILD_MODE\" == \"release\" ]]; then
+                echo '--> Stripping debug symbols...'
+                ntoarmv7-strip --strip-unneeded \"$VARIANT/Libris\"
+            fi
             cp \"$VARIANT/Libris\" /output/Libris
             echo '--> Binary created: /output/Libris'
         fi

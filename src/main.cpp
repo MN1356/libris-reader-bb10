@@ -7,6 +7,7 @@
 #include <QTextCodec>
 #include <QMutex>
 #include <QMutexLocker>
+#include <QSettings>
 #include <QMetaType>
 #include <QSslSocket>
 #include <QSslCertificate>
@@ -206,22 +207,29 @@ Q_DECL_EXPORT int main(int argc, char **argv)
 
         // Set AnyProtocol in Qt 4.8 so OpenSSL 1.0.1 can negotiate TLS 1.2
         // (QSsl::SecureProtocols in Qt 4.8 forces TLSv1_client_method / TLS 1.0 which modern servers reject).
-        // VerifyPeer against bundled Mozilla cacert.pem protects API keys and credentials from MITM.
+        // Always enforce VerifyPeer against bundled Mozilla cacert.pem to protect API keys and credentials from MITM.
         QSslConfiguration defConfig = QSslConfiguration::defaultConfiguration();
         defConfig.setProtocol(QSsl::AnyProtocol);
-        defConfig.setPeerVerifyMode(caCerts.isEmpty() ? QSslSocket::VerifyNone : QSslSocket::VerifyPeer);
+        defConfig.setPeerVerifyMode(QSslSocket::VerifyPeer);
         defConfig.setSslOption(QSsl::SslOptionDisableServerNameIndication, false);
         if (!caCerts.isEmpty()) {
             defConfig.setCaCertificates(caCerts);
         }
         QSslConfiguration::setDefaultConfiguration(defConfig);
-        qDebug() << "[NetworkSecurity] Global SSL initialized with AnyProtocol (TLS 1.2 enabled), VerifyPeer=" << !caCerts.isEmpty() << ", and SNI enabled.";
+        qDebug() << "[NetworkSecurity] Global SSL initialized with AnyProtocol (TLS 1.2 enabled), VerifyPeer=true, hasCaCerts=" << !caCerts.isEmpty() << ", and SNI enabled.";
     } else {
         qWarning() << "[NetworkSecurity] QSslSocket::supportsSsl() returned false!";
     }
 
     int ret = 0;
     {
+        QSettings bootSettings("Libris", "Libris");
+        QString bootTheme = bootSettings.value("app/theme", "dark").toString();
+        if (bootTheme == "light") {
+            qputenv("CASCADES_THEME", "bright?primaryColor=0xA87932&primaryBase=0x8A5D16");
+        } else {
+            qputenv("CASCADES_THEME", "dark?primaryColor=0xD4A359&primaryBase=0xA87932");
+        }
         qDebug() << "Creating bb::cascades::Application...";
         Application app(argc, argv);
 

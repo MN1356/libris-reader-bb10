@@ -20,12 +20,26 @@ static int synthCallback(short *wav, int numsamples, espeak_EVENT *events)
     return 0;
 }
 
+static QString findEspeakDataParent()
+{
+    if (QFileInfo("app/native/assets/espeak-ng-data/phondata").exists()) return QString("app/native/assets");
+    if (QFileInfo("assets/espeak-ng-data/phondata").exists()) return QString("assets");
+    return QString();
+}
+
 EspeakEngine::EspeakEngine() : m_sampleRate(0), m_triedInit(false) {}
 
 EspeakEngine &EspeakEngine::instance()
 {
     static EspeakEngine inst;
     return inst;
+}
+
+bool EspeakEngine::isAvailable() const
+{
+    if (m_sampleRate > 0) return true;
+    if (m_triedInit) return false;
+    return !findEspeakDataParent().isEmpty();
 }
 
 bool EspeakEngine::ensureInitialized()
@@ -35,10 +49,8 @@ bool EspeakEngine::ensureInitialized()
     if (m_triedInit) return false;
     m_triedInit = true;
 
-    QString parent;
-    if (QFileInfo("app/native/assets/espeak-ng-data/phondata").exists()) parent = "app/native/assets";
-    else if (QFileInfo("assets/espeak-ng-data/phondata").exists()) parent = "assets";
-    else {
+    QString parent = findEspeakDataParent();
+    if (parent.isEmpty()) {
         qDebug() << "[EspeakEngine] data dir not found";
         return false;
     }

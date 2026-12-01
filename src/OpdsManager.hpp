@@ -11,6 +11,7 @@
 #include <QSslError>
 #include <QSslConfiguration>
 #include <bb/cascades/GroupDataModel>
+#include "TlsHttpClient.hpp"
 
 class BookManager;
 
@@ -89,17 +90,25 @@ Q_SIGNALS:
 
 private Q_SLOTS:
     void onFeedReplyFinished();
+    void onFeedTlsFinished(bool ok, int httpStatus, const QByteArray &data, const QString &errorString);
     void onOpenSearchReplyFinished();
+    void onOpenSearchTlsFinished(bool ok, int httpStatus, const QByteArray &data, const QString &errorString);
     void onDownloadDataReceived();
     void onDownloadProgress(qint64 received, qint64 total);
     void onDownloadFinished();
+    void onDownloadTlsFinished(bool ok, int httpStatus, const QByteArray &data, const QString &errorString);
     void onCoverReplyFinished();
+    void onCoverTlsFinished(bool ok, int httpStatus, const QByteArray &data, const QString &errorString);
+    void onReplyTimeout();
     void onSslErrors(const QList<QSslError> &errors);
     void onNamSslErrors(QNetworkReply *reply, const QList<QSslError> &errors);
 
 private:
     void prepareRequest(QNetworkRequest &req);
     void setupReply(QNetworkReply *reply);
+    TlsHttpWorker* createOpdsTlsWorker(const QString &urlStr, const QString &acceptHeader, const QString &outputFilePath = QString());
+    void finishDownloadSuccess(const QString &destPath, const QString &bookTitle, const QString &coverUrl);
+    void processOpenSearchPayload(const QByteArray &data, const QString &descUrl);
     void parseFeedResponse(const QByteArray &data, const QString &contentType);
     void parseAtomFeed(const QByteArray &data);
     void parseOpds2Json(const QByteArray &data);
@@ -142,10 +151,13 @@ private:
     // Active feed reply & OpenSearch descriptor reply
     QNetworkReply *m_feedReply;
     QNetworkReply *m_openSearchReply;
+    TlsHttpWorker *m_feedTlsWorker;
+    TlsHttpWorker *m_openSearchTlsWorker;
     QString m_pendingSearchQuery;
 
     // Active book download
     QNetworkReply *m_downloadReply;
+    TlsHttpWorker *m_downloadTlsWorker;
     QFile *m_downloadFile;
     QString m_downloadDestPath;
     QString m_downloadBookTitle;

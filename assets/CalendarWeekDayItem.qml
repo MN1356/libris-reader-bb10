@@ -39,8 +39,8 @@ Container {
         id: innerContainer
         layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
         horizontalAlignment: HorizontalAlignment.Fill
-        topPadding: weekDayItem.hasReading ? bookManager.dp(11) : bookManager.dp(9)
-        bottomPadding: weekDayItem.hasReading ? bookManager.dp(11) : bookManager.dp(9)
+        topPadding: weekDayItem.hasReading ? bookManager.dp(12) : bookManager.dp(10)
+        bottomPadding: weekDayItem.hasReading ? bookManager.dp(12) : bookManager.dp(10)
         leftPadding: bookManager.dp(14)
         rightPadding: bookManager.dp(14)
         layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
@@ -56,7 +56,7 @@ Container {
                 verticalAlignment: VerticalAlignment.Center
                 rightMargin: bookManager.dp(8)
                 text: ""
-                textStyle.base: weekDayItem.hasReading ? SystemDefaults.TextStyles.SubtitleText : SystemDefaults.TextStyles.SmallText
+                textStyle.base: weekDayItem.hasReading ? SystemDefaults.TextStyles.BodyText : SystemDefaults.TextStyles.SubtitleText
                 textStyle.fontWeight: (weekDayItem.hasReading || weekDayItem.isToday) ? FontWeight.Bold : FontWeight.Normal
                 textStyle.color: (weekDayItem.hasReading || weekDayItem.isToday) ? Color.create(bookManager.uiInk) : Color.create(bookManager.uiMuted)
                 autoSize.maxLineCount: 1
@@ -68,15 +68,15 @@ Container {
                 verticalAlignment: VerticalAlignment.Center
                 rightMargin: bookManager.dp(8)
                 background: Color.create(bookManager.uiAccent)
-                topPadding: bookManager.dp(1)
-                bottomPadding: bookManager.dp(1)
-                leftPadding: bookManager.dp(6)
-                rightPadding: bookManager.dp(6)
+                topPadding: bookManager.dp(2)
+                bottomPadding: bookManager.dp(2)
+                leftPadding: bookManager.dp(7)
+                rightPadding: bookManager.dp(7)
                 Label {
                     text: qsTr("Hôm nay") + Retranslate.onLanguageChanged
-                    textStyle.base: SystemDefaults.TextStyles.SmallText
+                    textStyle.base: SystemDefaults.TextStyles.SubtitleText
                     textStyle.fontWeight: FontWeight.Bold
-                    textStyle.color: appTheme === "dark" ? Color.create("#0E0C0A") : Color.create("#FFFFFF")
+                    textStyle.color: appTheme === "dark" ? Color.create("#000000") : Color.create("#FFFFFF")
                 }
             }
 
@@ -84,7 +84,7 @@ Container {
                 id: durationLabel
                 verticalAlignment: VerticalAlignment.Center
                 text: "—"
-                textStyle.base: weekDayItem.hasReading ? SystemDefaults.TextStyles.SubtitleText : SystemDefaults.TextStyles.SmallText
+                textStyle.base: weekDayItem.hasReading ? SystemDefaults.TextStyles.BodyText : SystemDefaults.TextStyles.SubtitleText
                 textStyle.fontWeight: weekDayItem.hasReading ? FontWeight.Bold : FontWeight.Normal
                 textStyle.color: weekDayItem.hasReading ? Color.create(bookManager.uiAccent) : Color.create(bookManager.uiMuted)
                 autoSize.maxLineCount: 1
@@ -123,14 +123,14 @@ Container {
                     id: bTitle0
                     layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
                     rightMargin: bookManager.dp(8)
-                    textStyle.base: SystemDefaults.TextStyles.SmallText
-                    textStyle.fontWeight: FontWeight.W500
+                    textStyle.base: SystemDefaults.TextStyles.SubtitleText
+                    textStyle.fontWeight: FontWeight.W300
                     textStyle.color: Color.create(bookManager.uiInk)
                     autoSize.maxLineCount: 1
                 }
                 Label {
                     id: bDur0
-                    textStyle.base: SystemDefaults.TextStyles.SmallText
+                    textStyle.base: SystemDefaults.TextStyles.SubtitleText
                     textStyle.fontWeight: FontWeight.Bold
                     textStyle.color: Color.create(bookManager.uiAccent)
                     autoSize.maxLineCount: 1
@@ -151,14 +151,14 @@ Container {
                     id: bTitle1
                     layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
                     rightMargin: bookManager.dp(8)
-                    textStyle.base: SystemDefaults.TextStyles.SmallText
-                    textStyle.fontWeight: FontWeight.W500
+                    textStyle.base: SystemDefaults.TextStyles.SubtitleText
+                    textStyle.fontWeight: FontWeight.W300
                     textStyle.color: Color.create(bookManager.uiInk)
                     autoSize.maxLineCount: 1
                 }
                 Label {
                     id: bDur1
-                    textStyle.base: SystemDefaults.TextStyles.SmallText
+                    textStyle.base: SystemDefaults.TextStyles.SubtitleText
                     textStyle.fontWeight: FontWeight.Bold
                     textStyle.color: Color.create(bookManager.uiAccent)
                     autoSize.maxLineCount: 1
@@ -179,14 +179,14 @@ Container {
                     id: bTitle2
                     layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
                     rightMargin: bookManager.dp(8)
-                    textStyle.base: SystemDefaults.TextStyles.SmallText
-                    textStyle.fontWeight: FontWeight.W500
+                    textStyle.base: SystemDefaults.TextStyles.SubtitleText
+                    textStyle.fontWeight: FontWeight.W300
                     textStyle.color: Color.create(bookManager.uiInk)
                     autoSize.maxLineCount: 1
                 }
                 Label {
                     id: bDur2
-                    textStyle.base: SystemDefaults.TextStyles.SmallText
+                    textStyle.base: SystemDefaults.TextStyles.SubtitleText
                     textStyle.fontWeight: FontWeight.Bold
                     textStyle.color: Color.create(bookManager.uiAccent)
                     autoSize.maxLineCount: 1
@@ -207,14 +207,14 @@ Container {
                     id: bTitle3
                     layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
                     rightMargin: bookManager.dp(8)
-                    textStyle.base: SystemDefaults.TextStyles.SmallText
-                    textStyle.fontWeight: FontWeight.W500
+                    textStyle.base: SystemDefaults.TextStyles.SubtitleText
+                    textStyle.fontWeight: FontWeight.W300
                     textStyle.color: Color.create(bookManager.uiInk)
                     autoSize.maxLineCount: 1
                 }
                 Label {
                     id: bDur3
-                    textStyle.base: SystemDefaults.TextStyles.SmallText
+                    textStyle.base: SystemDefaults.TextStyles.SubtitleText
                     textStyle.fontWeight: FontWeight.Bold
                     textStyle.color: Color.create(bookManager.uiAccent)
                     autoSize.maxLineCount: 1
@@ -225,7 +225,7 @@ Container {
                 visible: weekDayItem.extraBooksCount > 0
                 topMargin: bookManager.dp(2)
                 text: "+" + weekDayItem.extraBooksCount + " " + qsTr("cuốn khác") + Retranslate.onLanguageChanged
-                textStyle.base: SystemDefaults.TextStyles.SmallText
+                textStyle.base: SystemDefaults.TextStyles.SubtitleText
                 textStyle.color: Color.create(bookManager.uiMuted)
             }
         }

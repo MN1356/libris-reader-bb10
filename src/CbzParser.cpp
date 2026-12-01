@@ -88,7 +88,7 @@ bool CbzParser::naturalLessThan(const QString &s1, const QString &s2)
     return len1 < len2;
 }
 
-bool CbzParser::open(const QString &filePath)
+bool CbzParser::open(const QString &filePath, bool metadataOnly)
 {
     close();
 
@@ -171,6 +171,10 @@ bool CbzParser::open(const QString &filePath)
     }
     if (m_genre.isEmpty()) {
         m_genre = "Manga / Comic";
+    }
+
+    if (metadataOnly) {
+        return true;
     }
 
     // Populate chapters and TOC
@@ -306,24 +310,22 @@ QString CbzParser::extractCover(const QString &cacheDir)
     }
 
     QString hash = QString(QCryptographicHash::hash(m_filePath.toUtf8(), QCryptographicHash::Md5).toHex());
-    QString ext = QFileInfo(m_coverEntryName).suffix().toLower();
-    if (ext.isEmpty()) ext = "jpg";
-    QString outPath = cacheDir + "/" + hash + "." + ext;
-
-    if (QFile::exists(outPath) && QFileInfo(outPath).size() > 0) {
-        m_coverPath = outPath;
+    QString existing = findCachedCoverFile(cacheDir, hash);
+    if (!existing.isEmpty()) {
+        m_coverPath = existing;
         return m_coverPath;
     }
+
+    QString ext = QFileInfo(m_coverEntryName).suffix().toLower();
+    if (ext.isEmpty()) ext = "jpg";
 
     QByteArray imgData = readZipEntry(m_coverEntryName);
     if (imgData.isEmpty()) {
         return QString();
     }
 
-    QFile outFile(outPath);
-    if (outFile.open(QIODevice::WriteOnly)) {
-        outFile.write(imgData);
-        outFile.close();
+    QString outPath = writeCachedCoverBytes(imgData, cacheDir, hash, ext);
+    if (!outPath.isEmpty()) {
         m_coverPath = outPath;
         return m_coverPath;
     }

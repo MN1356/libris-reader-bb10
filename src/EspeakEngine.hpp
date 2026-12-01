@@ -10,7 +10,8 @@ public:
     static EspeakEngine &instance();
 
     bool ensureInitialized();
-    bool isAvailable() const { return m_sampleRate > 0; }
+    bool isAvailable() const;
+    bool isInitialized() const { return m_sampleRate > 0; }
     bool synthesizeToWav(const QString &text, const QString &voiceSpec,
                          int rateWpm, int pitchVal,
                          const QString &outputWavPath, QString *errorOut = 0);

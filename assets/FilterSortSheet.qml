@@ -1,4 +1,5 @@
 import bb.cascades 1.3
+import "settings"
 
 Sheet {
     id: filterSortSheet
@@ -24,13 +25,23 @@ Sheet {
                 scrollRole: ScrollRole.Main
                 horizontalAlignment: HorizontalAlignment.Fill
                 verticalAlignment: VerticalAlignment.Fill
+                scrollViewProperties.overScrollEffectMode: OverScrollEffectMode.None
+                attachedObjects: [
+                    LayoutUpdateHandler {
+                        onLayoutFrameChanged: {
+                            if (layoutFrame.height > 0) scrollContentContainer.minHeight = layoutFrame.height;
+                        }
+                    }
+                ]
 
                 Container {
+                    id: scrollContentContainer
                     horizontalAlignment: HorizontalAlignment.Fill
+                    background: Color.create(bookManager.uiBg)
                     bottomPadding: bookManager.dp(32)
 
                     // --- 1. Tìm kiếm nhanh ---
-                    Header {
+                    SectionHeader {
                         title: qsTr("TÌM KIẾM NHANH") + Retranslate.onLanguageChanged
                     }
 
@@ -54,7 +65,7 @@ Sheet {
                     }
 
                     // --- 2. Sắp xếp danh sách ---
-                    Header {
+                    SectionHeader {
                         title: qsTr("SẮP XẾP SÁCH THEO") + Retranslate.onLanguageChanged
                     }
 
@@ -85,7 +96,7 @@ Sheet {
                     }
 
                     // --- 3. Nhóm sách theo ---
-                    Header {
+                    SectionHeader {
                         title: qsTr("NHÓM SÁCH THEO") + Retranslate.onLanguageChanged
                     }
 
@@ -113,7 +124,7 @@ Sheet {
                     }
 
                     // --- 4. Bộ sưu tập & Trạng thái ---
-                    Header {
+                    SectionHeader {
                         title: qsTr("BỘ SƯU TẬP & TRẠNG THÁI") + Retranslate.onLanguageChanged
                     }
 
@@ -145,7 +156,7 @@ Sheet {
                     }
 
                     // --- 5. Lọc định dạng file ---
-                    Header {
+                    SectionHeader {
                         title: qsTr("LỌC ĐỊNH DẠNG FILE") + Retranslate.onLanguageChanged
                     }
 

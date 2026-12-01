@@ -3,6 +3,8 @@
 #include "OpdsManager.hpp"
 #include <unistd.h>
 #include <bb/cascades/Application>
+#include <bb/cascades/OrientationSupport>
+#include <bb/cascades/SupportedDisplayOrientation>
 #include <bb/cascades/QmlDocument>
 #include <bb/cascades/AbstractPane>
 #include <bb/cascades/SceneCover>
@@ -66,6 +68,12 @@ ApplicationUI::ApplicationUI(QObject *parent)
         connect(Application::instance(), SIGNAL(awake()), this, SLOT(onAwake()));
         connect(Application::instance(), SIGNAL(invisible()), this, SLOT(onInvisible()));
         connect(Application::instance(), SIGNAL(aboutToQuit()), this, SLOT(onAboutToQuit()));
+    }
+
+    if (OrientationSupport::instance()) {
+        OrientationSupport::instance()->setSupportedDisplayOrientation(SupportedDisplayOrientation::DisplayPortrait);
+        connect(OrientationSupport::instance(), SIGNAL(orientationChanged(bb::cascades::UIOrientation::Type)),
+                this, SLOT(onOrientationChanged(bb::cascades::UIOrientation::Type)));
     }
 
     // Connect invocation signals to receive launch/open requests from BB10 File Manager
@@ -231,6 +239,18 @@ ApplicationUI::ApplicationUI(QObject *parent)
 
 ApplicationUI::~ApplicationUI()
 {
+    QDeclarativeEngine *engine = QmlDocument::defaultDeclarativeEngine();
+    if (engine && engine->rootContext()) {
+        engine->rootContext()->setContextProperty("rootPane", NULL);
+        engine->rootContext()->setContextProperty("rootTabbedPane", NULL);
+    }
+    if (Application::instance()) {
+        // Destroy QML scene and cover while m_bookManager is still alive to avoid QML teardown TypeErrors.
+        Application::instance()->setMenu(NULL);
+        Application::instance()->setScene(NULL);
+        Application::instance()->setCover(NULL);
+    }
+    m_rootPane = NULL;
 }
 
 void ApplicationUI::initCover()
@@ -495,6 +515,11 @@ void ApplicationUI::onDebugCaptureTimeout()
     QString saved = ss.captureWindow(QUrl::fromLocalFile(outPath), win->handle());
     qDebug() << "[DebugCapture] captureWindow saved:" << saved << "err:" << ss.error() << "outPath:" << outPath;
 #endif
+}
+
+void ApplicationUI::onOrientationChanged(bb::cascades::UIOrientation::Type orientation)
+{
+    m_bookManager.onDisplayOrientationChanged(orientation == UIOrientation::Landscape);
 }
 
 void ApplicationUI::shareFile(const QString &filePath, const QString &mimeType)

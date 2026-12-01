@@ -6,11 +6,10 @@
 #include <QStringList>
 #include <QVariantMap>
 #include <QVariantList>
-#include <QNetworkAccessManager>
-#include <QNetworkReply>
 #include <QSqlDatabase>
 #include <QSqlQuery>
 #include <QSqlError>
+#include "TlsHttpClient.hpp"
 
 class DictManager : public QObject {
     Q_OBJECT
@@ -76,13 +75,17 @@ signals:
     void toastMessage(const QString &message);
 
 private slots:
-    void onOnlineLookupFinished();
-    void onTranslationFinished();
+    void onOnlineLookupFinished(bool ok, int httpStatus, const QByteArray &body, const QString &errorString);
+    void onTranslationFinished(bool ok, int httpStatus, const QByteArray &body, const QString &errorString);
 
 private:
-    QNetworkAccessManager *m_nam;
+    TlsHttpWorker *m_lookupWorker;
+    TlsHttpWorker *m_translateWorker;
+    quint64 m_latestLookupSeq;
+    quint64 m_latestTranslateSeq;
     QSqlDatabase m_db;
     bool m_dbReady;
+    bool m_dbInitAttempted;
 
     bool m_isLookingUp;
     bool m_isTranslating;

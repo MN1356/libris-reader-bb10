@@ -49,16 +49,90 @@ Page {
     }
 
     titleBar: TitleBar {
-        title: (bookManager.canGoUp ? qsTr(bookManager.currentBrowserTitle) : qsTr("Duyệt Thư Mục")) + Retranslate.onLanguageChanged
+        kind: TitleBarKind.FreeForm
         appearance: TitleBarAppearance.Plain
-        dismissAction: bookManager.canGoUp ? upAction : null
-        acceptAction: ActionItem {
-            title: (browserPage.isSearchAndFilterVisible ? qsTr("Đóng") : qsTr("Tìm")) + Retranslate.onLanguageChanged
-            onTriggered: {
-                browserPage.isSearchAndFilterVisible = !browserPage.isSearchAndFilterVisible;
-                if (!browserPage.isSearchAndFilterVisible) {
-                    bookManager.clearBrowserFilter();
-                    browserSearchInputField.text = "";
+        kindProperties: FreeFormTitleBarKindProperties {
+            expandableArea {
+                indicatorVisibility: TitleBarExpandableAreaIndicatorVisibility.Hidden
+            }
+            Container {
+                horizontalAlignment: HorizontalAlignment.Fill
+                verticalAlignment: VerticalAlignment.Fill
+                leftPadding: bookManager.canGoUp ? 0 : bookManager.dp(16)
+                rightPadding: bookManager.dp(8)
+                background: Color.create(bookManager.uiCard)
+                layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
+
+                Container {
+                    visible: bookManager.canGoUp
+                    preferredWidth: bookManager.dp(84)
+                    minWidth: bookManager.dp(80)
+                    verticalAlignment: VerticalAlignment.Fill
+                    focusPolicy: FocusPolicy.Touch
+                    layout: DockLayout {}
+                    gestureHandlers: [
+                        TapHandler {
+                            onTapped: { bookManager.browserGoUp(); }
+                        }
+                    ]
+                    ImageView {
+                        accessibility.name: qsTr("Lùi lại") + Retranslate.onLanguageChanged
+                        horizontalAlignment: HorizontalAlignment.Center
+                        verticalAlignment: VerticalAlignment.Center
+                        preferredWidth: bookManager.dp(32)
+                        preferredHeight: bookManager.dp(32)
+                        scalingMethod: ScalingMethod.AspectFit
+                        imageSource: bookManager.appTheme === "dark" ? "asset:///icons/ic_previous.png" : "asset:///icons/ic_previous_dark.png"
+                    }
+                }
+
+                Container {
+                    visible: bookManager.canGoUp
+                    verticalAlignment: VerticalAlignment.Center
+                    preferredWidth: 1
+                    preferredHeight: bookManager.dp(32)
+                    rightMargin: bookManager.dp(12)
+                    background: Color.create(bookManager.uiHairline)
+                }
+
+                Label {
+                    verticalAlignment: VerticalAlignment.Center
+                    layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
+                    text: (bookManager.canGoUp ? qsTr(bookManager.currentBrowserTitle) : qsTr("Duyệt Thư Mục")) + Retranslate.onLanguageChanged
+                    textStyle.base: SystemDefaults.TextStyles.TitleText
+                    textStyle.fontWeight: FontWeight.W500
+                    textStyle.color: Color.create(bookManager.uiInk)
+                    autoSize.maxLineCount: 1
+                }
+
+                Container {
+                    verticalAlignment: VerticalAlignment.Center
+                    preferredWidth: bookManager.dp(56)
+                    preferredHeight: bookManager.dp(54)
+                    focusPolicy: FocusPolicy.Touch
+                    layout: DockLayout {}
+                    gestureHandlers: [
+                        TapHandler {
+                            onTapped: {
+                                browserPage.isSearchAndFilterVisible = !browserPage.isSearchAndFilterVisible;
+                                if (!browserPage.isSearchAndFilterVisible) {
+                                    bookManager.clearBrowserFilter();
+                                    browserSearchInputField.text = "";
+                                }
+                            }
+                        }
+                    ]
+                    ImageView {
+                        accessibility.name: (browserPage.isSearchAndFilterVisible ? qsTr("Đóng") : qsTr("Tìm")) + Retranslate.onLanguageChanged
+                        horizontalAlignment: HorizontalAlignment.Center
+                        verticalAlignment: VerticalAlignment.Center
+                        preferredWidth: bookManager.dp(34)
+                        preferredHeight: bookManager.dp(34)
+                        scalingMethod: ScalingMethod.AspectFit
+                        imageSource: browserPage.isSearchAndFilterVisible
+                                     ? (bookManager.appTheme === "dark" ? "asset:///icons/ic_clear.png" : "asset:///icons/ic_clear_dark.png")
+                                     : (bookManager.appTheme === "dark" ? "asset:///icons/ic_search.png" : "asset:///icons/ic_search_dark.png")
+                    }
                 }
             }
         }
@@ -81,10 +155,24 @@ Page {
         }
         actions: [
             ActionItem {
+                title: qsTr("Nhập sách") + Retranslate.onLanguageChanged
+                imageSource: "asset:///icons/ic_import.png"
+                onTriggered: {
+                    app.switchToTab("import");
+                }
+            },
+            ActionItem {
                 title: qsTr("Trang chủ") + Retranslate.onLanguageChanged
                 imageSource: "asset:///icons/ic_home.png"
                 onTriggered: {
                     app.switchToTab("home");
+                }
+            },
+            ActionItem {
+                title: qsTr("Quét lại") + Retranslate.onLanguageChanged
+                imageSource: "asset:///icons/ic_refresh.png"
+                onTriggered: {
+                    bookManager.scanLibrary();
                 }
             },
             ActionItem {
@@ -105,7 +193,10 @@ Page {
             imageSource: bookManager.libraryViewMode === "mosaic" ? "asset:///icons/ic_list.png" : "asset:///icons/ic_grid.png"
             ActionBar.placement: ActionBarPlacement.OnBar
             shortcuts: [
-                Shortcut { key: "V" }
+                Shortcut {
+                    key: "V"
+                    enabled: !browserPage.isSearchAndFilterVisible && !browserSearchInputField.focused
+                }
             ]
             onTriggered: {
                 bookManager.toggleLibraryViewMode();
@@ -116,7 +207,10 @@ Page {
             imageSource: "asset:///icons/ic_refresh.png"
             ActionBar.placement: ActionBarPlacement.OnBar
             shortcuts: [
-                Shortcut { key: "R" }
+                Shortcut {
+                    key: "R"
+                    enabled: !browserPage.isSearchAndFilterVisible && !browserSearchInputField.focused
+                }
             ]
             onTriggered: {
                 bookManager.refreshBrowser();
@@ -127,7 +221,10 @@ Page {
             imageSource: "asset:///icons/ic_open_file.png"
             ActionBar.placement: ActionBarPlacement.OnBar
             shortcuts: [
-                Shortcut { key: "O" }
+                Shortcut {
+                    key: "O"
+                    enabled: !browserPage.isSearchAndFilterVisible && !browserSearchInputField.focused
+                }
             ]
             onTriggered: {
                 app.openFilePicker();
@@ -351,7 +448,7 @@ Page {
                 visible: bookManager.browserItemCount > 0 && bookManager.libraryViewMode === "detailed"
                 horizontalAlignment: HorizontalAlignment.Fill
                 verticalAlignment: VerticalAlignment.Fill
-                dataModel: bookManager.fileBrowserModel
+                dataModel: visible ? bookManager.fileBrowserModel : null
 
                 layout: StackListLayout {
                     headerMode: ListHeaderMode.None
@@ -614,6 +711,7 @@ Page {
             // 4B. MOSAIC GRID VIEW (functions placed INSIDE ListView so context menu works)
             ListView {
                 id: fileBrowserMosaicListView
+                property real gridCellW: Math.floor(((bookManager.screenWidth > 0 ? bookManager.screenWidth : 720) - bookManager.dp(42)) / 4)
                 function fwd_showBookDetail() { return browserPage.showBookDetail.apply(browserPage, arguments); }
                 function fwd_showToast() { return browserPage.showToast.apply(browserPage, arguments); }
                 function fwd_confirmDeleteFile() { return browserPage.confirmDeleteFile.apply(browserPage, arguments); }
@@ -621,14 +719,29 @@ Page {
                 visible: bookManager.browserItemCount > 0 && bookManager.libraryViewMode === "mosaic"
                 horizontalAlignment: HorizontalAlignment.Fill
                 verticalAlignment: VerticalAlignment.Fill
-                dataModel: bookManager.fileBrowserModel
+                leftPadding: bookManager.dp(8)
+                rightPadding: bookManager.dp(8)
+                dataModel: visible ? bookManager.fileBrowserModel : null
+
+                attachedObjects: [
+                    LayoutUpdateHandler {
+                        onLayoutFrameChanged: {
+                            if (layoutFrame.width > 120) {
+                                var w = Math.floor((layoutFrame.width - bookManager.dp(40)) / 4);
+                                if (w >= 60 && Math.abs(fileBrowserMosaicListView.gridCellW - w) >= 2) {
+                                    fileBrowserMosaicListView.gridCellW = w;
+                                }
+                            }
+                        }
+                    }
+                ]
 
                 layout: GridListLayout {
                     columnCount: bookManager.isHiRes ? 4 : 3
                     headerMode: ListHeaderMode.None
                     cellAspectRatio: 0.62
-                    horizontalCellSpacing: bookManager.dp(10)
-                    verticalCellSpacing: bookManager.dp(12)
+                    horizontalCellSpacing: bookManager.dp(8)
+                    verticalCellSpacing: bookManager.dp(10)
                 }
 
                 listItemComponents: [
@@ -707,11 +820,11 @@ Page {
                             ]
 
                             Container {
-                                horizontalAlignment: HorizontalAlignment.Fill
-                                verticalAlignment: VerticalAlignment.Fill
-                                topMargin: bookManager.dp(4)
-                                leftMargin: bookManager.dp(4)
-                                rightMargin: bookManager.dp(4)
+                                preferredWidth: ctxCell563.ListItem.view.gridCellW
+                                maxWidth: ctxCell563.ListItem.view.gridCellW
+                                preferredHeight: Math.round(ctxCell563.ListItem.view.gridCellW / 0.62)
+                                maxHeight: Math.round(ctxCell563.ListItem.view.gridCellW / 0.62)
+                                topMargin: bookManager.dp(2)
                                 background: Color.create(bookManager.uiCard)
                                 layout: DockLayout {}
 
@@ -723,18 +836,96 @@ Page {
                                     background: Color.create(bookManager.uiCard)
                                     layout: DockLayout {}
 
-                                    // 1A. Folder with preview cover
+                                    // 1A. Folder with preview cover(s) - supports single cover or multi-cover collage
                                     Container {
                                         visible: ListItemData.path !== "__UP__" && ListItemData.cover !== undefined && ListItemData.cover !== ""
                                         horizontalAlignment: HorizontalAlignment.Fill
                                         verticalAlignment: VerticalAlignment.Fill
                                         layout: DockLayout {}
 
+                                        // Single cover fallback (1 cover inside folder)
                                         ImageView {
+                                            visible: !ListItemData.coverCount || ListItemData.coverCount <= 1
                                             horizontalAlignment: HorizontalAlignment.Fill
                                             verticalAlignment: VerticalAlignment.Fill
                                             imageSource: (ListItemData.cover !== undefined && ListItemData.cover !== "") ? ("file://" + ListItemData.cover) : ""
                                             scalingMethod: ScalingMethod.AspectFill
+                                        }
+
+                                        // Multi-cover grid preview (2..4 distinct covers from inside folder)
+                                        Container {
+                                            visible: ListItemData.coverCount >= 2
+                                            horizontalAlignment: HorizontalAlignment.Fill
+                                            verticalAlignment: VerticalAlignment.Fill
+                                            layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
+                                            background: Color.create(bookManager.uiSurface)
+
+                                            // Top Row (always 2 cells when coverCount >= 2)
+                                            Container {
+                                                horizontalAlignment: HorizontalAlignment.Fill
+                                                layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
+                                                layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
+
+                                                ImageView {
+                                                    layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
+                                                    verticalAlignment: VerticalAlignment.Fill
+                                                    imageSource: (ListItemData.cover1 !== undefined && ListItemData.cover1 !== "") ? ("file://" + ListItemData.cover1) : ""
+                                                    scalingMethod: ScalingMethod.AspectFill
+                                                }
+                                                Container { preferredWidth: 1; verticalAlignment: VerticalAlignment.Fill; background: Color.create(bookManager.uiHairline) }
+                                                ImageView {
+                                                    layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
+                                                    verticalAlignment: VerticalAlignment.Fill
+                                                    imageSource: (ListItemData.cover2 !== undefined && ListItemData.cover2 !== "") ? ("file://" + ListItemData.cover2) : ""
+                                                    scalingMethod: ScalingMethod.AspectFill
+                                                }
+                                            }
+
+                                            Container {
+                                                visible: ListItemData.coverCount >= 3
+                                                preferredHeight: 1
+                                                horizontalAlignment: HorizontalAlignment.Fill
+                                                background: Color.create(bookManager.uiHairline)
+                                            }
+
+                                            // Bottom Row (only shown when 3 or 4 covers exist)
+                                            Container {
+                                                visible: ListItemData.coverCount >= 3
+                                                horizontalAlignment: HorizontalAlignment.Fill
+                                                layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
+                                                layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
+
+                                                ImageView {
+                                                    layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
+                                                    verticalAlignment: VerticalAlignment.Fill
+                                                    imageSource: (ListItemData.cover3 !== undefined && ListItemData.cover3 !== "") ? ("file://" + ListItemData.cover3) : ""
+                                                    scalingMethod: ScalingMethod.AspectFill
+                                                }
+                                                Container { preferredWidth: 1; verticalAlignment: VerticalAlignment.Fill; background: Color.create(bookManager.uiHairline) }
+                                                Container {
+                                                    layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
+                                                    verticalAlignment: VerticalAlignment.Fill
+                                                    background: Color.create(bookManager.uiSurface)
+                                                    layout: DockLayout {}
+                                                    ImageView {
+                                                        visible: ListItemData.cover4 !== undefined && ListItemData.cover4 !== ""
+                                                        horizontalAlignment: HorizontalAlignment.Fill
+                                                        verticalAlignment: VerticalAlignment.Fill
+                                                        imageSource: (ListItemData.cover4 !== undefined && ListItemData.cover4 !== "") ? ("file://" + ListItemData.cover4) : ""
+                                                        scalingMethod: ScalingMethod.AspectFill
+                                                    }
+                                                    ImageView {
+                                                        visible: ListItemData.cover4 === undefined || ListItemData.cover4 === ""
+                                                        horizontalAlignment: HorizontalAlignment.Center
+                                                        verticalAlignment: VerticalAlignment.Center
+                                                        preferredWidth: bookManager.dp(24)
+                                                        preferredHeight: bookManager.dp(24)
+                                                        opacity: 0.45
+                                                        imageSource: bookManager.appTheme === "dark" ? "asset:///icons/ic_folder.png" : "asset:///icons/ic_folder_dark.png"
+                                                        scalingMethod: ScalingMethod.AspectFit
+                                                    }
+                                                }
+                                            }
                                         }
 
                                         Container {
@@ -753,7 +944,8 @@ Page {
                                                 preferredWidth: bookManager.dp(14)
                                                 preferredHeight: bookManager.dp(14)
                                                 verticalAlignment: VerticalAlignment.Center
-                                                imageSource: "asset:///icons/ic_folder.png"
+                                                imageSource: ListItemData.folderType === "sdcard" ? "asset:///icons/ic_sdcard.png"
+                                                             : (ListItemData.folderType === "internal" ? "asset:///icons/ic_storage.png" : "asset:///icons/ic_folder.png")
                                             }
 
                                             Label {
@@ -799,7 +991,7 @@ Page {
                                         layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
 
                                         Container {
-                                            horizontalAlignment: HorizontalAlignment.Center
+                                            horizontalAlignment: HorizontalAlignment.Fill
                                             verticalAlignment: VerticalAlignment.Center
                                             layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
                                             layout: DockLayout {}
@@ -807,8 +999,8 @@ Page {
                                             ImageView {
                                                 horizontalAlignment: HorizontalAlignment.Center
                                                 verticalAlignment: VerticalAlignment.Center
-                                                preferredWidth: bookManager.dp(58)
-                                                preferredHeight: bookManager.dp(58)
+                                                preferredWidth: bookManager.dp(54)
+                                                preferredHeight: bookManager.dp(54)
                                                 opacity: 0.55
                                                 imageSource: {
                                                     if (bookManager.appTheme === "dark") {
@@ -825,7 +1017,7 @@ Page {
                                         }
 
                                         Label {
-                                            horizontalAlignment: HorizontalAlignment.Center
+                                            horizontalAlignment: HorizontalAlignment.Fill
                                             text: ListItemData.name ? ListItemData.name : (ListItemData.title ? ListItemData.title : "")
                                             textStyle.base: SystemDefaults.TextStyles.BodyText
                                             textStyle.fontWeight: FontWeight.Bold
@@ -837,9 +1029,10 @@ Page {
 
                                         Label {
                                             topMargin: bookManager.dp(2)
-                                            horizontalAlignment: HorizontalAlignment.Center
+                                            horizontalAlignment: HorizontalAlignment.Fill
                                             text: ListItemData.subtext ? ListItemData.subtext : (qsTr("Thư mục") + Retranslate.onLanguageChanged)
                                             textStyle.base: SystemDefaults.TextStyles.SmallText
+                                            textStyle.textAlign: TextAlign.Center
                                             textStyle.color: Color.create(bookManager.uiMuted)
                                             autoSize.maxLineCount: 1
                                         }
@@ -858,7 +1051,7 @@ Page {
                                         layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
 
                                         Container {
-                                            horizontalAlignment: HorizontalAlignment.Center
+                                            horizontalAlignment: HorizontalAlignment.Fill
                                             verticalAlignment: VerticalAlignment.Center
                                             layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
                                             layout: DockLayout {}
@@ -875,7 +1068,7 @@ Page {
                                         }
 
                                         Label {
-                                            horizontalAlignment: HorizontalAlignment.Center
+                                            horizontalAlignment: HorizontalAlignment.Fill
                                             text: ListItemData.name ? ListItemData.name : (".. (" + (qsTr("Lùi lại") + Retranslate.onLanguageChanged) + ")")
                                             textStyle.base: SystemDefaults.TextStyles.BodyText
                                             textStyle.fontWeight: FontWeight.Bold
@@ -887,9 +1080,10 @@ Page {
 
                                         Label {
                                             topMargin: bookManager.dp(2)
-                                            horizontalAlignment: HorizontalAlignment.Center
+                                            horizontalAlignment: HorizontalAlignment.Fill
                                             text: ListItemData.subtext ? ListItemData.subtext : (qsTr("Trở về thư mục trước") + Retranslate.onLanguageChanged)
                                             textStyle.base: SystemDefaults.TextStyles.SmallText
+                                            textStyle.textAlign: TextAlign.Center
                                             textStyle.color: Color.create(bookManager.uiMuted)
                                             autoSize.maxLineCount: 1
                                         }
@@ -1147,14 +1341,6 @@ Page {
     }
 
     attachedObjects: [
-        ActionItem {
-            id: upAction
-            title: qsTr("Lùi lại") + Retranslate.onLanguageChanged
-            enabled: bookManager.canGoUp
-            onTriggered: {
-                bookManager.browserGoUp();
-            }
-        },
         BookDetailSheet {
             id: bookDetailSheet
             onRequestOpenBook: {

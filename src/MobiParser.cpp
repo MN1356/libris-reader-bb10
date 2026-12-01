@@ -100,7 +100,7 @@ QByteArray MobiParser::readRecord(int index)
     return m_file.read(len);
 }
 
-bool MobiParser::open(const QString &filePath)
+bool MobiParser::open(const QString &filePath, bool metadataOnly)
 {
     close();
 
@@ -229,7 +229,7 @@ bool MobiParser::open(const QString &filePath)
         }
 
         if (kf8HeaderRecIdx >= 0 && kf8HeaderRecIdx < m_recordOffsets.size()) {
-            if (parseKf8Section(kf8HeaderRecIdx)) {
+            if (parseKf8Section(kf8HeaderRecIdx, metadataOnly)) {
                 return true;
             }
         }
@@ -243,6 +243,10 @@ bool MobiParser::open(const QString &filePath)
     }
     if (m_genre.isEmpty()) {
         m_genre = "eBook";
+    }
+
+    if (metadataOnly) {
+        return true;
     }
 
     // Load HUFF/CDIC tables if needed
@@ -381,7 +385,7 @@ void MobiParser::parseFdstRecord(int fdstRecIdx, const QByteArray &fullData, QBy
     cssData = combinedCss.trimmed();
 }
 
-bool MobiParser::parseKf8Section(int kf8HeaderRecIdx)
+bool MobiParser::parseKf8Section(int kf8HeaderRecIdx, bool metadataOnly)
 {
     QByteArray recHdr = readRecord(kf8HeaderRecIdx);
     if (recHdr.size() < 32 || recHdr.mid(16, 4) != "MOBI") {
@@ -443,6 +447,10 @@ bool MobiParser::parseKf8Section(int kf8HeaderRecIdx)
     }
     if (m_genre.isEmpty()) {
         m_genre = "Kindle eBook";
+    }
+
+    if (metadataOnly) {
+        return true;
     }
 
     // Load HUFF/CDIC tables if needed
@@ -733,28 +741,29 @@ QByteArray MobiParser::decompressRecord(const QByteArray &rec)
 
 QString MobiParser::extractChapterHeading(const QString &htmlChunk, int chapterIndex)
 {
+    QString headChunk = htmlChunk.left(4096);
     QRegExp h1Rx = minimalRx("<h1[^>]*>([\\s\\S]*)</h1>", Qt::CaseInsensitive);
-    if (h1Rx.indexIn(htmlChunk) != -1) {
+    if (h1Rx.indexIn(headChunk) != -1) {
         QString h1 = h1Rx.cap(1);
         h1.remove(QRegExp("<[^>]*>")).replace("&nbsp;", " ").trimmed();
         if (!h1.isEmpty() && h1.length() < 120) return h1;
     }
 
     QRegExp h2Rx = minimalRx("<h2[^>]*>([\\s\\S]*)</h2>", Qt::CaseInsensitive);
-    if (h2Rx.indexIn(htmlChunk) != -1) {
+    if (h2Rx.indexIn(headChunk) != -1) {
         QString h2 = h2Rx.cap(1);
         h2.remove(QRegExp("<[^>]*>")).replace("&nbsp;", " ").trimmed();
         if (!h2.isEmpty() && h2.length() < 120) return h2;
     }
 
     QRegExp h3Rx = minimalRx("<h3[^>]*>([\\s\\S]*)</h3>", Qt::CaseInsensitive);
-    if (h3Rx.indexIn(htmlChunk) != -1) {
+    if (h3Rx.indexIn(headChunk) != -1) {
         QString h3 = h3Rx.cap(1);
         h3.remove(QRegExp("<[^>]*>")).replace("&nbsp;", " ").trimmed();
         if (!h3.isEmpty() && h3.length() < 120) return h3;
     }
 
-    if (chapterIndex == 0 && htmlChunk.contains("<img", Qt::CaseInsensitive) && htmlChunk.length() < 3000) {
+    if (chapterIndex == 0 && htmlChunk.length() < 3000 && htmlChunk.contains("<img", Qt::CaseInsensitive)) {
         return "Bìa sách";
     }
     return QString("Chương %1").arg(chapterIndex + 1);
@@ -1027,15 +1036,9 @@ QString MobiParser::extractCover(const QString &cacheDir)
     }
 
     QString hash = QString(QCryptographicHash::hash(m_filePath.toUtf8(), QCryptographicHash::Md5).toHex());
-    QString outPathJpg = cacheDir + "/" + hash + ".jpg";
-    QString outPathPng = cacheDir + "/" + hash + ".png";
-
-    if (QFile::exists(outPathJpg) && QFileInfo(outPathJpg).size() > 0) {
-        m_coverPath = outPathJpg;
-        return m_coverPath;
-    }
-    if (QFile::exists(outPathPng) && QFileInfo(outPathPng).size() > 0) {
-        m_coverPath = outPathPng;
+    QString existing = findCachedCoverFile(cacheDir, hash);
+    if (!existing.isEmpty()) {
+        m_coverPath = existing;
         return m_coverPath;
     }
 
@@ -1048,11 +1051,8 @@ QString MobiParser::extractCover(const QString &cacheDir)
         QByteArray imgData = readRecord(coverIdx);
         if (!imgData.isEmpty()) {
             bool isPng = imgData.startsWith("\x89PNG");
-            QString targetPath = isPng ? outPathPng : outPathJpg;
-            QFile f(targetPath);
-            if (f.open(QIODevice::WriteOnly)) {
-                f.write(imgData);
-                f.close();
+            QString targetPath = writeCachedCoverBytes(imgData, cacheDir, hash, isPng ? "png" : "jpg");
+            if (!targetPath.isEmpty()) {
                 m_coverPath = targetPath;
                 return m_coverPath;
             }

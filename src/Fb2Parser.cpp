@@ -380,7 +380,7 @@ void Fb2Parser::parseNotesBody(const pugi::xml_node &body)
     }
 }
 
-bool Fb2Parser::open(const QString &filePath)
+bool Fb2Parser::open(const QString &filePath, bool metadataOnly)
 {
     close();
     m_filePath = filePath;
@@ -444,6 +444,23 @@ bool Fb2Parser::open(const QString &filePath)
     // Parse metadata
     pugi::xml_node titleInfo = root.child("description").child("title-info");
     parseTitleInfo(titleInfo);
+
+    if (metadataOnly) {
+        if (!m_coverBinaryId.isEmpty()) {
+            QString targetId = m_coverBinaryId.startsWith('#') ? m_coverBinaryId.mid(1) : m_coverBinaryId;
+            for (pugi::xml_node bin = root.child("binary"); bin; bin = bin.next_sibling("binary")) {
+                QString id = QString::fromUtf8(bin.attribute("id").value()).trimmed();
+                if (id.compare(targetId, Qt::CaseInsensitive) == 0 || id.contains("cover", Qt::CaseInsensitive)) {
+                    QString data = QString::fromLatin1(bin.child_value()).remove(QChar('\n')).remove(QChar('\r')).remove(QChar(' ')).remove(QChar('\t'));
+                    if (!id.isEmpty() && !data.isEmpty()) {
+                        m_binaries.insert(id, data);
+                        if (id.compare(targetId, Qt::CaseInsensitive) == 0) break;
+                    }
+                }
+            }
+        }
+        return true;
+    }
 
     // Parse embedded binaries (images)
     parseBinaries(root);
@@ -553,12 +570,9 @@ QString Fb2Parser::extractCover(const QString &cacheDir)
     if (imgData.startsWith("\x89PNG")) ext = "png";
     else if (imgData.startsWith("GIF8")) ext = "gif";
     else if (imgData.size() >= 12 && imgData.mid(0, 4) == "RIFF" && imgData.mid(8, 4) == "WEBP") ext = "webp";
-    QString outPath = cacheDir + "/" + hash + "." + ext;
 
-    QFile outFile(outPath);
-    if (outFile.open(QIODevice::WriteOnly)) {
-        outFile.write(imgData);
-        outFile.close();
+    QString outPath = writeCachedCoverBytes(imgData, cacheDir, hash, ext);
+    if (!outPath.isEmpty()) {
         m_coverPath = outPath;
         return m_coverPath;
     }

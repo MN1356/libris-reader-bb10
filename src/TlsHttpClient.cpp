@@ -8,6 +8,7 @@
 
 #include <openssl/ssl.h>
 #include <openssl/err.h>
+#include <openssl/pem.h>
 #include <openssl/x509.h>
 #include <openssl/x509v3.h>
 #include <openssl/asn1.h>
@@ -24,6 +25,7 @@
 
 static QMutex s_sslInitMutex;
 static bool s_sslInitialized = false;
+static QByteArray s_cachedCaPem;
 
 static void ensureOpenSslInitialized()
 {
@@ -45,6 +47,50 @@ static QString findCaBundlePath()
         return "assets/certs/cacert.pem";
     }
     return QString();
+}
+
+static QByteArray cachedCaBundlePem()
+{
+    QMutexLocker locker(&s_sslInitMutex);
+    if (!s_cachedCaPem.isEmpty()) {
+        return s_cachedCaPem;
+    }
+    QString caPath = findCaBundlePath();
+    if (caPath.isEmpty()) {
+        return QByteArray();
+    }
+    QFile f(caPath);
+    if (f.open(QIODevice::ReadOnly)) {
+        s_cachedCaPem = f.readAll();
+        f.close();
+    }
+    return s_cachedCaPem;
+}
+
+static bool loadCaBundleIntoCtx(SSL_CTX *ctx, const QByteArray &pemBytes)
+{
+    if (!ctx || pemBytes.isEmpty()) return false;
+    X509_STORE *store = SSL_CTX_get_cert_store(ctx);
+    if (!store) return false;
+    BIO *bio = BIO_new_mem_buf(const_cast<char *>(pemBytes.constData()), pemBytes.size());
+    if (!bio) return false;
+    STACK_OF(X509_INFO) *infos = PEM_X509_INFO_read_bio(bio, NULL, NULL, NULL);
+    BIO_free(bio);
+    if (!infos) return false;
+    int loaded = 0;
+    for (int i = 0; i < sk_X509_INFO_num(infos); ++i) {
+        X509_INFO *info = sk_X509_INFO_value(infos, i);
+        if (info && info->x509) {
+            if (X509_STORE_add_cert(store, info->x509) == 1) {
+                ++loaded;
+            } else {
+                // Ignore duplicate certs if any in bundle while clearing OpenSSL error stack
+                ERR_clear_error();
+            }
+        }
+    }
+    sk_X509_INFO_pop_free(infos, X509_INFO_free);
+    return loaded > 0;
 }
 
 static QString formatOpenSslError(const QString &prefix)
@@ -288,6 +334,8 @@ TlsHttpWorker::TlsHttpWorker(const QString &url,
     , m_url(url)
     , m_acceptHeader(acceptHeader)
     , m_outputFilePath(outputFilePath)
+    , m_method("GET")
+    , m_userAgent("Libris-BB10/2.3")
     , m_cancelRequested(false)
 {
 }
@@ -296,6 +344,27 @@ TlsHttpWorker::~TlsHttpWorker()
 {
     requestCancel();
     wait(3000);
+}
+
+void TlsHttpWorker::setPostData(const QByteArray &body, const QString &contentType)
+{
+    m_method = "POST";
+    m_postBody = body;
+    m_contentTypeHeader = contentType;
+}
+
+void TlsHttpWorker::addHeader(const QString &name, const QString &value)
+{
+    if (!name.trimmed().isEmpty()) {
+        m_extraHeaders.append(qMakePair(name.trimmed(), value));
+    }
+}
+
+void TlsHttpWorker::setUserAgent(const QString &userAgent)
+{
+    if (!userAgent.trimmed().isEmpty()) {
+        m_userAgent = userAgent.trimmed();
+    }
 }
 
 void TlsHttpWorker::requestCancel()
@@ -312,13 +381,17 @@ void TlsHttpWorker::run()
 {
     ensureOpenSslInitialized();
 
-    QString caPath = findCaBundlePath();
-    if (caPath.isEmpty()) {
+    QByteArray caPem = cachedCaBundlePem();
+    if (caPem.isEmpty()) {
         emit requestFinished(false, 0, QByteArray(), "Trusted CA bundle (cacert.pem) not found");
         return;
     }
 
-    QUrl currentUrl(m_url);
+    QUrl initialUrl = QUrl::fromEncoded(m_url.toUtf8());
+    QString initialHost = initialUrl.host();
+    QUrl currentUrl = initialUrl;
+    QString method = m_method;
+    QByteArray reqBody = m_postBody;
     const int maxRedirects = 8;
 
     for (int hop = 0; hop <= maxRedirects; ++hop) {
@@ -332,6 +405,7 @@ void TlsHttpWorker::run()
             return;
         }
 
+        m_effectiveUrl = QString::fromUtf8(currentUrl.toEncoded());
         QString host = currentUrl.host();
         int port = currentUrl.port(443);
 
@@ -358,7 +432,7 @@ void TlsHttpWorker::run()
             "AES128-GCM-SHA256:AES256-GCM-SHA384:AES128-SHA256:AES256-SHA256:"
             "HIGH:!aNULL:!eNULL:!MD5:!RC4:!EXPORT");
 
-        if (SSL_CTX_load_verify_locations(ctx, caPath.toUtf8().constData(), NULL) != 1) {
+        if (!loadCaBundleIntoCtx(ctx, caPem)) {
             QString loadErr = formatOpenSslError("Failed to load CA bundle");
             SSL_CTX_free(ctx);
             ::close(fd);
@@ -453,21 +527,53 @@ void TlsHttpWorker::run()
         }
 
         QByteArray req;
-        req.append("GET ");
+        req.append(method.toAscii());
+        req.append(' ');
         req.append(pathBytes);
         req.append(" HTTP/1.1\r\n");
         req.append("Host: ");
         req.append(hostHeader);
-        req.append("\r\nUser-Agent: Libris-BB10/2.3\r\n");
+        req.append("\r\nUser-Agent: ");
+        req.append(m_userAgent.toUtf8());
+        req.append("\r\n");
         if (!m_acceptHeader.isEmpty()) {
             req.append("Accept: ");
             req.append(m_acceptHeader.toUtf8());
             req.append("\r\n");
         }
+        bool sameHostAsInitial = (host.compare(initialHost, Qt::CaseInsensitive) == 0);
+        for (int h = 0; h < m_extraHeaders.size(); ++h) {
+            const QString &hName = m_extraHeaders.at(h).first;
+            QString hLow = hName.toLower();
+            if (hLow == "host" || hLow == "user-agent" || hLow == "accept" ||
+                hLow == "content-length" || hLow == "content-type" || hLow == "connection") {
+                continue;
+            }
+            if (hLow == "authorization" && !sameHostAsInitial) {
+                continue;
+            }
+            QString cleanVal = m_extraHeaders.at(h).second;
+            cleanVal.remove('\r').remove('\n');
+            req.append(hName.toUtf8());
+            req.append(": ");
+            req.append(cleanVal.toUtf8());
+            req.append("\r\n");
+        }
+        if (!reqBody.isEmpty() || method == "POST") {
+            if (!m_contentTypeHeader.isEmpty()) {
+                req.append("Content-Type: ");
+                req.append(m_contentTypeHeader.toUtf8());
+                req.append("\r\n");
+            }
+            req.append("Content-Length: ");
+            req.append(QByteArray::number(reqBody.size()));
+            req.append("\r\n");
+        }
         req.append("Accept-Encoding: identity\r\n");
         req.append("Connection: close\r\n\r\n");
 
-        if (!sslWriteAll(ssl, fd, req.constData(), req.size(), &m_cancelRequested, errMsg)) {
+        if (!sslWriteAll(ssl, fd, req.constData(), req.size(), &m_cancelRequested, errMsg) ||
+            (!reqBody.isEmpty() && !sslWriteAll(ssl, fd, reqBody.constData(), reqBody.size(), &m_cancelRequested, errMsg))) {
             SSL_shutdown(ssl);
             SSL_free(ssl);
             SSL_CTX_free(ctx);
@@ -528,6 +634,7 @@ void TlsHttpWorker::run()
         }
 
         QByteArray locationHeader;
+        QByteArray contentTypeHeader;
         qint64 contentLength = -1;
         bool isChunked = false;
         for (int i = 1; i < headerLines.size(); ++i) {
@@ -538,6 +645,8 @@ void TlsHttpWorker::run()
             QByteArray val = line.mid(colon + 1).trimmed();
             if (key == "location") {
                 locationHeader = val;
+            } else if (key == "content-type") {
+                contentTypeHeader = val;
             } else if (key == "content-length") {
                 bool okLen = false;
                 qint64 parsed = val.toLongLong(&okLen);
@@ -546,6 +655,7 @@ void TlsHttpWorker::run()
                 if (val.toLower().contains("chunked")) isChunked = true;
             }
         }
+        m_responseContentType = QString::fromUtf8(contentTypeHeader.constData(), contentTypeHeader.size()).toLower();
 
         // Handle HTTP redirects
         if ((httpStatus == 301 || httpStatus == 302 || httpStatus == 303 || httpStatus == 307 || httpStatus == 308)
@@ -558,6 +668,10 @@ void TlsHttpWorker::run()
             if (!nextUrl.isValid() || nextUrl.scheme().toLower() != "https") {
                 emit requestFinished(false, httpStatus, QByteArray(), "Unsupported redirect target scheme");
                 return;
+            }
+            if (httpStatus != 307 && httpStatus != 308) {
+                method = "GET";
+                reqBody.clear();
             }
             currentUrl = nextUrl;
             continue;

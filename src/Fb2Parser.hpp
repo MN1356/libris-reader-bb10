@@ -13,7 +13,7 @@ public:
     Fb2Parser();
     ~Fb2Parser();
 
-    bool open(const QString &filePath);
+    bool open(const QString &filePath, bool metadataOnly = false);
     void close();
 
     QString title() const { return m_title; }

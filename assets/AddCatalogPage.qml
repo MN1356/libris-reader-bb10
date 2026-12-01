@@ -1,4 +1,5 @@
 import bb.cascades 1.3
+import "settings"
 
 Page {
     id: addCatalogPage
@@ -76,16 +77,26 @@ Page {
             horizontalAlignment: HorizontalAlignment.Fill
             verticalAlignment: VerticalAlignment.Fill
             scrollViewProperties.scrollMode: ScrollMode.Vertical
+            scrollViewProperties.overScrollEffectMode: OverScrollEffectMode.None
+            attachedObjects: [
+                LayoutUpdateHandler {
+                    onLayoutFrameChanged: {
+                        if (layoutFrame.height > 0) scrollContentContainer.minHeight = layoutFrame.height;
+                    }
+                }
+            ]
 
             Container {
+                id: scrollContentContainer
                 horizontalAlignment: HorizontalAlignment.Fill
+                background: Color.create(bookManager.uiBg)
                 bottomPadding: bookManager.dp(32)
                 layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
 
                 // =============================================================
                 // 1. THÔNG TIN KHO SÁCH (CHÍNH)
                 // =============================================================
-                Header {
+                SectionHeader {
                     title: qsTr("THÔNG TIN KHO SÁCH") + Retranslate.onLanguageChanged
                 }
 
@@ -157,7 +168,7 @@ Page {
                 // =============================================================
                 // 2. GỢI Ý MẪU KHO SÁCH PHỔ BIẾN (Full-bleed pressed rows)
                 // =============================================================
-                Header {
+                SectionHeader {
                     title: qsTr("GỢI Ý MẪU KHO SÁCH (CHẠM ĐỂ ĐIỀN NHANH)") + Retranslate.onLanguageChanged
                 }
 
@@ -394,7 +405,7 @@ Page {
                 // =============================================================
                 // 3. TÀI KHOẢN XÁC THỰC (NẾU CÓ)
                 // =============================================================
-                Header {
+                SectionHeader {
                     topMargin: bookManager.dp(8)
                     title: qsTr("XÁC THỰC TÀI KHOẢN (NẾU CÓ)") + Retranslate.onLanguageChanged
                 }
@@ -460,7 +471,7 @@ Page {
                 // =============================================================
                 // 4. HƯỚNG DẪN KẾT NỐI CALIBRE
                 // =============================================================
-                Header {
+                SectionHeader {
                     title: qsTr("HƯỚNG DẪN KẾT NỐI CALIBRE NHANH") + Retranslate.onLanguageChanged
                 }
 

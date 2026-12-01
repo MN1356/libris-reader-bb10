@@ -1,4 +1,5 @@
 #include "DictManager.hpp"
+#include "JsonLite.hpp"
 #include <bb/system/Clipboard>
 #include <bb/system/InvokeManager>
 #include <bb/system/InvokeRequest>
@@ -10,35 +11,40 @@
 #include <QTextStream>
 #include <QDebug>
 #include <QRegExp>
-#include <QNetworkConfigurationManager>
-#include <QScriptEngine>
-#include <QScriptValue>
-#include <QScriptValueIterator>
-#include <QSslConfiguration>
-#include <QSslError>
-#include <QSslSocket>
 
 DictManager::DictManager(QObject *parent)
     : QObject(parent)
-    , m_nam(new QNetworkAccessManager(this))
+    , m_lookupWorker(NULL)
+    , m_translateWorker(NULL)
+    , m_latestLookupSeq(0)
+    , m_latestTranslateSeq(0)
     , m_dbReady(false)
+    , m_dbInitAttempted(false)
     , m_isLookingUp(false)
     , m_isTranslating(false)
     , m_targetLanguage("vi")
 {
-    initDatabase();
     loadVocab();
 }
 
 DictManager::~DictManager()
 {
+    retireTlsWorker(m_lookupWorker, this, true);
+    retireTlsWorker(m_translateWorker, this, true);
     if (m_db.isOpen()) {
         m_db.close();
+    }
+    m_db = QSqlDatabase();
+    if (QSqlDatabase::contains("libris_dict_db")) {
+        QSqlDatabase::removeDatabase("libris_dict_db");
     }
 }
 
 void DictManager::initDatabase()
 {
+    if (m_dbInitAttempted) return;
+    m_dbInitAttempted = true;
+
     QString dbPath;
     QStringList candidates;
     candidates << "app/native/assets/dict/offline_dict.db"
@@ -103,7 +109,16 @@ QVariantMap DictManager::lookupOffline(const QString &word)
     res["meaning"] = "";
     res["suggestions"] = QStringList();
 
-    if (!m_dbReady || word.trimmed().isEmpty()) {
+    if (word.trimmed().isEmpty()) {
+        emit offlineLookupDone(res);
+        return res;
+    }
+
+    if (!m_dbInitAttempted) {
+        initDatabase();
+    }
+
+    if (!m_dbReady) {
         emit offlineLookupDone(res);
         return res;
     }
@@ -177,8 +192,9 @@ void DictManager::lookupOnline(const QString &word, const QString &targetLang)
     QString clean = cleanWord(word);
     if (clean.isEmpty()) return;
 
-    // Always attempt the request and fall back to offline lookup on error
-    // because QNetworkConfigurationManager::isOnline() can return false negatives on BB10.
+    retireTlsWorker(m_lookupWorker, this, false);
+    m_latestLookupSeq++;
+    quint64 reqSeq = m_latestLookupSeq;
 
     m_isLookingUp = true;
     m_lastWord = clean;
@@ -190,54 +206,38 @@ void DictManager::lookupOnline(const QString &word, const QString &targetLang)
                      .arg(tl)
                      .arg(encoded);
 
-    QUrl url = QUrl::fromEncoded(urlStr.toUtf8());
-    QNetworkRequest req(url);
-    req.setRawHeader("User-Agent", "Mozilla/5.0 (BlackBerry; U; BlackBerry 10; en-US) AppleWebKit/537.36");
-
-    QSslConfiguration sslConfig = QSslConfiguration::defaultConfiguration();
-    sslConfig.setProtocol(QSsl::AnyProtocol);
-    sslConfig.setPeerVerifyMode(QSslSocket::defaultCaCertificates().isEmpty() ? QSslSocket::VerifyNone : QSslSocket::VerifyPeer);
-    sslConfig.setSslOption(QSsl::SslOptionDisableServerNameIndication, false);
-    req.setSslConfiguration(sslConfig);
-
-    static quint64 s_lookupSeq = 0;
-    quint64 reqSeq = ++s_lookupSeq;
-    QNetworkReply *reply = m_nam->get(req);
-    reply->setProperty("reqSeq", qulonglong(reqSeq));
-    connect(reply, SIGNAL(finished()), this, SLOT(onOnlineLookupFinished()));
-
-    QTimer *timeoutTimer = new QTimer(reply);
-    timeoutTimer->setSingleShot(true);
-    connect(timeoutTimer, SIGNAL(timeout()), reply, SLOT(abort()));
-    timeoutTimer->start(15000);
+    TlsHttpWorker *worker = new TlsHttpWorker(urlStr, "application/json", QString(), this);
+    worker->setUserAgent("Mozilla/5.0 (BlackBerry; U; BlackBerry 10; en-US) AppleWebKit/537.36");
+    worker->setProperty("reqSeq", qulonglong(reqSeq));
+    worker->setProperty("reqWord", clean);
+    connect(worker, SIGNAL(requestFinished(bool,int,QByteArray,QString)),
+            this, SLOT(onOnlineLookupFinished(bool,int,QByteArray,QString)));
+    m_lookupWorker = worker;
+    worker->start();
 }
 
-void DictManager::onOnlineLookupFinished()
+void DictManager::onOnlineLookupFinished(bool ok, int httpStatus, const QByteArray &data, const QString &errorString)
 {
-    QNetworkReply *reply = qobject_cast<QNetworkReply *>(sender());
-    if (!reply) return;
+    Q_UNUSED(httpStatus);
+    TlsHttpWorker *worker = qobject_cast<TlsHttpWorker *>(sender());
+    if (worker == m_lookupWorker) {
+        m_lookupWorker = NULL;
+    }
+    quint64 mySeq = worker ? worker->property("reqSeq").toULongLong() : 0;
+    QString reqWord = worker ? worker->property("reqWord").toString() : m_lastWord;
+    if (worker) {
+        worker->deleteLater();
+    }
 
-    QVariant seqVar = reply->property("reqSeq");
-    if (seqVar.isValid()) {
-        // Ignore stale replies if a newer lookupOnline() was already issued
-        QList<QNetworkReply*> activeReplies = m_nam->findChildren<QNetworkReply*>();
-        quint64 mySeq = seqVar.toULongLong();
-        for (int i = 0; i < activeReplies.size(); ++i) {
-            QNetworkReply *other = activeReplies.at(i);
-            if (other && other != reply && other->property("reqSeq").toULongLong() > mySeq) {
-                reply->deleteLater();
-                return;
-            }
-        }
+    if (mySeq != 0 && mySeq != m_latestLookupSeq) {
+        return;
     }
 
     m_isLookingUp = false;
     emit lookupStateChanged();
 
-    if (reply->error() != QNetworkReply::NoError) {
-        QString err = reply->errorString();
-        reply->deleteLater();
-        QVariantMap offRes = lookupOffline(m_lastWord);
+    if (!ok || data.isEmpty()) {
+        QVariantMap offRes = lookupOffline(reqWord);
         if (offRes.value("found").toBool()) {
             emit onlineLookupDone(true,
                                   offRes.value("word").toString(),
@@ -245,44 +245,37 @@ void DictManager::onOnlineLookupFinished()
                                   offRes.value("meaning").toString(),
                                   "");
         } else {
-            emit onlineLookupDone(false, m_lastWord, "", "", tr("Không thể kết nối đến từ điển trực tuyến: ") + err);
+            emit onlineLookupDone(false, reqWord, "", "", tr("Không thể kết nối đến từ điển trực tuyến: ") + errorString);
         }
         return;
     }
 
-    QByteArray data = reply->readAll();
-    reply->deleteLater();
-
-    // Parse JSON using QScriptEngine
-    QScriptEngine engine;
-    QScriptValue root = engine.evaluate("(" + QString::fromUtf8(data) + ")");
-
-    if (!root.isArray()) {
-        emit onlineLookupDone(false, m_lastWord, "", "", tr("Không tìm thấy kết quả từ điển trực tuyến."));
+    bool jsonOk = false;
+    QVariant rootVar = LibrisJson::parse(data, &jsonOk);
+    QVariantList root = rootVar.toList();
+    if (!jsonOk || root.isEmpty()) {
+        emit onlineLookupDone(false, reqWord, "", "", tr("Không tìm thấy kết quả từ điển trực tuyến."));
         return;
     }
 
-    QString word = m_lastWord;
+    QString word = reqWord;
     QString phonetic;
     QString mainTranslation;
 
     // Sentence array is at root[0]
-    QScriptValue sentences = root.property(0);
-    if (sentences.isArray()) {
-        int sLen = sentences.property("length").toInt32();
-        for (int i = 0; i < sLen; ++i) {
-            QScriptValue s = sentences.property(i);
-            if (s.isArray() && s.property("length").toInt32() > 0) {
-                QString trans = s.property(0).toString();
-                if (!trans.isEmpty() && trans != "null") {
-                    if (!mainTranslation.isEmpty()) mainTranslation += " ";
-                    mainTranslation += trans;
-                }
-                if (s.property("length").toInt32() > 3) {
-                    QString ph = s.property(3).toString();
-                    if (!ph.isEmpty() && ph != "null") {
-                        phonetic = ph;
-                    }
+    QVariantList sentences = root.at(0).toList();
+    for (int i = 0; i < sentences.size(); ++i) {
+        QVariantList s = sentences.at(i).toList();
+        if (!s.isEmpty()) {
+            QString trans = s.at(0).toString();
+            if (!trans.isEmpty() && trans != "null") {
+                if (!mainTranslation.isEmpty()) mainTranslation += " ";
+                mainTranslation += trans;
+            }
+            if (s.size() > 3) {
+                QString ph = s.at(3).toString();
+                if (!ph.isEmpty() && ph != "null") {
+                    phonetic = ph;
                 }
             }
         }
@@ -298,13 +291,12 @@ void DictManager::onOnlineLookupFinished()
     }
 
     // Dictionary by part of speech is at root[1]
-    QScriptValue dictEntries = root.property(1);
-    if (dictEntries.isArray()) {
-        int dLen = dictEntries.property("length").toInt32();
-        for (int i = 0; i < dLen; ++i) {
-            QScriptValue entry = dictEntries.property(i);
-            if (entry.isArray() && entry.property("length").toInt32() >= 2) {
-                QString pos = entry.property(0).toString();
+    if (root.size() > 1) {
+        QVariantList dictEntries = root.at(1).toList();
+        for (int i = 0; i < dictEntries.size(); ++i) {
+            QVariantList entry = dictEntries.at(i).toList();
+            if (entry.size() >= 2) {
+                QString pos = entry.at(0).toString();
                 QString posTitle = pos;
                 if (pos == "noun") posTitle = tr("Danh từ (noun)");
                 else if (pos == "verb") posTitle = tr("Động từ (verb)");
@@ -317,12 +309,11 @@ void DictManager::onOnlineLookupFinished()
 
                 definitionText += "• [" + posTitle + "]:\n";
 
-                QScriptValue terms = entry.property(1);
-                if (terms.isArray()) {
+                QVariantList terms = entry.at(1).toList();
+                if (!terms.isEmpty()) {
                     QStringList termList;
-                    int tLen = terms.property("length").toInt32();
-                    for (int t = 0; t < tLen && t < 10; ++t) {
-                        QString tStr = terms.property(t).toString();
+                    for (int t = 0; t < terms.size() && t < 10; ++t) {
+                        QString tStr = terms.at(t).toString();
                         if (!tStr.isEmpty() && tStr != "null") {
                             termList << tStr;
                         }
@@ -335,7 +326,7 @@ void DictManager::onOnlineLookupFinished()
 
     definitionText = definitionText.trimmed();
     if (definitionText.isEmpty()) {
-        emit onlineLookupDone(false, m_lastWord, "", "", tr("Không tìm thấy định nghĩa cho từ này."));
+        emit onlineLookupDone(false, reqWord, "", "", tr("Không tìm thấy định nghĩa cho từ này."));
         return;
     }
 
@@ -354,6 +345,10 @@ void DictManager::translateText(const QString &text, const QString &sourceLang, 
     QString tl = targetLang.isEmpty() ? m_targetLanguage : targetLang;
     QString sl = sourceLang.isEmpty() ? "auto" : sourceLang;
 
+    retireTlsWorker(m_translateWorker, this, false);
+    m_latestTranslateSeq++;
+    quint64 trSeq = m_latestTranslateSeq;
+
     m_isTranslating = true;
     m_lastOriginalText = trimmed;
     m_lastTranslatedText.clear();
@@ -367,91 +362,69 @@ void DictManager::translateText(const QString &text, const QString &sourceLang, 
                      .arg(tl)
                      .arg(encoded);
 
-    QUrl url = QUrl::fromEncoded(urlStr.toUtf8());
-    QNetworkRequest req(url);
-    req.setRawHeader("User-Agent", "Mozilla/5.0 (BlackBerry; U; BlackBerry 10; en-US) AppleWebKit/537.36");
-
-    QSslConfiguration sslConfig = QSslConfiguration::defaultConfiguration();
-    sslConfig.setProtocol(QSsl::AnyProtocol);
-    sslConfig.setPeerVerifyMode(QSslSocket::defaultCaCertificates().isEmpty() ? QSslSocket::VerifyNone : QSslSocket::VerifyPeer);
-    sslConfig.setSslOption(QSsl::SslOptionDisableServerNameIndication, false);
-    req.setSslConfiguration(sslConfig);
-
-    static quint64 s_translateSeq = 0;
-    quint64 trSeq = ++s_translateSeq;
-    QNetworkReply *reply = m_nam->get(req);
-    reply->setProperty("trSeq", qulonglong(trSeq));
-    connect(reply, SIGNAL(finished()), this, SLOT(onTranslationFinished()));
-
-    QTimer *timeoutTimer = new QTimer(reply);
-    timeoutTimer->setSingleShot(true);
-    connect(timeoutTimer, SIGNAL(timeout()), reply, SLOT(abort()));
-    timeoutTimer->start(15000);
+    TlsHttpWorker *worker = new TlsHttpWorker(urlStr, "application/json", QString(), this);
+    worker->setUserAgent("Mozilla/5.0 (BlackBerry; U; BlackBerry 10; en-US) AppleWebKit/537.36");
+    worker->setProperty("trSeq", qulonglong(trSeq));
+    worker->setProperty("origText", trimmed);
+    connect(worker, SIGNAL(requestFinished(bool,int,QByteArray,QString)),
+            this, SLOT(onTranslationFinished(bool,int,QByteArray,QString)));
+    m_translateWorker = worker;
+    worker->start();
 }
 
 QString DictManager::parseGoogleTranslateResponse(const QByteArray &data, QString &outDetectedLang) const
 {
-    QScriptEngine engine;
-    QScriptValue root = engine.evaluate("(" + QString::fromUtf8(data) + ")");
-
-    if (!root.isArray()) return QString();
+    bool jsonOk = false;
+    QVariantList root = LibrisJson::parse(data, &jsonOk).toList();
+    if (!jsonOk || root.isEmpty()) return QString();
 
     QString translated;
     // Sentence array is at root[0]
-    QScriptValue sentences = root.property(0);
-    if (sentences.isArray()) {
-        int sLen = sentences.property("length").toInt32();
-        for (int i = 0; i < sLen; ++i) {
-            QScriptValue s = sentences.property(i);
-            if (s.isArray() && s.property("length").toInt32() > 0 && !s.property(0).isNull() && !s.property(0).isUndefined()) {
-                QString part = s.property(0).toString();
-                if (!part.isEmpty() && part != "null") {
-                    translated += part;
-                }
+    QVariantList sentences = root.at(0).toList();
+    for (int i = 0; i < sentences.size(); ++i) {
+        QVariantList s = sentences.at(i).toList();
+        if (!s.isEmpty() && !s.at(0).isNull()) {
+            QString part = s.at(0).toString();
+            if (!part.isEmpty() && part != "null") {
+                translated += part;
             }
         }
     }
 
     // Detected source language is often at root[2]
-    if (root.property("length").toInt32() > 2) {
-        outDetectedLang = root.property(2).toString();
+    if (root.size() > 2 && !root.at(2).isNull()) {
+        outDetectedLang = root.at(2).toString();
     }
 
     return translated.trimmed();
 }
 
-void DictManager::onTranslationFinished()
+void DictManager::onTranslationFinished(bool ok, int httpStatus, const QByteArray &data, const QString &errorString)
 {
-    QNetworkReply *reply = qobject_cast<QNetworkReply *>(sender());
-    if (!reply) return;
+    Q_UNUSED(httpStatus);
+    TlsHttpWorker *worker = qobject_cast<TlsHttpWorker *>(sender());
+    if (worker == m_translateWorker) {
+        m_translateWorker = NULL;
+    }
+    quint64 mySeq = worker ? worker->property("trSeq").toULongLong() : 0;
+    QString origText = worker ? worker->property("origText").toString() : m_lastOriginalText;
+    if (worker) {
+        worker->deleteLater();
+    }
 
-    QVariant seqVar = reply->property("trSeq");
-    if (seqVar.isValid()) {
-        QList<QNetworkReply*> activeReplies = m_nam->findChildren<QNetworkReply*>();
-        quint64 mySeq = seqVar.toULongLong();
-        for (int i = 0; i < activeReplies.size(); ++i) {
-            QNetworkReply *other = activeReplies.at(i);
-            if (other && other != reply && other->property("trSeq").toULongLong() > mySeq) {
-                reply->deleteLater();
-                return;
-            }
-        }
+    if (mySeq != 0 && mySeq != m_latestTranslateSeq) {
+        return;
     }
 
     m_isTranslating = false;
     emit translateStateChanged();
 
-    if (reply->error() != QNetworkReply::NoError) {
-        QString err = reply->errorString();
-        reply->deleteLater();
+    if (!ok || data.isEmpty()) {
         m_lastTranslatedText.clear();
         emit translationResultChanged();
-        emit translationDone(false, m_lastOriginalText, tr("Lỗi dịch thuật: ") + err, "");
+        emit translationDone(false, origText, tr("Lỗi dịch thuật: ") + errorString, "");
         return;
     }
-
-    QByteArray data = reply->readAll();
-    reply->deleteLater();
 
     QString detectedLang;
     QString translated = parseGoogleTranslateResponse(data, detectedLang);
@@ -459,11 +432,11 @@ void DictManager::onTranslationFinished()
     if (!translated.isEmpty()) {
         m_lastTranslatedText = translated;
         emit translationResultChanged();
-        emit translationDone(true, m_lastOriginalText, translated, detectedLang);
+        emit translationDone(true, origText, translated, detectedLang);
     } else {
         m_lastTranslatedText.clear();
         emit translationResultChanged();
-        emit translationDone(false, m_lastOriginalText, tr("Không thể phân tích kết quả dịch thuật."), "");
+        emit translationDone(false, origText, tr("Không thể phân tích kết quả dịch thuật."), "");
     }
 }
 
@@ -544,28 +517,27 @@ void DictManager::loadVocab()
 {
     m_vocabList.clear();
     QFile f(vocabFilePath());
-    if (!f.exists() || !f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+    if (!f.exists() || !f.open(QIODevice::ReadOnly)) {
         return;
     }
-    QString content = QString::fromUtf8(f.readAll());
+    QByteArray content = f.readAll();
     f.close();
 
-    QScriptEngine engine;
-    QScriptValue arr = engine.evaluate("(" + content + ")");
-    if (!arr.isArray()) return;
+    bool jsonOk = false;
+    QVariantList arr = LibrisJson::parse(content, &jsonOk).toList();
+    if (!jsonOk) return;
 
-    int len = arr.property("length").toInt32();
-    for (int i = 0; i < len; ++i) {
-        QScriptValue it = arr.property(i);
-        if (!it.isObject()) continue;
+    for (int i = 0; i < arr.size(); ++i) {
+        QVariantMap it = arr.at(i).toMap();
+        if (it.isEmpty()) continue;
         QVariantMap m;
-        m["word"] = it.property("word").toString();
-        m["phonetic"] = it.property("phonetic").toString();
-        m["meaning"] = it.property("meaning").toString();
-        m["context"] = it.property("context").toString();
-        m["bookTitle"] = it.property("bookTitle").toString();
-        m["mastered"] = it.property("mastered").toBool();
-        m["createdAt"] = it.property("createdAt").toString();
+        m["word"] = it.value("word").toString();
+        m["phonetic"] = it.value("phonetic").toString();
+        m["meaning"] = it.value("meaning").toString();
+        m["context"] = it.value("context").toString();
+        m["bookTitle"] = it.value("bookTitle").toString();
+        m["mastered"] = it.value("mastered").toBool();
+        m["createdAt"] = it.value("createdAt").toString();
         if (!m["word"].toString().trimmed().isEmpty()) {
             m_vocabList.append(m);
         }

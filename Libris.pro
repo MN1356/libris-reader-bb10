@@ -43,8 +43,13 @@ HEADERS += src/ApplicationUI.hpp \
            src/pugiconfig.hpp \
            src/pugixml.hpp \
            src/ImageUriUtil.hpp \
+           src/TapZoneUtil.hpp \
+           src/DailyQuoteUtil.hpp \
+           src/QuoteCardRenderer.hpp \
            src/BuildInfo.hpp \
-           src/QmlTimer.hpp
+           src/QmlTimer.hpp \
+           src/mupdf_text_api.h \
+           src/libris_ocr_api.h
 
 INCLUDEPATH += src src/pdfcore
 
@@ -55,10 +60,10 @@ CONFIG(simulator, device|simulator) {
     HEADERS += src/pdfcore/pdfcore.h
 } else {
     # ARMv7 Device Target: Link native precompiled shared library
-    LIBS += -L$$quote($$_PRO_FILE_PWD_)/assets/lib -lnsrreadercore
+    LIBS += -L$$quote($$_PRO_FILE_PWD_)/assets/lib -lnsrreadercore -llibrismupdf -llibrisocr
 }
 
-LIBS += -lbbcascadespickers -lbb -lbbsystem -lbbmultimedia -lbps -lbbdevice -lbbplatform -lsocket -lssl -lcrypto
+LIBS += -lbbcascadespickers -lbb -lbbsystem -lbbmultimedia -lbps -lbbdevice -lbbplatform -lsocket -lssl -lcrypto -lfreetype
 
 QMAKE_CXXFLAGS += -Wno-psabi
 

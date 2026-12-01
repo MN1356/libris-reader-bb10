@@ -56,9 +56,19 @@ Sheet {
                 horizontalAlignment: HorizontalAlignment.Fill
                 verticalAlignment: VerticalAlignment.Fill
                 scrollViewProperties.scrollMode: ScrollMode.Vertical
+                scrollViewProperties.overScrollEffectMode: OverScrollEffectMode.None
+                attachedObjects: [
+                    LayoutUpdateHandler {
+                        onLayoutFrameChanged: {
+                            if (layoutFrame.height > 0) scrollContentContainer.minHeight = layoutFrame.height;
+                        }
+                    }
+                ]
 
                 Container {
+                    id: scrollContentContainer
                     horizontalAlignment: HorizontalAlignment.Fill
+                    background: Color.create(bookManager.uiBg)
                     topPadding: bookManager.dp(12)
                     bottomPadding: bookManager.dp(28)
                     leftPadding: bookManager.dp(16)

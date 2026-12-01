@@ -1,10 +1,20 @@
 import bb.cascades 1.3
+import "settings"
 
 Sheet {
     id: settingsSheet
 
     NavigationPane {
         id: settingsNavPane
+
+        onPopTransitionEnded: {
+            if (page && page !== mainSettingsPage) {
+                if (typeof page.cleanup === "function") {
+                    page.cleanup();
+                }
+                page.destroy();
+            }
+        }
 
         Page {
             id: mainSettingsPage
@@ -29,24 +39,34 @@ Sheet {
                     scrollRole: ScrollRole.Main
                     horizontalAlignment: HorizontalAlignment.Fill
                     verticalAlignment: VerticalAlignment.Fill
+                    scrollViewProperties.overScrollEffectMode: OverScrollEffectMode.None
+                    attachedObjects: [
+                        LayoutUpdateHandler {
+                            onLayoutFrameChanged: {
+                                if (layoutFrame.height > 0) scrollContentContainer.minHeight = layoutFrame.height;
+                            }
+                        }
+                    ]
 
                     Container {
+                        id: scrollContentContainer
                         horizontalAlignment: HorizontalAlignment.Fill
+                        background: Color.create(bookManager.uiBg)
                         bottomPadding: bookManager.dp(28)
 
                         // =========================================================
                         // GROUP 1: TRẢI NGHIỆM ĐỌC
                         // =========================================================
-                        Header {
+                        SectionHeader {
                             title: qsTr("TRẢI NGHIỆM ĐỌC") + Retranslate.onLanguageChanged
                         }
 
-                        // Row 1: Hiển thị
+                        // Row 1: Hiển thị (Appearance & Display)
                         Container {
                             id: rowDisplay
                             property bool pressed: false
                             horizontalAlignment: HorizontalAlignment.Fill
-                            background: pressed ? Color.create(bookManager.uiActive) : Color.Transparent
+                            background: pressed ? Color.create(bookManager.uiActive) : (bookManager.appTheme === "dark" ? Color.create("#000000") : Color.create("#FFFFFF"))
                             leftPadding: bookManager.dp(16)
                             rightPadding: bookManager.dp(16)
                             topPadding: bookManager.dp(12)
@@ -99,9 +119,8 @@ Sheet {
 
                         Container {
                             horizontalAlignment: HorizontalAlignment.Fill
-                            leftMargin: bookManager.dp(62)
                             preferredHeight: 1
-                            background: Color.create(bookManager.uiHairline)
+                            background: Color.create(bookManager.appTheme === "dark" ? "#262626" : "#E0E0E0")
                         }
 
                         // Row 2: Thao tác đọc
@@ -109,7 +128,7 @@ Sheet {
                             id: rowReading
                             property bool pressed: false
                             horizontalAlignment: HorizontalAlignment.Fill
-                            background: pressed ? Color.create(bookManager.uiActive) : Color.Transparent
+                            background: pressed ? Color.create(bookManager.uiActive) : (bookManager.appTheme === "dark" ? Color.create("#000000") : Color.create("#FFFFFF"))
                             leftPadding: bookManager.dp(16)
                             rightPadding: bookManager.dp(16)
                             topPadding: bookManager.dp(12)
@@ -145,7 +164,7 @@ Sheet {
                                 Label {
                                     topMargin: bookManager.dp(2)
                                     multiline: true
-                                    text: ((bookManager.readingMode === "scroll" ? qsTr("Cuộn") : qsTr("Lật trang")) + " • " + (bookManager.columnLayout === "double" ? qsTr("2 cột") : qsTr("1 cột"))) + Retranslate.onLanguageChanged
+                                    text: ((bookManager.readingMode === "scroll" ? qsTr("Liên tục") : qsTr("Lật trang")) + " • " + (bookManager.columnLayout === "double" ? qsTr("2 cột") : qsTr("1 cột"))) + Retranslate.onLanguageChanged
                                     textStyle.base: SystemDefaults.TextStyles.SubtitleText
                                     textStyle.color: Color.create(bookManager.uiMuted)
                                 }
@@ -162,9 +181,8 @@ Sheet {
 
                         Container {
                             horizontalAlignment: HorizontalAlignment.Fill
-                            leftMargin: bookManager.dp(62)
                             preferredHeight: 1
-                            background: Color.create(bookManager.uiHairline)
+                            background: Color.create(bookManager.appTheme === "dark" ? "#262626" : "#E0E0E0")
                         }
 
                         // Row 3: Chân trang
@@ -172,7 +190,7 @@ Sheet {
                             id: rowFooter
                             property bool pressed: false
                             horizontalAlignment: HorizontalAlignment.Fill
-                            background: pressed ? Color.create(bookManager.uiActive) : Color.Transparent
+                            background: pressed ? Color.create(bookManager.uiActive) : (bookManager.appTheme === "dark" ? Color.create("#000000") : Color.create("#FFFFFF"))
                             leftPadding: bookManager.dp(16)
                             rightPadding: bookManager.dp(16)
                             topPadding: bookManager.dp(12)
@@ -226,7 +244,7 @@ Sheet {
                         // =========================================================
                         // GROUP 2: TÍNH NĂNG & KHO SÁCH
                         // =========================================================
-                        Header {
+                        SectionHeader {
                             topMargin: bookManager.dp(8)
                             title: qsTr("TÍNH NĂNG & KHO SÁCH") + Retranslate.onLanguageChanged
                         }
@@ -236,7 +254,7 @@ Sheet {
                             id: rowTts
                             property bool pressed: false
                             horizontalAlignment: HorizontalAlignment.Fill
-                            background: pressed ? Color.create(bookManager.uiActive) : Color.Transparent
+                            background: pressed ? Color.create(bookManager.uiActive) : (bookManager.appTheme === "dark" ? Color.create("#000000") : Color.create("#FFFFFF"))
                             leftPadding: bookManager.dp(16)
                             rightPadding: bookManager.dp(16)
                             topPadding: bookManager.dp(12)
@@ -289,9 +307,8 @@ Sheet {
 
                         Container {
                             horizontalAlignment: HorizontalAlignment.Fill
-                            leftMargin: bookManager.dp(62)
                             preferredHeight: 1
-                            background: Color.create(bookManager.uiHairline)
+                            background: Color.create(bookManager.appTheme === "dark" ? "#262626" : "#E0E0E0")
                         }
 
                         // Row 5: Tủ sách
@@ -299,7 +316,7 @@ Sheet {
                             id: rowLibrary
                             property bool pressed: false
                             horizontalAlignment: HorizontalAlignment.Fill
-                            background: pressed ? Color.create(bookManager.uiActive) : Color.Transparent
+                            background: pressed ? Color.create(bookManager.uiActive) : (bookManager.appTheme === "dark" ? Color.create("#000000") : Color.create("#FFFFFF"))
                             leftPadding: bookManager.dp(16)
                             rightPadding: bookManager.dp(16)
                             topPadding: bookManager.dp(12)
@@ -353,7 +370,7 @@ Sheet {
                         // =========================================================
                         // GROUP 3: ỨNG DỤNG
                         // =========================================================
-                        Header {
+                        SectionHeader {
                             topMargin: bookManager.dp(8)
                             title: qsTr("ỨNG DỤNG") + Retranslate.onLanguageChanged
                         }
@@ -363,7 +380,7 @@ Sheet {
                             id: rowBugReport
                             property bool pressed: false
                             horizontalAlignment: HorizontalAlignment.Fill
-                            background: pressed ? Color.create(bookManager.uiActive) : Color.Transparent
+                            background: pressed ? Color.create(bookManager.uiActive) : (bookManager.appTheme === "dark" ? Color.create("#000000") : Color.create("#FFFFFF"))
                             leftPadding: bookManager.dp(16)
                             rightPadding: bookManager.dp(16)
                             topPadding: bookManager.dp(12)
@@ -417,8 +434,7 @@ Sheet {
                         Container {
                             horizontalAlignment: HorizontalAlignment.Fill
                             preferredHeight: 1
-                            leftMargin: bookManager.dp(62)
-                            background: Color.create(bookManager.uiHairline)
+                            background: Color.create(bookManager.appTheme === "dark" ? "#262626" : "#E0E0E0")
                         }
 
                         // Row 5.5: Cập nhật ứng dụng (GitHub)
@@ -426,7 +442,7 @@ Sheet {
                             id: rowUpdate
                             property bool pressed: false
                             horizontalAlignment: HorizontalAlignment.Fill
-                            background: pressed ? Color.create(bookManager.uiActive) : Color.Transparent
+                            background: pressed ? Color.create(bookManager.uiActive) : (bookManager.appTheme === "dark" ? Color.create("#000000") : Color.create("#FFFFFF"))
                             leftPadding: bookManager.dp(16)
                             rightPadding: bookManager.dp(16)
                             topPadding: bookManager.dp(12)
@@ -480,8 +496,7 @@ Sheet {
                         Container {
                             horizontalAlignment: HorizontalAlignment.Fill
                             preferredHeight: 1
-                            leftMargin: bookManager.dp(62)
-                            background: Color.create(bookManager.uiHairline)
+                            background: Color.create(bookManager.appTheme === "dark" ? "#262626" : "#E0E0E0")
                         }
 
                         // Row 6: Giới thiệu
@@ -489,7 +504,7 @@ Sheet {
                             id: rowAbout
                             property bool pressed: false
                             horizontalAlignment: HorizontalAlignment.Fill
-                            background: pressed ? Color.create(bookManager.uiActive) : Color.Transparent
+                            background: pressed ? Color.create(bookManager.uiActive) : (bookManager.appTheme === "dark" ? Color.create("#000000") : Color.create("#FFFFFF"))
                             leftPadding: bookManager.dp(16)
                             rightPadding: bookManager.dp(16)
                             topPadding: bookManager.dp(12)
@@ -539,14 +554,67 @@ Sheet {
                                 imageSource: bookManager.appTheme === "dark" ? "asset:///icons/ic_next.png" : "asset:///icons/ic_next_dark.png"
                             }
                         }
+
+                        Container {
+                            horizontalAlignment: HorizontalAlignment.Fill
+                            preferredHeight: 1
+                            background: Color.create(bookManager.appTheme === "dark" ? "#262626" : "#E0E0E0")
+                        }
+
+                        // Row 7: Thoát
+                        Container {
+                            id: rowExit
+                            property bool pressed: false
+                            horizontalAlignment: HorizontalAlignment.Fill
+                            background: pressed ? Color.create(bookManager.uiActive) : (bookManager.appTheme === "dark" ? Color.create("#000000") : Color.create("#FFFFFF"))
+                            leftPadding: bookManager.dp(16)
+                            rightPadding: bookManager.dp(16)
+                            topPadding: bookManager.dp(12)
+                            bottomPadding: bookManager.dp(12)
+                            layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
+
+                            onTouch: {
+                                if (event.touchType === TouchType.Down) pressed = true;
+                                else if (event.touchType === TouchType.Up || event.touchType === TouchType.Cancel) pressed = false;
+                            }
+                            gestureHandlers: [
+                                TapHandler {
+                                    onTapped: {
+                                        settingsSheet.close();
+                                        app.promptExit();
+                                    }
+                                }
+                            ]
+
+                            ImageView {
+                                verticalAlignment: VerticalAlignment.Center
+                                preferredWidth: bookManager.dp(32)
+                                preferredHeight: bookManager.dp(32)
+                                rightMargin: bookManager.dp(14)
+                                scalingMethod: ScalingMethod.AspectFit
+                                imageSource: bookManager.appTheme === "dark" ? "asset:///icons/ic_exit.png" : "asset:///icons/ic_exit_dark.png"
+                            }
+                            Container {
+                                verticalAlignment: VerticalAlignment.Center
+                                layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
+                                rightMargin: bookManager.dp(8)
+                                Label {
+                                    text: qsTr("Thoát") + Retranslate.onLanguageChanged
+                                    textStyle.base: SystemDefaults.TextStyles.PrimaryText
+                                    textStyle.color: Color.create(bookManager.uiInk)
+                                    bottomMargin: 0
+                                }
+                                Label {
+                                    topMargin: bookManager.dp(2)
+                                    multiline: true
+                                    text: qsTr("Đóng ứng dụng Libris") + Retranslate.onLanguageChanged
+                                    textStyle.base: SystemDefaults.TextStyles.SubtitleText
+                                    textStyle.color: Color.create(bookManager.uiMuted)
+                                }
+                            }
+                        }
                     }
                 }
-            }
-        }
-
-        onPopTransitionEnded: {
-            if (page) {
-                page.destroy();
             }
         }
     }
@@ -603,7 +671,7 @@ Sheet {
         else if (cat === "update") def = updatePageDef;
 
         if (def) {
-            var page = def.createObject();
+            var page = def.createObject(settingsNavPane);
             if (page) {
                 if (page.backRequested) {
                     page.backRequested.connect(function() {
@@ -615,7 +683,16 @@ Sheet {
         }
     }
 
+    function cleanup() {
+        if (settingsNavPane && settingsNavPane.top && settingsNavPane.top !== mainSettingsPage) {
+            if (typeof settingsNavPane.top.cleanup === "function") {
+                settingsNavPane.top.cleanup();
+            }
+        }
+    }
+
     onClosed: {
+        cleanup();
         if (settingsNavPane.top !== mainSettingsPage) {
             settingsNavPane.pop();
         }

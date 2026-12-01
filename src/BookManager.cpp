@@ -1,6 +1,9 @@
 #include "BookManager.hpp"
 #include "RegexUtil.hpp"
 #include "ImageUriUtil.hpp"
+#include "TapZoneUtil.hpp"
+#include "DailyQuoteUtil.hpp"
+#include "QuoteCardRenderer.hpp"
 #include "BuildInfo.hpp"
 #include "BookWorkers.hpp"
 #include "TlsHttpClient.hpp"
@@ -8,6 +11,8 @@
 #include "WiFiDropServer.hpp"
 #include "miniz.h"
 #include <bb/cascades/Application>
+#include <bb/cascades/OrientationSupport>
+#include <bb/cascades/SupportedDisplayOrientation>
 #include <bb/cascades/ThemeSupport>
 #include <bb/cascades/VisualStyle>
 #include <bb/cascades/controls/control.h>
@@ -21,14 +26,11 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QSettings>
+#include <QSet>
 #include <QCryptographicHash>
 #include <QDebug>
 #include <QtGui/QImage>
-#include <QtGui/QPainter>
-#include <QtGui/QLinearGradient>
-#include <QtGui/QFont>
-#include <QtGui/QFontMetrics>
-#include <QtGui/QPen>
+#include <QtGui/QImageReader>
 #include <QCoreApplication>
 #include <QEvent>
 #include <QLocale>
@@ -373,6 +375,9 @@ BookManager::BookManager(QObject *parent)
     , m_selectedFolderName("")
     , m_screenWidth(720)
     , m_screenHeight(720)
+    , m_portraitWidth(720)
+    , m_portraitHeight(720)
+    , m_isLandscape(false)
     , m_sortBy("date_desc")
     , m_groupBy("none")
     , m_formatFilter("all")
@@ -390,6 +395,8 @@ BookManager::BookManager(QObject *parent)
     , m_readingMode("paged")
     , m_columnLayout("single")
     , m_mangaRtlMode(false)
+    , m_tapZoneMode("sides")
+    , m_tapToTurnEnabled(true)
     , m_currentPageInChapter(1)
     , m_totalPagesInChapter(1)
     , m_currentScrollPos(0)
@@ -421,6 +428,8 @@ BookManager::BookManager(QObject *parent)
     , m_todayDate(QDate::currentDate().toString("yyyy-MM-dd"))
     , m_readingHistoryModel(new bb::cascades::GroupDataModel(QStringList() << "sortKey", this))
     , m_homeFeedModel(new bb::cascades::ArrayDataModel(this))
+    , m_otherRecentBooksModel(new bb::cascades::ArrayDataModel(this))
+    , m_dailyRecallQuotesModel(new bb::cascades::ArrayDataModel(this))
     , m_isSearching(false)
     , m_isReaderActive(false)
     , m_isPdfReflow(false)
@@ -430,6 +439,11 @@ BookManager::BookManager(QObject *parent)
     , m_searchWorker(NULL)
     , m_scanWorker(NULL)
     , m_coverWorker(NULL)
+    , m_importWorker(NULL)
+    , m_ocrWorker(NULL)
+    , m_pdfOcrBusy(false)
+    , m_ocrGeneration(0)
+    , m_browserDirty(false)
     , m_updateCheckWorker(NULL)
     , m_updateDownloadWorker(NULL)
     , m_updateChecking(false)
@@ -450,6 +464,8 @@ BookManager::BookManager(QObject *parent)
     , m_warmFilterEnabled(false)
     , m_warmFilterIntensity(25)
     , m_autoNightTheme(false)
+    , m_autoNightStartHour(20)
+    , m_autoNightEndHour(6)
     , m_focusModeEnabled(false)
     , m_volumeKeyTurnEnabled(false)
     , m_volUpWatcher(NULL)
@@ -469,6 +485,37 @@ BookManager::BookManager(QObject *parent)
 
     connect(&m_readingHeartbeatTimer, SIGNAL(timeout()), this, SLOT(onReadingHeartbeat()));
     connect(this, SIGNAL(currentBookChanged()), this, SIGNAL(readerBrightnessChanged()));
+    connect(this, SIGNAL(highlightsChanged()), this, SLOT(onHighlightsUpdated()));
+
+    // Detect actual hardware screen width/height BEFORE building home feed so isSquareScreen() is accurate on startup
+    bb::device::DisplayInfo display;
+    int rawW = display.pixelSize().width();
+    int rawH = display.pixelSize().height();
+    if (rawW <= 0) rawW = 720;
+    if (rawH <= 0) rawH = 720;
+    if (qAbs(rawW - rawH) <= 120) {
+        m_portraitWidth = rawW;
+        m_portraitHeight = rawH;
+    } else {
+        m_portraitWidth = qMin(rawW, rawH);
+        m_portraitHeight = qMax(rawW, rawH);
+    }
+    m_screenWidth = m_portraitWidth;
+    m_screenHeight = m_portraitHeight;
+    m_isLandscape = false;
+
+    // Initialize reader settings defaults BEFORE loadSettings() so saved values are never overwritten.
+    m_paragraphIndent = "normal";
+    m_paragraphSpacing = "normal";
+    m_readerFontWeight = 400;
+    m_darkTextTone = "bright";
+    m_showFooterProgressBar = true;
+    m_showFooterTimeLeft = true;
+    m_eyeRestMinutes = 0;
+    m_invertVolumeKeys = false;
+    m_bionicReading = false;
+    m_tapZoneMode = "sides";
+    m_tapToTurnEnabled = true;
 
     loadSettings();
     applyVisualStyle();
@@ -492,24 +539,14 @@ BookManager::BookManager(QObject *parent)
     // Initialize Libris PDF & DjVu parser engine
     m_pdfParser = new PdfParser(this);
     m_pdfParser->setAutoCrop(m_isPdfAutoCrop);
+    m_pdfParser->setScreenWidth(m_screenWidth);
+    rebuildDailyRecallQuotesModel();
     updateReadingHistoryModel();
 
     // Initialize WiFi Drop Server for wireless LAN book uploads
     m_wifiDropServer = new WiFiDropServer(this);
     connect(m_wifiDropServer, SIGNAL(bookUploaded(QString,QString,qint64)),
             this, SLOT(onBookUploadedFromWifi(QString,QString,qint64)));
-
-    // Detect actual hardware screen width for 100% pixel-perfect fit
-    bb::device::DisplayInfo display;
-    m_screenWidth = display.pixelSize().width();
-    m_screenHeight = display.pixelSize().height();
-    if (m_screenWidth <= 0) {
-        m_screenWidth = 720;
-    }
-    if (m_screenHeight <= 0) {
-        m_screenHeight = 720;
-    }
-    m_pdfParser->setScreenWidth(m_screenWidth);
 
     connect(m_pdfParser, SIGNAL(pageRendered(int)), this, SLOT(onPdfPageRendered(int)));
     connect(m_pdfParser, SIGNAL(streamPageRendered(int)), this, SLOT(onPdfStreamPageRendered(int)));
@@ -534,22 +571,25 @@ BookManager::BookManager(QObject *parent)
     m_scanWatchdogTimer.setSingleShot(true);
     connect(&m_scanWatchdogTimer, SIGNAL(timeout()), this, SLOT(onScanWatchdogTimeout()));
 
-    // Debounce timer for persistent backup sync
+    // Debounce timer for persistent backup sync and interactive preference saves
     m_persistSyncTimer.setSingleShot(true);
     connect(&m_persistSyncTimer, SIGNAL(timeout()), this, SLOT(onPersistentSyncTimeout()));
+    m_settingsSaveTimer.setSingleShot(true);
+    connect(&m_settingsSaveTimer, SIGNAL(timeout()), this, SLOT(onSettingsSaveTimeout()));
 
-    m_paragraphIndent = "normal";
-    m_paragraphSpacing = "normal";
-    m_readerFontWeight = 400;
-    m_darkTextTone = "bright";
-    m_showFooterProgressBar = true;
-    m_showFooterTimeLeft = true;
-    m_eyeRestMinutes = 0;
-    m_invertVolumeKeys = false;
+    // Debounce timers for batching bulk book registration and background cover updates
+    m_importFlushTimer.setSingleShot(true);
+    connect(&m_importFlushTimer, SIGNAL(timeout()), this, SLOT(onImportFlushTimeout()));
+    m_coverFlushTimer.setSingleShot(true);
+    connect(&m_coverFlushTimer, SIGNAL(timeout()), this, SLOT(onCoverFlushTimeout()));
+
+    // Deferred post-open pipeline (library sync, EPUB fallback TOC resolution, next-chapter prefetch, PDF OCR probe)
+    m_deferredOpenTimer.setSingleShot(true);
+    connect(&m_deferredOpenTimer, SIGNAL(timeout()), this, SLOT(onDeferredBookOpenTasks()));
+
     m_sessionReadingSeconds = 0;
-    m_bionicReading = false;
-    m_onboardingCompleted = false;
     m_pdfPagesModel = new bb::cascades::ArrayDataModel(this);
+    m_visiblePdfPage = 1;
     m_pdfZoomMode = false;
 
     // Load persisted library cache immediately for instant startup without blocking scan
@@ -678,9 +718,13 @@ static void retireWorkerThread(WorkerT *&worker, QObject *receiver, bool waitBri
 
 void BookManager::cancelWorkers()
 {
+    m_importFlushTimer.stop();
+    m_coverFlushTimer.stop();
+    retireWorkerThread(m_importWorker, this, true);
     retireWorkerThread(m_coverWorker, this, true);
     retireWorkerThread(m_searchWorker, this, true);
     retireWorkerThread(m_scanWorker, this, true);
+    retireWorkerThread(m_ocrWorker, this, true);
     if (m_pdfParser) {
         m_pdfParser->prepareForDestruction();
     }
@@ -860,9 +904,43 @@ int BookManager::screenHeight() const
     return m_screenHeight;
 }
 
+bool BookManager::isLandscape() const
+{
+    return m_isLandscape;
+}
+
 bool BookManager::isSquareScreen() const
 {
-    return (m_screenWidth > 0 && m_screenHeight > 0 && qAbs(m_screenWidth - m_screenHeight) <= 120);
+    return (m_portraitWidth > 0 && m_portraitHeight > 0 && qAbs(m_portraitWidth - m_portraitHeight) <= 120);
+}
+
+void BookManager::setReaderLandscape(bool landscape)
+{
+    if (isSquareScreen()) return;
+    bb::cascades::OrientationSupport *os = bb::cascades::OrientationSupport::instance();
+    if (os) {
+        os->setSupportedDisplayOrientation(landscape
+            ? bb::cascades::SupportedDisplayOrientation::DisplayLandscape
+            : bb::cascades::SupportedDisplayOrientation::DisplayPortrait);
+    }
+    onDisplayOrientationChanged(landscape);
+}
+
+void BookManager::onDisplayOrientationChanged(bool landscape)
+{
+    bool next = (!isSquareScreen() && landscape);
+    int nextW = next ? m_portraitHeight : m_portraitWidth;
+    int nextH = next ? m_portraitWidth : m_portraitHeight;
+    if (next == m_isLandscape && nextW == m_screenWidth && nextH == m_screenHeight) {
+        return;
+    }
+    m_isLandscape = next;
+    m_screenWidth = nextW;
+    m_screenHeight = nextH;
+    if (m_pdfParser) {
+        m_pdfParser->setScreenWidth(m_screenWidth);
+    }
+    emit screenSizeChanged();
 }
 
 QString BookManager::sortBy() const
@@ -971,9 +1049,8 @@ bool BookManager::toggleFavorite(const QString &filePath)
     }
     applyFilterAndSort();
     refreshBrowser();
-    settings.sync();
     saveLibraryCache();
-    syncToPersistentStorage();
+    scheduleSaveSettings();
     return next;
 }
 
@@ -1000,9 +1077,8 @@ bool BookManager::toggleReadingList(const QString &filePath)
     }
     applyFilterAndSort();
     refreshBrowser();
-    settings.sync();
     saveLibraryCache();
-    syncToPersistentStorage();
+    scheduleSaveSettings();
     return next;
 }
 
@@ -1025,9 +1101,8 @@ bool BookManager::toggleBookCompleted(const QString &filePath)
     applyFilterAndSort();
     refreshStats();
     refreshBrowser();
-    settings.sync();
     saveLibraryCache();
-    syncToPersistentStorage();
+    scheduleSaveSettings();
     return (newProg >= 100);
 }
 
@@ -1047,9 +1122,22 @@ void BookManager::removeBookFromLibrary(const QString &filePath)
     updateFolderList();
     refreshStats();
     refreshBrowser();
-    settings.sync();
     saveLibraryCache();
-    syncToPersistentStorage();
+    scheduleSaveSettings();
+}
+
+static QStringList variantListToPaths(const QVariantList &filePaths)
+{
+    QStringList out;
+    QSet<QString> seen;
+    for (int i = 0; i < filePaths.size(); ++i) {
+        QString p = filePaths.at(i).toString().trimmed();
+        if (!p.isEmpty() && !seen.contains(p)) {
+            seen.insert(p);
+            out.append(p);
+        }
+    }
+    return out;
 }
 
 static bool isAllowedUserStoragePath(const QString &p, const QString &homeDir)
@@ -1061,7 +1149,7 @@ static bool isAllowedUserStoragePath(const QString &p, const QString &homeDir)
     );
 }
 
-bool BookManager::deleteBookFile(const QString &filePath)
+bool BookManager::removeSingleBookFile(const QString &filePath, const QString &homeDir, QSettings &settings)
 {
     if (filePath.isEmpty()) return false;
     QFileInfo fi(filePath);
@@ -1069,7 +1157,6 @@ bool BookManager::deleteBookFile(const QString &filePath)
 
     QString absPath = fi.absoluteFilePath();
     QString canonPath = fi.canonicalFilePath();
-    QString homeDir = QDir::homePath();
     if (!isAllowedUserStoragePath(absPath, homeDir) && !isAllowedUserStoragePath(canonPath, homeDir)) {
         qWarning() << "[BookManager] Refused deleting file outside user storage:" << filePath;
         return false;
@@ -1101,7 +1188,6 @@ bool BookManager::deleteBookFile(const QString &filePath)
         return false;
     }
 
-    // Remove cached cover thumbnail if present
     if (!m_cacheDir.isEmpty()) {
         QString coverPng = m_cacheDir + "/" + QCryptographicHash::hash(filePath.toUtf8(), QCryptographicHash::Md5).toHex() + ".png";
         if (QFile::exists(coverPng)) {
@@ -1115,8 +1201,13 @@ bool BookManager::deleteBookFile(const QString &filePath)
             break;
         }
     }
+    for (int s = 0; s < m_customShelves.size(); ++s) {
+        const QString &sName = m_customShelves.at(s);
+        if (m_shelfBooks.contains(sName)) {
+            m_shelfBooks[sName].removeAll(filePath);
+        }
+    }
 
-    QSettings settings("Libris", "Libris");
     settings.remove(QString("hidden/%1").arg(filePath));
     settings.remove(QString("opened/%1").arg(filePath));
     settings.remove(QString("progress/%1").arg(filePath));
@@ -1126,21 +1217,164 @@ bool BookManager::deleteBookFile(const QString &filePath)
     settings.remove(QString("scrollPos/%1").arg(filePath));
     settings.remove(QString("completed/%1").arg(filePath));
     settings.remove(QString("favorite/%1").arg(filePath));
+    settings.remove(QString("favorites/%1").arg(filePath));
     settings.remove(QString("readingList/%1").arg(filePath));
     settings.remove(QString("rating/%1").arg(filePath));
     settings.remove(QString("review/%1").arg(filePath));
     settings.remove(QString("stats/bookSeconds/%1").arg(filePath));
-    settings.sync();
+    settings.remove(QString("lastReadTime/%1").arg(filePath));
 
-    removeFromRecent(filePath);
+    if (m_lastBookPath == filePath) {
+        m_lastBookPath.clear();
+        m_lastBookTitle.clear();
+        m_lastBookAuthor.clear();
+        m_lastBookCover.clear();
+        m_lastBookProgress = 0;
+        m_lastBookFormat.clear();
+        settings.remove("lastBook/filePath");
+        settings.remove("lastBook/title");
+        settings.remove("lastBook/author");
+        settings.remove("lastBook/cover");
+        settings.remove("lastBook/format");
+        settings.remove("lastBook/progress");
+        emit lastBookChanged();
+    }
+    return true;
+}
+
+bool BookManager::deleteBookFile(const QString &filePath)
+{
+    if (filePath.isEmpty()) return false;
+    QSettings settings("Libris", "Libris");
+    if (!removeSingleBookFile(filePath, QDir::homePath(), settings)) {
+        return false;
+    }
+    settings.sync();
+    updateReadingHistoryModel();
     applyFilterAndSort();
     updateFolderList();
     refreshStats();
     refreshBrowser();
     saveLibraryCache();
     syncToPersistentStorage();
+    emit customShelvesChanged();
     emit bookCountChanged();
     return true;
+}
+
+int BookManager::batchSetLibraryFlag(const QVariantList &filePaths, const QString &mode, bool enabled)
+{
+    QStringList paths = variantListToPaths(filePaths);
+    if (paths.isEmpty()) return 0;
+
+    QSet<QString> targetSet = QSet<QString>::fromList(paths);
+    QSettings settings("Libris", "Libris");
+    int count = 0;
+
+    if (mode == "remove") {
+        for (int i = 0; i < paths.size(); ++i) {
+            settings.setValue(QString("hidden/%1").arg(paths.at(i)), true);
+            ++count;
+        }
+        for (int i = m_allBooks.size() - 1; i >= 0; --i) {
+            if (targetSet.contains(m_allBooks.at(i).value("filePath").toString())) {
+                m_allBooks.removeAt(i);
+            }
+        }
+        applyFilterAndSort();
+        updateFolderList();
+        refreshStats();
+        refreshBrowser();
+        saveLibraryCache();
+        scheduleSaveSettings();
+        emit bookCountChanged();
+        return count;
+    }
+
+    for (int i = 0; i < paths.size(); ++i) {
+        const QString &fp = paths.at(i);
+        if (mode == "favorite") {
+            settings.setValue(QString("favorites/%1").arg(fp), enabled);
+        } else if (mode == "readingList") {
+            settings.setValue(QString("readingList/%1").arg(fp), enabled);
+        } else if (mode == "completed") {
+            int newProg = enabled ? 100 : 0;
+            settings.setValue(QString("progressPct/%1").arg(fp), newProg);
+        }
+        ++count;
+    }
+
+    for (int i = 0; i < m_allBooks.size(); ++i) {
+        QString fp = m_allBooks[i].value("filePath").toString();
+        if (!targetSet.contains(fp)) continue;
+        if (mode == "favorite") {
+            m_allBooks[i]["isFavorite"] = enabled;
+        } else if (mode == "readingList") {
+            m_allBooks[i]["isReadingList"] = enabled;
+        } else if (mode == "completed") {
+            int newProg = enabled ? 100 : 0;
+            m_allBooks[i]["progress"] = newProg;
+            m_allBooks[i]["progressStr"] = QString("%1%").arg(newProg);
+            m_allBooks[i]["isCompleted"] = enabled;
+        }
+    }
+
+    applyFilterAndSort();
+    if (mode == "completed") {
+        refreshStats();
+    }
+    refreshBrowser();
+    saveLibraryCache();
+    scheduleSaveSettings();
+    return count;
+}
+
+int BookManager::batchSetFavorite(const QVariantList &filePaths, bool enabled)
+{
+    return batchSetLibraryFlag(filePaths, "favorite", enabled);
+}
+
+int BookManager::batchSetReadingList(const QVariantList &filePaths, bool enabled)
+{
+    return batchSetLibraryFlag(filePaths, "readingList", enabled);
+}
+
+int BookManager::batchSetCompleted(const QVariantList &filePaths, bool completed)
+{
+    return batchSetLibraryFlag(filePaths, "completed", completed);
+}
+
+int BookManager::batchRemoveFromLibrary(const QVariantList &filePaths)
+{
+    return batchSetLibraryFlag(filePaths, "remove", true);
+}
+
+int BookManager::batchDeleteBookFiles(const QVariantList &filePaths)
+{
+    QStringList paths = variantListToPaths(filePaths);
+    if (paths.isEmpty()) return 0;
+
+    QSettings settings("Libris", "Libris");
+    QString homeDir = QDir::homePath();
+    int deleted = 0;
+    for (int i = 0; i < paths.size(); ++i) {
+        if (removeSingleBookFile(paths.at(i), homeDir, settings)) {
+            ++deleted;
+        }
+    }
+    if (deleted > 0) {
+        settings.sync();
+        updateReadingHistoryModel();
+        applyFilterAndSort();
+        updateFolderList();
+        refreshStats();
+        refreshBrowser();
+        saveLibraryCache();
+        syncToPersistentStorage();
+        emit customShelvesChanged();
+        emit bookCountChanged();
+    }
+    return deleted;
 }
 
 void BookManager::removeFromRecent(const QString &filePath)
@@ -1383,8 +1617,21 @@ bool BookManager::isPdfInverted() const
 
 QString BookManager::currentChapterTitle() const
 {
+    QString bt = currentBookTitle().trimmed();
     if (isPdf()) {
-        return QString("Trang %1 / %2").arg(m_currentChapterIndex).arg(m_totalChapters);
+        QString tocBest;
+        for (int i = 0; i < m_tocList.size(); ++i) {
+            QVariantMap item = m_tocList[i].toMap();
+            int pg = item.value("pageNumber", item.value("page", 0)).toInt();
+            QString tocTitle = item.value("title").toString().trimmed();
+            if (pg > 0 && pg <= m_currentChapterIndex && !tocTitle.isEmpty() && !isGenericChapterTitle(tocTitle)) {
+                tocBest = tocTitle;
+            }
+        }
+        if (!tocBest.isEmpty()) {
+            return tocBest;
+        }
+        return !bt.isEmpty() ? bt : QString("Trang %1 / %2").arg(m_currentChapterIndex).arg(m_totalChapters);
     }
 
     // First check m_tocList for an enriched title for the current chapter
@@ -1463,14 +1710,14 @@ QString BookManager::currentContent() const
                           .arg(tr("Trang PDF này được quét dạng hình ảnh và chưa có lớp văn bản (OCR text layer)."))
                           .arg(tr("Bấm nút Reflow trên thanh công cụ để trở về chế độ xem trang ảnh gốc."));
             } else {
-                QString cleaned = m_currentPdfText;
+                QString cleaned = m_currentPdfText.normalized(QString::NormalizationForm_C);
                 cleaned.remove(QChar(0x0000));
                 cleaned.remove(QChar(0xFEFF));
                 cleaned.remove(QChar(0xFFFD));
                 cleaned.replace('\r', "");
 
-                // Fix words hyphenated across line breaks: e.g. "thông-\ntin" -> "thôngtin"
-                QRegExp hyphenWrap("([\\w\\dÀ-ỹ])-\\s*\\n\\s*([\\w\\dÀ-ỹ])");
+                // Fix lowercase words hyphenated across line breaks (preserve "Hà-\nNội" or "2024-\n2025")
+                QRegExp hyphenWrap("([a-zà-ỹ])-\\s*\\n\\s*([a-zà-ỹ])");
                 cleaned.replace(hyphenWrap, "\\1\\2");
 
                 QStringList rawLines = cleaned.split('\n');
@@ -1482,7 +1729,7 @@ QString BookManager::currentContent() const
                             QString p = curPara.trimmed();
                             p.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
                             p.replace(QRegExp("\\s+"), " ");
-                            rawBody += "<p style=\"text-indent: 1.8em; margin: 0.6em 0;\">" + p + "</p>";
+                            rawBody += "<p>" + p + "</p>";
                             curPara.clear();
                         }
                         continue;
@@ -1500,7 +1747,7 @@ QString BookManager::currentContent() const
                         QString p = curPara.trimmed();
                         p.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
                         p.replace(QRegExp("\\s+"), " ");
-                        rawBody += "<p style=\"text-indent: 1.8em; margin: 0.6em 0;\">" + p + "</p>";
+                        rawBody += "<p>" + p + "</p>";
                         curPara.clear();
                     }
                 }
@@ -1509,7 +1756,12 @@ QString BookManager::currentContent() const
                     QString p = curPara.trimmed();
                     p.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
                     p.replace(QRegExp("\\s+"), " ");
-                    rawBody += "<p style=\"text-indent: 1.8em; margin: 0.6em 0;\">" + p + "</p>";
+                    rawBody += "<p>" + p + "</p>";
+                }
+                QStringList imgs = getPdfPageImages(m_currentChapterIndex);
+                for (int imgIdx = 0; imgIdx < imgs.size(); ++imgIdx) {
+                    QString urlStr = QString::fromUtf8(QUrl::fromLocalFile(imgs.at(imgIdx)).toEncoded());
+                    rawBody += QString("<div style=\"text-align:center;margin:12px 0;\"><img src=\"%1\" style=\"max-width:100%%;height:auto;border-radius:6px;\"/></div>").arg(urlStr);
                 }
             }
         } else {
@@ -1568,27 +1820,49 @@ QString BookManager::currentContent() const
         content = rawBody;
     }
 
-    // Strip unsafe or unsupported scripts from book content
-    content.remove(minimalRx("<script[^>]*>[\\s\\S]*</script>", Qt::CaseInsensitive));
-
-    // Also collect any chapter-specific <style> tags from rawBody to preserve typography
-    QRegExp styleRx = minimalRx("<style[^>]*>([\\s\\S]*)</style>", Qt::CaseInsensitive);
-    int sPos = 0;
-    QString chapterStyles;
-    while ((sPos = styleRx.indexIn(rawBody, sPos)) != -1) {
-        chapterStyles += "\n" + styleRx.cap(1);
-        sPos += styleRx.matchedLength();
+    // Strip unsafe or unsupported scripts from book content (O(N) indexOf, no regex backtracking)
+    int scIdx = 0;
+    while ((scIdx = content.indexOf("<script", scIdx, Qt::CaseInsensitive)) != -1) {
+        int scEnd = content.indexOf("</script>", scIdx, Qt::CaseInsensitive);
+        if (scEnd != -1) {
+            content.remove(scIdx, (scEnd + 9) - scIdx);
+        } else {
+            int gt = content.indexOf('>', scIdx);
+            content.remove(scIdx, (gt != -1 ? gt + 1 : content.length()) - scIdx);
+        }
     }
 
-    // Fallback if chapter has no text words and no images
-    QString strippedText = content;
-    strippedText.remove(QRegExp("<[^>]*>"));
-    strippedText = strippedText.trimmed();
+    // Also collect any chapter-specific <style> tags from rawBody to preserve typography
+    QString chapterStyles;
+    int sPos = 0;
+    while ((sPos = rawBody.indexOf("<style", sPos, Qt::CaseInsensitive)) != -1) {
+        int openEnd = rawBody.indexOf('>', sPos);
+        if (openEnd == -1) break;
+        int closePos = rawBody.indexOf("</style>", openEnd + 1, Qt::CaseInsensitive);
+        if (closePos == -1) break;
+        chapterStyles += "\n" + rawBody.mid(openEnd + 1, closePos - (openEnd + 1));
+        sPos = closePos + 8;
+    }
+
+    // Zero-copy check if chapter has any text words outside HTML tags
+    bool hasTextOutsideTags = false;
+    bool inHtmlTag = false;
+    for (int ci = 0; ci < content.length(); ++ci) {
+        QChar ch = content.at(ci);
+        if (ch == '<') {
+            inHtmlTag = true;
+        } else if (ch == '>') {
+            inHtmlTag = false;
+        } else if (!inHtmlTag && !ch.isSpace()) {
+            hasTextOutsideTags = true;
+            break;
+        }
+    }
     bool hasImages = content.contains("<img", Qt::CaseInsensitive) || 
                      content.contains("<image", Qt::CaseInsensitive) || 
                      content.contains("<svg", Qt::CaseInsensitive);
 
-    if (strippedText.isEmpty() && !hasImages) {
+    if (!hasTextOutsideTags && !hasImages) {
         if (m_currentChapterIndex == 0 && !m_currentCoverPath.isEmpty() && QFile::exists(m_currentCoverPath)) {
             QString coverSrc = fileToDataUri(m_currentCoverPath);
             if (coverSrc.isEmpty()) {
@@ -1647,8 +1921,10 @@ QString BookManager::currentContent() const
         html += ".comic-img { max-width: 100% !important; max-height: 98vh !important; width: auto !important; height: auto !important; object-fit: contain; margin: auto !important; display: block !important; -webkit-column-break-inside: avoid; page-break-inside: avoid; } ";
     }
 
+    QString userSelectCss = (m_currentFormat == "cbz" || (m_currentFormat == "mobi" && !hasTextOutsideTags && hasImages))
+                            ? "none" : "text";
     if (m_readingMode == "paged") {
-        html += "html, body { width: 100% !important; height: 100% !important; min-height: 100%; margin: 0 !important; padding: 0 !important; overflow: hidden !important; -webkit-user-select: text !important; user-select: text !important; } ";
+        html += QString("html, body { width: 100%% !important; height: 100%% !important; min-height: 100%%; margin: 0 !important; padding: 0 !important; overflow: hidden !important; -webkit-user-select: %1 !important; user-select: %1 !important; } ").arg(userSelectCss);
         html += "#reader-viewport { "
              + QString("width: 100% !important; height: 100% !important; min-height: 100%; margin: 0; ")
              + QString("box-sizing: border-box; padding: %1px %2px %3px %4px; ")
@@ -1659,11 +1935,10 @@ QString BookManager::currentContent() const
              + QString("column-width: %1px; column-gap: %2px; column-fill: auto; ")
                 .arg(colW).arg(innerGap)
              + colRuleCss
-             + QString("-webkit-transform: translateZ(0); transform: translateZ(0); -webkit-backface-visibility: hidden; backface-visibility: hidden; ")
              + QString("} ");
         html += "#reader-viewport::-webkit-scrollbar { display: none; width: 0; height: 0; } ";
     } else {
-        html += "html, body { width: 100% !important; height: 100% !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; -webkit-user-select: text !important; user-select: text !important; } ";
+        html += QString("html, body { width: 100%% !important; height: 100%% !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; -webkit-user-select: %1 !important; user-select: %1 !important; } ").arg(userSelectCss);
         html += "#reader-viewport { "
              + QString("width: 100% !important; height: 100% !important; margin: 0; ")
              + QString("box-sizing: border-box; padding: %1px %2px %3px %4px; ")
@@ -1688,21 +1963,6 @@ QString BookManager::currentContent() const
     html += "mark.libris-tts-active { background-color: rgba(0, 168, 223, 0.35) !important; color: inherit !important; border-radius: 4px; padding: 1px 3px; border-bottom: 2px solid #00A8DF !important; box-shadow: 0 0 10px rgba(0, 168, 223, 0.45); } ";
     html += "* { -webkit-touch-callout: none !important; } ";
 
-    // User Highlights styles
-    if (m_theme == "dark") {
-        html += "mark.libris-highlight { cursor: pointer; border-radius: 2px; padding: 1px 2px; text-decoration: none !important; } ";
-        html += "mark.libris-highlight.libris-hl-yellow { background-color: rgba(234, 179, 8, 0.45) !important; color: #FEF08A !important; border-bottom: 2px solid #EAB308; } ";
-        html += "mark.libris-highlight.libris-hl-green { background-color: rgba(34, 197, 94, 0.45) !important; color: #BBF7D0 !important; border-bottom: 2px solid #22C55E; } ";
-        html += "mark.libris-highlight.libris-hl-blue { background-color: rgba(56, 189, 248, 0.45) !important; color: #BAE6FD !important; border-bottom: 2px solid #38BDF8; } ";
-        html += "mark.libris-highlight.libris-hl-pink { background-color: rgba(244, 114, 182, 0.45) !important; color: #FBCFE8 !important; border-bottom: 2px solid #F472B6; } ";
-    } else {
-        html += "mark.libris-highlight { cursor: pointer; border-radius: 2px; padding: 1px 2px; text-decoration: none !important; } ";
-        html += "mark.libris-highlight.libris-hl-yellow { background-color: #FEF08A !important; color: #1E293B !important; } ";
-        html += "mark.libris-highlight.libris-hl-green { background-color: #BBF7D0 !important; color: #14532D !important; } ";
-        html += "mark.libris-highlight.libris-hl-blue { background-color: #BAE6FD !important; color: #0C4A6E !important; } ";
-        html += "mark.libris-highlight.libris-hl-pink { background-color: #FBCFE8 !important; color: #831843 !important; } ";
-    }
-
     // Focus Mode / Reading Ruler overlays (top and bottom dim bands leaving a clear reading window)
     html += ".libris-focus-mask { position: fixed; left: 0; right: 0; pointer-events: none; z-index: 9990; background: rgba(0,0,0,0.62); display: none; transition: height 0.12s ease; } ";
     html += "#libris-focus-top { top: 0; border-bottom: 1px solid rgba(212,163,89,0.55); } ";
@@ -1719,7 +1979,7 @@ QString BookManager::currentContent() const
     // Adaptive Theme & Typography baseline
     QString fontFaceCss = currentFontFaceCss();
     QString fontCss = currentFontCss();
-    QString alignCss = (m_textAlign == "left") ? "left" : "justify";
+    QString alignCss = (m_textAlign == "left" || m_textAlign == "center" || m_textAlign == "right") ? m_textAlign : "justify";
 
     html += QString("<style id=\"dynamic-theme-style\">");
     if (!fontFaceCss.isEmpty()) {
@@ -1738,6 +1998,27 @@ QString BookManager::currentContent() const
     QString pSpaceVal = (m_paragraphSpacing == "compact") ? "0.25em 0" : ((m_paragraphSpacing == "wide") ? "1.0em 0" : "0.5em 0");
     html += QString("p:not([class]) { text-indent: %1; margin: %2; }").arg(indentVal, pSpaceVal);
     html += QString("p, li { text-align: %1 !important; }").arg(alignCss);
+
+    // High-contrast highlight styles placed AFTER book-author-styles so author CSS cannot force yellow
+    html += "#reader-viewport mark.libris-highlight { cursor: pointer; border-radius: 3px; padding: 1px 2px; text-decoration: none !important; } ";
+    html += "#reader-viewport mark.libris-highlight * { color: inherit !important; background-color: transparent !important; } ";
+    if (m_theme == "dark") {
+        html += "#reader-viewport mark.libris-highlight.libris-hl-yellow { background-color: rgba(250, 204, 21, 0.38) !important; color: #FEF08A !important; border-bottom: 2px solid #FACC15 !important; } ";
+        html += "#reader-viewport mark.libris-highlight.libris-hl-green { background-color: rgba(34, 197, 94, 0.38) !important; color: #BBF7D0 !important; border-bottom: 2px solid #4ADE80 !important; } ";
+        html += "#reader-viewport mark.libris-highlight.libris-hl-blue { background-color: rgba(56, 189, 248, 0.38) !important; color: #BAE6FD !important; border-bottom: 2px solid #38BDF8 !important; } ";
+        html += "#reader-viewport mark.libris-highlight.libris-hl-pink { background-color: rgba(244, 114, 182, 0.40) !important; color: #FBCFE8 !important; border-bottom: 2px solid #F472B6 !important; } ";
+        html += "#reader-viewport mark.libris-highlight.libris-hl-orange { background-color: rgba(251, 146, 60, 0.40) !important; color: #FED7AA !important; border-bottom: 2px solid #FB923C !important; } ";
+        html += "#reader-viewport mark.libris-highlight.libris-hl-purple { background-color: rgba(192, 132, 252, 0.40) !important; color: #E9D5FF !important; border-bottom: 2px solid #C084FC !important; } ";
+        html += "#reader-viewport mark.libris-highlight.libris-hl-red { background-color: rgba(248, 113, 113, 0.42) !important; color: #FECACA !important; border-bottom: 2px solid #F87171 !important; } ";
+    } else {
+        html += "#reader-viewport mark.libris-highlight.libris-hl-yellow { background-color: #FDE047 !important; color: #1E293B !important; border-bottom: 2px solid #CA8A04 !important; } ";
+        html += "#reader-viewport mark.libris-highlight.libris-hl-green { background-color: #86EFAC !important; color: #064E3B !important; border-bottom: 2px solid #16A34A !important; } ";
+        html += "#reader-viewport mark.libris-highlight.libris-hl-blue { background-color: #7DD3FC !important; color: #0C4A6E !important; border-bottom: 2px solid #0284C7 !important; } ";
+        html += "#reader-viewport mark.libris-highlight.libris-hl-pink { background-color: #F9A8D4 !important; color: #831843 !important; border-bottom: 2px solid #DB2777 !important; } ";
+        html += "#reader-viewport mark.libris-highlight.libris-hl-orange { background-color: #FDBA74 !important; color: #7C2D12 !important; border-bottom: 2px solid #EA580C !important; } ";
+        html += "#reader-viewport mark.libris-highlight.libris-hl-purple { background-color: #D8B4FE !important; color: #4C1D95 !important; border-bottom: 2px solid #9333EA !important; } ";
+        html += "#reader-viewport mark.libris-highlight.libris-hl-red { background-color: #FCA5A5 !important; color: #7F1D1D !important; border-bottom: 2px solid #DC2626 !important; } ";
+    }
 
     if (m_theme == "dark") {
         html += ".banner, div[class*=\"box\"], div[class*=\"frame\"], div[class*=\"card\"], blockquote { "
@@ -1785,6 +2066,9 @@ QString BookManager::currentContent() const
             "line-height: 1 !important; "
             "-webkit-user-select: none !important; "
             "user-select: none !important; "
+            "opacity: 0; "
+            "-webkit-transform: scale(0.94); "
+            "-webkit-transition: opacity 0.12s ease, -webkit-transform 0.12s ease; "
             "} ";
     html += "#libris-selection-bubble .libris-bubble-row { "
             "display: table !important; "
@@ -1830,8 +2114,8 @@ QString BookManager::currentContent() const
     html += "</style>";
 
     // JavaScript for pagination, touch swipe gestures, and tap zones
-    int targetPage = (m_currentPageInChapter >= 1) ? m_currentPageInChapter : 1;
-    int targetScroll = (m_currentScrollPos >= 0) ? m_currentScrollPos : 0;
+    int targetPage = (isPdf() && m_isPdfReflow) ? 1 : ((m_currentPageInChapter >= 1) ? m_currentPageInChapter : 1);
+    int targetScroll = (isPdf() && m_isPdfReflow) ? 0 : ((m_currentScrollPos >= 0) ? m_currentScrollPos : 0);
     m_shouldRestorePageOnLoad = false;
 
     QString curChapterHref;
@@ -1858,6 +2142,8 @@ QString BookManager::currentContent() const
     html += QString("var isTwoColMode = %1;").arg(twoCol ? "true" : "false");
     bool mangaRtl = (m_currentFormat == "cbz" && m_mangaRtlMode);
     html += QString("var isMangaRtl = %1;").arg(mangaRtl ? "true" : "false");
+    html += QString("window.tapZoneMode = '%1';").arg(LibrisTapZone::normalizeTapZoneMode(m_tapZoneMode));
+    html += QString("window.tapToTurnEnabled = %1;").arg(m_tapToTurnEnabled ? "true" : "false");
     html += QString("var curPage = %1; var totalPages = 1;").arg(targetPage);
     html += QString("var savedTargetPage = %1; var savedTargetScroll = %2;").arg(targetPage).arg(targetScroll);
     html += QString("var screenW = %1;").arg(screenW);
@@ -1884,8 +2170,9 @@ QString BookManager::currentContent() const
     html += "    var w = window.innerWidth || document.documentElement.clientWidth || (vp ? vp.clientWidth : 0) || screenW;";
     html += "    if (w <= 0) w = (screenW > 0 ? screenW : 720);";
     html += "    var h = window.innerHeight || document.documentElement.clientHeight;";
-    html += "    if (h > 0 && (!vp.style.height || vp.style.height === '0px')) {";
+    html += "    if (h > 0 && (!vp.style.height || vp.style.height === '0px' || vp.dataset.lastHeight != h)) {";
     html += "      vp.style.height = h + 'px';";
+    html += "      vp.dataset.lastHeight = h;";
     html += "    }";
     html += "    if (!vp.dataset.colConfigured || vp.dataset.lastWidth != w) {";
     html += "      vp.dataset.colConfigured = '1';";
@@ -1974,43 +2261,58 @@ QString BookManager::currentContent() const
     html += "  };\n";
     html += "  pageAnimId = rAF(animStep);\n";
     html += "};\n";
+    html += "function alignPagedViewport(vp, targetX) {\n";
+    html += "  if (!vp) return;\n";
+    html += "  vp.style.webkitTransform = 'none';\n";
+    html += "  vp.scrollLeft = targetX;\n";
+    html += "  var deficit = targetX - vp.scrollLeft;\n";
+    html += "  if (deficit > 1) {\n";
+    html += "    vp.style.webkitTransform = 'translate3d(' + (-deficit) + 'px, 0, 0)';\n";
+    html += "  }\n";
+    html += "};\n";
+    html += "var __librisLockingScroll = false;\n";
+    html += "function lockPagedViewport() {\n";
+    html += "  if (__librisLockingScroll || readingMode !== 'paged' || isDraggingPage || isPageTurnAnimating) return;\n";
+    html += "  __librisLockingScroll = true;\n";
+    html += "  try {\n";
+    html += "    if (window.pageXOffset !== 0 || document.body.scrollLeft !== 0 || document.documentElement.scrollLeft !== 0) {\n";
+    html += "      window.scrollTo(0, 0);\n";
+    html += "      document.body.scrollLeft = 0;\n";
+    html += "      document.documentElement.scrollLeft = 0;\n";
+    html += "    }\n";
+    html += "    var vp = document.getElementById('reader-viewport');\n";
+    html += "    if (vp) {\n";
+    html += "      var w = window.innerWidth || document.documentElement.clientWidth || vp.clientWidth || screenW;\n";
+    html += "      if (w <= 0) w = (screenW > 0 ? screenW : 720);\n";
+    html += "      var expectedX = Math.max(0, (curPage - 1) * w);\n";
+    html += "      if (Math.abs(vp.scrollLeft - expectedX) > 1) {\n";
+    html += "        alignPagedViewport(vp, expectedX);\n";
+    html += "      }\n";
+    html += "    }\n";
+    html += "  } finally {\n";
+    html += "    __librisLockingScroll = false;\n";
+    html += "  }\n";
+    html += "};\n";
     html += "function animatePageTurn(dir) {\n";
-    html += "  if (isPageTurnAnimating) return;\n";
     html += "  var vp = document.getElementById('reader-viewport');\n";
     html += "  if (!vp) return;\n";
     html += "  var w = window.innerWidth || document.documentElement.clientWidth || (vp ? vp.clientWidth : 0) || screenW;\n";
     html += "  if (w <= 0) w = (screenW > 0 ? screenW : 720);\n";
     html += "  if (dir === 'next') {\n";
     html += "    if (curPage < totalPages) {\n";
-    html += "      var targetScroll = curPage * w;\n";
-    html += "      smoothScrollTo(targetScroll, 180, function() {\n";
-    html += "        curPage++;\n";
-    html += "        updatePageInfo();\n";
-    html += "      });\n";
-    html += "    } else {\n";
-    html += "      vp.style.webkitTransition = '-webkit-transform 120ms cubic-bezier(0.25, 1, 0.5, 1)';\n";
-    html += "      vp.style.webkitTransform = 'translate3d(-35px, 0, 0)';\n";
-    html += "      setTimeout(function() {\n";
-    html += "        vp.style.webkitTransition = '-webkit-transform 150ms cubic-bezier(0.25, 1, 0.5, 1)';\n";
-    html += "        vp.style.webkitTransform = 'translate3d(0, 0, 0)';\n";
-    html += "        if (window.navigator && window.navigator.cascades) window.navigator.cascades.postMessage('nextChapter');\n";
-    html += "      }, 120);\n";
+    html += "      curPage++;\n";
+    html += "      alignPagedViewport(vp, (curPage - 1) * w);\n";
+    html += "      updatePageInfo();\n";
+    html += "    } else if (window.navigator && window.navigator.cascades) {\n";
+    html += "      window.navigator.cascades.postMessage('nextChapter');\n";
     html += "    }\n";
     html += "  } else if (dir === 'prev') {\n";
     html += "    if (curPage > 1) {\n";
-    html += "      var targetScroll = (curPage - 2) * w;\n";
-    html += "      smoothScrollTo(targetScroll, 180, function() {\n";
-    html += "        curPage--;\n";
-    html += "        updatePageInfo();\n";
-    html += "      });\n";
-    html += "    } else {\n";
-    html += "      vp.style.webkitTransition = '-webkit-transform 120ms cubic-bezier(0.25, 1, 0.5, 1)';\n";
-    html += "      vp.style.webkitTransform = 'translate3d(35px, 0, 0)';\n";
-    html += "      setTimeout(function() {\n";
-    html += "        vp.style.webkitTransition = '-webkit-transform 150ms cubic-bezier(0.25, 1, 0.5, 1)';\n";
-    html += "        vp.style.webkitTransform = 'translate3d(0, 0, 0)';\n";
-    html += "        if (window.navigator && window.navigator.cascades) window.navigator.cascades.postMessage('prevChapter');\n";
-    html += "      }, 120);\n";
+    html += "      curPage--;\n";
+    html += "      alignPagedViewport(vp, (curPage - 1) * w);\n";
+    html += "      updatePageInfo();\n";
+    html += "    } else if (window.navigator && window.navigator.cascades) {\n";
+    html += "      window.navigator.cascades.postMessage('prevChapter');\n";
     html += "    }\n";
     html += "  }\n";
     html += "};\n";
@@ -2036,13 +2338,12 @@ QString BookManager::currentContent() const
     html += "  }";
     html += "  var w = window.innerWidth || document.documentElement.clientWidth || (vp ? vp.clientWidth : 0) || screenW;";
     html += "  if (w <= 0) w = (screenW > 0 ? screenW : 720);";
-    html += "  totalPages = Math.max(1, Math.round(vp.scrollWidth / w));";
+    html += "  totalPages = Math.max(1, Math.ceil((vp.scrollWidth - 2) / w));";
     html += "  curPage = Math.max(1, p);";
     html += "  if (totalPages > 1 && curPage > totalPages) curPage = totalPages;";
     html += "  vp.style.webkitTransition = 'none';";
-    html += "  vp.style.webkitTransform = 'translate3d(0, 0, 0)';";
     html += "  vp.style.opacity = '1.0';";
-    html += "  vp.scrollLeft = (curPage - 1) * w;";
+    html += "  alignPagedViewport(vp, (curPage - 1) * w);";
     html += "  if (window.navigator && window.navigator.cascades) {";
     html += "    window.navigator.cascades.postMessage('pageInfo:' + curPage + ':' + totalPages + ':0');";
     html += "  }";
@@ -2107,21 +2408,30 @@ QString BookManager::currentContent() const
 
     // Selection reporting & Floating Bubble positioning
     html += "function updateSelectionBubble() {";
+    html += "  lockPagedViewport();";
     html += "  var bubble = document.getElementById('libris-selection-bubble');";
     html += "  if (!bubble) return;";
+    html += "  if (window.__librisSelTouchActive || window.__librisSelScrollSuppressed) {";
+    html += "    bubble.style.opacity = '0'; bubble.style.webkitTransform = 'scale(0.94)';";
+    html += "    bubble.style.display = 'none';";
+    html += "    return;";
+    html += "  }";
     html += "  var sel = window.getSelection ? window.getSelection() : null;";
     html += "  if (!sel || sel.isCollapsed || sel.rangeCount === 0) {";
+    html += "    bubble.style.opacity = '0'; bubble.style.webkitTransform = 'scale(0.94)';";
     html += "    bubble.style.display = 'none';";
     html += "    return;";
     html += "  }";
     html += "  var text = sel.toString().trim();";
     html += "  if (!text || text.length === 0) {";
+    html += "    bubble.style.opacity = '0'; bubble.style.webkitTransform = 'scale(0.94)';";
     html += "    bubble.style.display = 'none';";
     html += "    return;";
     html += "  }";
     html += "  var range = sel.getRangeAt(0);";
     html += "  var rect = range.getBoundingClientRect();";
     html += "  if (!rect || (rect.width === 0 && rect.height === 0)) {";
+    html += "    bubble.style.opacity = '0'; bubble.style.webkitTransform = 'scale(0.94)';";
     html += "    bubble.style.display = 'none';";
     html += "    return;";
     html += "  }";
@@ -2141,12 +2451,14 @@ QString BookManager::currentContent() const
     html += "  }";
     html += "  bubble.style.left = Math.round(posX) + 'px';";
     html += "  bubble.style.top = Math.round(posY) + 'px';";
+    html += "  bubble.style.opacity = '1';";
+    html += "  bubble.style.webkitTransform = 'scale(1)';";
     html += "};";
 
     html += "function clearSelectionAndBubble() {";
     html += "  if (window.getSelection) window.getSelection().removeAllRanges();";
     html += "  var b = document.getElementById('libris-selection-bubble');";
-    html += "  if (b) b.style.display = 'none';";
+    html += "  if (b) { b.style.opacity = '0'; b.style.webkitTransform = 'scale(0.94)'; b.style.display = 'none'; }";
     html += "  if (window.navigator && window.navigator.cascades) {";
     html += "    window.navigator.cascades.postMessage('textSelected:');";
     html += "  }";
@@ -2245,6 +2557,7 @@ QString BookManager::currentContent() const
     html += "};";
 
     html += "function reportSelection() {";
+    html += "  lockPagedViewport();";
     html += "  var sel = window.getSelection ? window.getSelection().toString() : '';";
     html += "  if (sel && sel.trim().length > 0) {";
     html += "    if (window.navigator && window.navigator.cascades) {";
@@ -2257,9 +2570,76 @@ QString BookManager::currentContent() const
     html += "  }";
     html += "  updateSelectionBubble();";
     html += "};";
-    html += "document.addEventListener('selectionchange', function() { setTimeout(reportSelection, 80); }, false);";
-    html += "document.addEventListener('mouseup', function() { reportSelection(); }, false);";
-    html += "document.addEventListener('touchend', function() { reportSelection(); }, false);";
+    html += "window.__librisSelTouchActive = false; window.__librisSelScrollSuppressed = false; var __librisSelTimer = null;";
+    html += "function scheduleReportSelection(delay) { if (__librisSelTimer) clearTimeout(__librisSelTimer); __librisSelTimer = setTimeout(function() { __librisSelTimer = null; reportSelection(); }, delay); }";
+    html += "document.addEventListener('touchstart', function() { lockPagedViewport(); var s = window.getSelection ? window.getSelection().toString() : ''; if (s && s.trim().length > 0) { window.__librisSelTouchActive = true; updateSelectionBubble(); } }, false);";
+    html += "document.addEventListener('touchmove', function() { lockPagedViewport(); if (!window.__librisSelTouchActive) { var s = window.getSelection ? window.getSelection().toString() : ''; if (s && s.trim().length > 0) { window.__librisSelTouchActive = true; updateSelectionBubble(); } } }, false);";
+    html += "document.addEventListener('touchend', function() { window.__librisSelTouchActive = false; lockPagedViewport(); scheduleReportSelection(110); }, false);";
+    html += "document.addEventListener('touchcancel', function() { window.__librisSelTouchActive = false; lockPagedViewport(); scheduleReportSelection(110); }, false);";
+    html += "document.addEventListener('selectionchange', function() { lockPagedViewport(); if (!window.__librisSelTouchActive && !window.__librisSelScrollSuppressed) scheduleReportSelection(100); }, false);";
+    html += "window.addEventListener('scroll', lockPagedViewport, true);";
+    html += "document.addEventListener('mouseup', function() { window.__librisSelTouchActive = false; scheduleReportSelection(60); }, false);";
+
+    // Shared block-level text matcher so search, TTS follow, and highlights work seamlessly across Bionic <b> nodes and inline tags.
+    html += "var librisBlockTags = { P:1, DIV:1, LI:1, BLOCKQUOTE:1, H1:1, H2:1, H3:1, H4:1, H5:1, H6:1, TD:1, TH:1, DD:1, DT:1, PRE:1, FIGCAPTION:1, SECTION:1, ARTICLE:1 };\n";
+    html += "function librisCollectBlocks(root, skipMarkClass) {\n";
+    html += "  var blocks = []; var curBlock = null; var curItem = null;\n";
+    html += "  var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);\n";
+    html += "  var n;\n";
+    html += "  while ((n = walker.nextNode())) {\n";
+    html += "    var blocked = false; var blk = root; var p = n.parentNode;\n";
+    html += "    while (p && p !== root) {\n";
+    html += "      var nn = p.nodeName;\n";
+    html += "      if (nn === 'SCRIPT' || nn === 'STYLE' || p.id === 'libris-selection-bubble' ||\n";
+    html += "          (skipMarkClass === '*' && nn === 'MARK') ||\n";
+    html += "          (skipMarkClass && skipMarkClass !== '*' && nn === 'MARK' && p.className && p.className.indexOf(skipMarkClass) !== -1)) {\n";
+    html += "        blocked = true; break;\n";
+    html += "      }\n";
+    html += "      if (blk === root && librisBlockTags[nn]) blk = p;\n";
+    html += "      p = p.parentNode;\n";
+    html += "    }\n";
+    html += "    if (blocked || !n.nodeValue) continue;\n";
+    html += "    if (blk !== curBlock) {\n";
+    html += "      curBlock = blk;\n";
+    html += "      curItem = { text: '', segs: [] };\n";
+    html += "      blocks.push(curItem);\n";
+    html += "    }\n";
+    html += "    var sPos = curItem.text.length;\n";
+    html += "    curItem.text += n.nodeValue;\n";
+    html += "    curItem.segs.push({ node: n, start: sPos, end: curItem.text.length });\n";
+    html += "  }\n";
+    html += "  return blocks;\n";
+    html += "};\n";
+    html += "function librisWrapBlockMatches(block, matches, makeMarkFn) {\n";
+    html += "  if (!matches || matches.length === 0) return null;\n";
+    html += "  var firstMark = null;\n";
+    html += "  for (var si = 0; si < block.segs.length; si++) {\n";
+    html += "    var seg = block.segs[si];\n";
+    html += "    var parent = seg.node.parentNode; if (!parent) continue;\n";
+    html += "    var nodeVal = seg.node.nodeValue; var pos = 0; var frag = null;\n";
+    html += "    for (var mi = 0; mi < matches.length; mi++) {\n";
+    html += "      var m = matches[mi];\n";
+    html += "      if (m.end <= seg.start) break;\n";
+    html += "      if (m.start >= seg.end) continue;\n";
+    html += "      var localStart = Math.max(m.start, seg.start) - seg.start;\n";
+    html += "      var localEnd = Math.min(m.end, seg.end) - seg.start;\n";
+    html += "      if (localEnd <= localStart) continue;\n";
+    html += "      if (!frag) frag = document.createDocumentFragment();\n";
+    html += "      if (localStart > pos) frag.appendChild(document.createTextNode(nodeVal.substring(pos, localStart)));\n";
+    html += "      var mk = makeMarkFn(m, m.partCount || 0);\n";
+    html += "      m.partCount = (m.partCount || 0) + 1;\n";
+    html += "      mk.appendChild(document.createTextNode(nodeVal.substring(localStart, localEnd)));\n";
+    html += "      frag.appendChild(mk);\n";
+    html += "      if (!firstMark) firstMark = mk;\n";
+    html += "      pos = localEnd;\n";
+    html += "    }\n";
+    html += "    if (frag) {\n";
+    html += "      if (pos < nodeVal.length) frag.appendChild(document.createTextNode(nodeVal.substring(pos)));\n";
+    html += "      parent.replaceChild(frag, seg.node);\n";
+    html += "    }\n";
+    html += "  }\n";
+    html += "  return firstMark;\n";
+    html += "};\n";
 
     // In-Page Search support
     html += "var currentMatchIndex = -1; var totalMatches = 0; var searchHighlightTimer = null;";
@@ -2267,8 +2647,8 @@ QString BookManager::currentContent() const
     html += "  if (searchHighlightTimer) { clearTimeout(searchHighlightTimer); searchHighlightTimer = null; }";
     html += "  var marks = document.querySelectorAll('mark.libris-search-match');";
     html += "  for (var i = 0; i < marks.length; i++) {";
-    html += "    var parent = marks[i].parentNode;";
-    html += "    if (parent) { parent.replaceChild(document.createTextNode(marks[i].textContent), marks[i]); parent.normalize(); }";
+    html += "    var m = marks[i]; var parent = m.parentNode;";
+    html += "    if (parent) { while (m.firstChild) parent.insertBefore(m.firstChild, m); parent.removeChild(m); parent.normalize(); }";
     html += "  }";
     html += "  currentMatchIndex = -1; totalMatches = 0;";
     html += "  if (window.navigator && window.navigator.cascades) window.navigator.cascades.postMessage('searchStats:0:0');";
@@ -2278,31 +2658,20 @@ QString BookManager::currentContent() const
     html += "  clearInPageSearch();";
     html += "  if (!term || term.trim() === '') return;";
     html += "  var vp = document.getElementById('reader-viewport') || document.body;";
-    html += "  var walker = document.createTreeWalker(vp, NodeFilter.SHOW_TEXT, null, false);";
-    html += "  var nodesToReplace = [];";
     html += "  var escaped = term.replace(/[-[\\]{}()*+?.,\\\\^$|#\\s]/g, '\\\\$&');";
     html += "  var regex = new RegExp(escaped, 'gi');";
-    html += "  while (walker.nextNode()) {";
-    html += "    var node = walker.currentNode;";
-    html += "    if (node.parentNode && node.parentNode.nodeName !== 'SCRIPT' && node.parentNode.nodeName !== 'STYLE' && node.parentNode.nodeName !== 'MARK') {";
-    html += "      if (regex.test(node.nodeValue)) nodesToReplace.push(node);";
+    html += "  var blocks = librisCollectBlocks(vp, 'libris-search-match');";
+    html += "  for (var bi = 0; bi < blocks.length; bi++) {";
+    html += "    var blk = blocks[bi]; var matches = []; var match; regex.lastIndex = 0;";
+    html += "    while ((match = regex.exec(blk.text)) !== null) {";
+    html += "      if (match[0].length === 0) { regex.lastIndex++; continue; }";
+    html += "      matches.push({ start: match.index, end: regex.lastIndex, idx: totalMatches++ });";
     html += "    }";
-    html += "  }";
-    html += "  for (var i = 0; i < nodesToReplace.length; i++) {";
-    html += "    var textNode = nodesToReplace[i];";
-    html += "    var val = textNode.nodeValue;";
-    html += "    var match; var lastIndex = 0; var frag = document.createDocumentFragment();";
-    html += "    regex.lastIndex = 0;";
-    html += "    while ((match = regex.exec(val)) !== null) {";
-    html += "      if (match.index > lastIndex) frag.appendChild(document.createTextNode(val.substring(lastIndex, match.index)));";
+    html += "    librisWrapBlockMatches(blk, matches, function(m, partIdx) {";
     html += "      var mark = document.createElement('mark');";
-    html += "      mark.className = 'libris-search-match';";
-    html += "      mark.appendChild(document.createTextNode(match[0]));";
-    html += "      frag.appendChild(mark);";
-    html += "      lastIndex = regex.lastIndex; totalMatches++;";
-    html += "    }";
-    html += "    if (lastIndex < val.length) frag.appendChild(document.createTextNode(val.substring(lastIndex)));";
-    html += "    if (textNode.parentNode) textNode.parentNode.replaceChild(frag, textNode);";
+    html += "      mark.className = partIdx === 0 ? 'libris-search-match' : 'libris-search-match libris-search-match-part';";
+    html += "      return mark;";
+    html += "    });";
     html += "  }";
     html += "  if (totalMatches > 0) { currentMatchIndex = 0; highlightCurrentMatch(autoDismiss); }";
     html += "  else { if (window.navigator && window.navigator.cascades) window.navigator.cascades.postMessage('searchStats:0:0'); }";
@@ -2310,8 +2679,9 @@ QString BookManager::currentContent() const
 
     html += "function highlightCurrentMatch(autoDismiss) {";
     html += "  if (searchHighlightTimer) { clearTimeout(searchHighlightTimer); searchHighlightTimer = null; }";
-    html += "  var marks = document.querySelectorAll('mark.libris-search-match');";
-    html += "  for (var i = 0; i < marks.length; i++) marks[i].classList.remove('libris-search-current');";
+    html += "  var allMarks = document.querySelectorAll('mark.libris-search-match');";
+    html += "  for (var i = 0; i < allMarks.length; i++) allMarks[i].classList.remove('libris-search-current');";
+    html += "  var marks = document.querySelectorAll('mark.libris-search-match:not(.libris-search-match-part)');";
     html += "  if (currentMatchIndex >= 0 && currentMatchIndex < marks.length) {";
     html += "    var el = marks[currentMatchIndex];";
     html += "    el.classList.add('libris-search-current');";
@@ -2372,25 +2742,21 @@ QString BookManager::currentContent() const
     html += "  if (searchStr.length > 35) {\n";
     html += "    searchStr = searchStr.substring(0, 35).trim();\n";
     html += "  }\n";
-    html += "  var walker = document.createTreeWalker(vp, NodeFilter.SHOW_TEXT, null, false);\n";
-    html += "  var textNode;\n";
-    html += "  while ((textNode = walker.nextNode())) {\n";
-    html += "    var parent = textNode.parentNode;\n";
-    html += "    if (parent && (parent.nodeName === 'SCRIPT' || parent.nodeName === 'STYLE' || parent.id === 'libris-selection-bubble')) continue;\n";
-    html += "    var val = textNode.nodeValue;\n";
-    html += "    var idx = val.indexOf(searchStr);\n";
+    html += "  var blocks = librisCollectBlocks(vp, 'libris-tts-active');\n";
+    html += "  for (var bi = 0; bi < blocks.length; bi++) {\n";
+    html += "    var blk = blocks[bi];\n";
+    html += "    var idx = blk.text.indexOf(searchStr);\n";
     html += "    if (idx === -1 && searchStr.length > 18) {\n";
-    html += "      idx = val.indexOf(searchStr.substring(0, 18));\n";
+    html += "      idx = blk.text.indexOf(searchStr.substring(0, 18));\n";
     html += "    }\n";
     html += "    if (idx !== -1) {\n";
-    html += "      try {\n";
-    html += "        var matchLen = Math.min(val.length - idx, trimmed.length);\n";
-    html += "        var range = document.createRange();\n";
-    html += "        range.setStart(textNode, idx);\n";
-    html += "        range.setEnd(textNode, idx + matchLen);\n";
-    html += "        var mark = document.createElement('mark');\n";
-    html += "        mark.className = 'libris-tts-active';\n";
-    html += "        range.surroundContents(mark);\n";
+    html += "      var matchLen = Math.min(blk.text.length - idx, trimmed.length);\n";
+    html += "      var mark = librisWrapBlockMatches(blk, [{ start: idx, end: idx + matchLen }], function() {\n";
+    html += "        var m = document.createElement('mark');\n";
+    html += "        m.className = 'libris-tts-active';\n";
+    html += "        return m;\n";
+    html += "      });\n";
+    html += "      if (mark) {\n";
     html += "        if (readingMode === 'paged') {\n";
     html += "          var w = window.innerWidth || document.documentElement.clientWidth || screenW || 720;\n";
     html += "          var offsetLeft = 0;\n";
@@ -2406,7 +2772,7 @@ QString BookManager::currentContent() const
     html += "        } else {\n";
     html += "          mark.scrollIntoView({ behavior: 'smooth', block: 'center' });\n";
     html += "        }\n";
-    html += "      } catch(err) {}\n";
+    html += "      }\n";
     html += "      break;\n";
     html += "    }\n";
     html += "  }\n";
@@ -2415,6 +2781,7 @@ QString BookManager::currentContent() const
     // Robust touch & tap handler for reading (Tapping center/screen toggles menu; horizontal swipe turns pages)
     html += "var startX = 0, startY = 0, touchStartTime = 0;\n";
     html += "var isDraggingPage = false;\n";
+    html += "var __librisSelAtStart = false;\n";
     html += "var lastToggleTime = 0;\n";
     html += "function requestToggleChrome() {\n";
     html += "  var now = Date.now();\n";
@@ -2424,16 +2791,71 @@ QString BookManager::currentContent() const
     html += "    window.navigator.cascades.postMessage('toggleChrome');\n";
     html += "  }\n";
     html += "};\n";
+    html += "function librisClassifyTapZone(curX, curY, w, h) {\n";
+    html += "  if (window.tapToTurnEnabled === false) return 'menu';\n";
+    html += "  var nx = (w > 0) ? (curX / w) : 0.5;\n";
+    html += "  var ny = (h > 0) ? (curY / h) : 0.5;\n";
+    html += "  var m = window.tapZoneMode || 'sides';\n";
+    html += "  var act = 'menu';\n";
+    html += "  if (m === 'l_bottom') {\n";
+    html += "    if (ny > 0.78 && nx >= 0.30 && nx <= 0.70) act = 'menu';\n";
+    html += "    else if (nx < 0.33) act = 'prev';\n";
+    html += "    else act = 'next';\n";
+    html += "  } else if (m === 'r_bottom') {\n";
+    html += "    if (ny > 0.78 && nx >= 0.30 && nx <= 0.70) act = 'menu';\n";
+    html += "    else if (nx > 0.67) act = 'prev';\n";
+    html += "    else act = 'next';\n";
+    html += "  } else if (m === 'top_bottom') {\n";
+    html += "    if (ny < 0.33) act = 'prev';\n";
+    html += "    else if (ny > 0.67) act = 'next';\n";
+    html += "    else act = 'menu';\n";
+    html += "  } else {\n";
+    html += "    if (nx < 0.30) act = 'prev';\n";
+    html += "    else if (nx > 0.70) act = 'next';\n";
+    html += "    else act = 'menu';\n";
+    html += "  }\n";
+    html += "  if (isMangaRtl && m !== 'top_bottom') {\n";
+    html += "    if (act === 'prev') return 'next';\n";
+    html += "    if (act === 'next') return 'prev';\n";
+    html += "  }\n";
+    html += "  return act;\n";
+    html += "};\n";
     html += "window.addEventListener('touchstart', function(e) {\n";
     html += "  if (e.touches.length === 1) {\n";
     html += "    startX = e.touches[0].clientX;\n";
     html += "    startY = e.touches[0].clientY;\n";
     html += "    touchStartTime = Date.now();\n";
     html += "    isDraggingPage = false;\n";
+    html += "    var s0 = window.getSelection ? window.getSelection().toString().trim() : '';\n";
+    html += "    __librisSelAtStart = (s0.length > 0);\n";
     html += "    cancelPageAnimation();\n";
     html += "  }\n";
     html += "}, false);\n";
     html += "window.addEventListener('touchmove', function(e) {\n";
+    html += "  if (e.touches.length === 1) {\n";
+    html += "    var liveSel = window.getSelection ? window.getSelection().toString().trim() : '';\n";
+    html += "    if (__librisSelAtStart || window.__librisSelTouchActive || liveSel.length > 0) {\n";
+    html += "      var curY = e.touches[0].clientY;\n";
+    html += "      var h = window.innerHeight || document.documentElement.clientHeight || 720;\n";
+    html += "      var edgeH = Math.max(54, Math.round(h * 0.11));\n";
+    html += "      var nowMs = Date.now();\n";
+    html += "      var canTurn = (!window.__librisEdgeTurnTime || (nowMs - window.__librisEdgeTurnTime > 700));\n";
+    html += "      var dragUpTop = (curY <= edgeH && curY < startY - 10);\n";
+    html += "      var dragDownBot = (curY >= h - edgeH && curY > startY + 10);\n";
+    html += "      if (canTurn && (dragUpTop || dragDownBot)) {\n";
+    html += "        window.__librisEdgeTurnTime = nowMs;\n";
+    html += "        startY = curY;\n";
+    html += "        if (readingMode === 'paged') {\n";
+    html += "          animatePageTurn(dragUpTop ? (isMangaRtl ? 'next' : 'prev') : (isMangaRtl ? 'prev' : 'next'));\n";
+    html += "        } else {\n";
+    html += "          if (dragUpTop) pageUp(); else pageDown();\n";
+    html += "        }\n";
+    html += "      }\n";
+    html += "      isDraggingPage = false;\n";
+    html += "      lockPagedViewport();\n";
+    html += "      return;\n";
+    html += "    }\n";
+    html += "  }\n";
     html += "  if (e.touches.length === 1 && readingMode === 'paged') {\n";
     html += "    var dx = e.touches[0].clientX - startX;\n";
     html += "    var dy = e.touches[0].clientY - startY;\n";
@@ -2466,18 +2888,45 @@ QString BookManager::currentContent() const
     html += "}, false);\n";
     html += "window.addEventListener('touchend', function(e) {\n";
     html += "  if (e.changedTouches.length === 1) {\n";
-    html += "    var tgt = e.target;\n";
-    html += "    while (tgt && tgt !== document.body) {\n";
-    html += "      if (tgt.id === 'libris-selection-bubble' || (tgt.tagName && tgt.tagName.toUpperCase() === 'A') || (tgt.className && typeof tgt.className === 'string' && tgt.className.indexOf('libris-highlight') !== -1)) {\n";
-    html += "        return;\n";
-    html += "      }\n";
-    html += "      tgt = tgt.parentNode;\n";
-    html += "    }\n";
     html += "    var dx = e.changedTouches[0].clientX - startX;\n";
     html += "    var dy = e.changedTouches[0].clientY - startY;\n";
     html += "    var dt = Date.now() - touchStartTime;\n";
+    html += "    var curX = e.changedTouches[0].clientX;\n";
+    html += "    var curY = e.changedTouches[0].clientY;\n";
+    html += "    var isTap = (!isDraggingPage && Math.abs(dx) < 18 && Math.abs(dy) < 22 && dt < 450);\n";
+    html += "    var hitBubble = false;\n";
+    html += "    var hitInteractive = false;\n";
+    html += "    var tgt = e.target;\n";
+    html += "    while (tgt && tgt !== document.body) {\n";
+    html += "      if (tgt.id === 'libris-selection-bubble') {\n";
+    html += "        hitBubble = true;\n";
+    html += "        break;\n";
+    html += "      }\n";
+    html += "      if ((tgt.tagName && tgt.tagName.toUpperCase() === 'A') ||\n";
+    html += "          (tgt.tagName && tgt.tagName.toUpperCase() === 'SUP' && tgt.querySelector && tgt.querySelector('a')) ||\n";
+    html += "          (tgt.hasAttribute && tgt.hasAttribute('data-hl-id')) ||\n";
+    html += "          (tgt.className && typeof tgt.className === 'string' && tgt.className.indexOf('libris-highlight') !== -1)) {\n";
+    html += "        hitInteractive = true;\n";
+    html += "      }\n";
+    html += "      tgt = tgt.parentNode;\n";
+    html += "    }\n";
+    html += "    if (hitBubble) {\n";
+    html += "      return;\n";
+    html += "    }\n";
+    html += "    if (isTap && !hitInteractive) {\n";
+    html += "      var interEls = document.querySelectorAll('a[href], mark.libris-highlight');\n";
+    html += "      for (var ii = 0; ii < interEls.length; ii++) {\n";
+    html += "        var r = interEls[ii].getBoundingClientRect();\n";
+    html += "        if (!r || (r.width === 0 && r.height === 0)) continue;\n";
+    html += "        if (curX >= r.left - 14 && curX <= r.right + 14 && curY >= r.top - 14 && curY <= r.bottom + 14) {\n";
+    html += "          hitInteractive = true;\n";
+    html += "          break;\n";
+    html += "        }\n";
+    html += "      }\n";
+    html += "    }\n";
     html += "    var activeSel = window.getSelection ? window.getSelection().toString().trim() : '';\n";
-    html += "    if (activeSel.length > 0) {\n";
+    html += "    if (__librisSelAtStart || activeSel.length > 0) {\n";
+    html += "      __librisSelAtStart = false;\n";
     html += "      if (isDraggingPage) {\n";
     html += "        var vp = document.getElementById('reader-viewport');\n";
     html += "        if (vp) {\n";
@@ -2493,13 +2942,6 @@ QString BookManager::currentContent() const
     html += "    var w = window.innerWidth || document.documentElement.clientWidth || (vp ? vp.clientWidth : 0) || screenW;\n";
     html += "    if (w <= 0) w = 720;\n";
     html += "    var h = window.innerHeight || document.documentElement.clientHeight || 720;\n";
-    html += "    var curX = e.changedTouches[0].clientX;\n";
-    html += "    var curY = e.changedTouches[0].clientY;\n";
-    html += "    var isTap = (!isDraggingPage && Math.abs(dx) < 18 && Math.abs(dy) < 22 && dt < 450);\n";
-    html += "    if (isTap && window.isChromeVisible) {\n";
-    html += "      requestToggleChrome();\n";
-    html += "      return;\n";
-    html += "    }\n";
     html += "    if (readingMode === 'scroll') {\n";
     html += "      if (Math.abs(dy) > 35) {\n";
     html += "        if (vp) {\n";
@@ -2510,8 +2952,11 @@ QString BookManager::currentContent() const
     html += "            if (window.navigator && window.navigator.cascades) window.navigator.cascades.postMessage('prevChapter');\n";
     html += "          }\n";
     html += "        }\n";
-    html += "      } else if (isTap) {\n";
-    html += "        requestToggleChrome();\n";
+    html += "      } else if (isTap && !hitInteractive) {\n";
+    html += "        var zoneS = librisClassifyTapZone(curX, curY, w, h);\n";
+    html += "        if (zoneS === 'prev') { pageUp(); }\n";
+    html += "        else if (zoneS === 'next') { pageDown(); }\n";
+    html += "        else { requestToggleChrome(); }\n";
     html += "      }\n";
     html += "    } else {\n"; // Paged Mode
     html += "      if (isDraggingPage) {\n";
@@ -2580,11 +3025,10 @@ QString BookManager::currentContent() const
     html += "        } else {\n";
     html += "          animatePageTurn(dx < 0 ? 'next' : 'prev');\n";
     html += "        }\n";
-    html += "      } else if (isTap) {\n";
-    html += "        if (curX < w * 0.25 && curY > h * 0.15 && curY < h * 0.85) {\n";
-    html += "          animatePageTurn(isMangaRtl ? 'next' : 'prev');\n";
-    html += "        } else if (curX > w * 0.75 && curY > h * 0.15 && curY < h * 0.85) {\n";
-    html += "          animatePageTurn(isMangaRtl ? 'prev' : 'next');\n";
+    html += "      } else if (isTap && !hitInteractive) {\n";
+    html += "        var zoneP = librisClassifyTapZone(curX, curY, w, h);\n";
+    html += "        if (zoneP === 'prev' || zoneP === 'next') {\n";
+    html += "          animatePageTurn(zoneP);\n";
     html += "        } else {\n";
     html += "          requestToggleChrome();\n";
     html += "        }\n";
@@ -2598,43 +3042,26 @@ QString BookManager::currentContent() const
     html += "function highlightTextInContainer(root, term, id, color, note) {\n";
     html += "  if (!term || term.trim() === '') return;\n";
     html += "  var cleanTerm = term.trim();\n";
-    html += "  var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);\n";
-    html += "  var nodesToReplace = [];\n";
-    html += "  while (walker.nextNode()) {\n";
-    html += "    var node = walker.currentNode;\n";
-    html += "    if (node.parentNode && node.parentNode.nodeName !== 'SCRIPT' && node.parentNode.nodeName !== 'STYLE' && node.parentNode.nodeName !== 'MARK') {\n";
-    html += "      var idx = node.nodeValue.indexOf(cleanTerm);\n";
-    html += "      if (idx !== -1) {\n";
-    html += "        nodesToReplace.push({ node: node, idx: idx, len: cleanTerm.length });\n";
-    html += "      }\n";
+    html += "  var blocks = librisCollectBlocks(root, '*');\n";
+    html += "  for (var bi = 0; bi < blocks.length; bi++) {\n";
+    html += "    var blk = blocks[bi];\n";
+    html += "    var idx = blk.text.indexOf(cleanTerm);\n";
+    html += "    if (idx !== -1) {\n";
+    html += "      librisWrapBlockMatches(blk, [{ start: idx, end: idx + cleanTerm.length }], function() {\n";
+    html += "        var mark = document.createElement('mark');\n";
+    html += "        mark.className = 'libris-highlight libris-hl-' + (color || 'yellow');\n";
+    html += "        mark.setAttribute('data-hl-id', id);\n";
+    html += "        if (note) mark.setAttribute('data-hl-note', note);\n";
+    html += "        mark.onclick = function(e) {\n";
+    html += "          e.stopPropagation();\n";
+    html += "          var hid = this.getAttribute('data-hl-id');\n";
+    html += "          if (window.navigator && window.navigator.cascades) {\n";
+    html += "            window.navigator.cascades.postMessage('clickedHighlight:' + hid);\n";
+    html += "          }\n";
+    html += "        };\n";
+    html += "        return mark;\n";
+    html += "      });\n";
     html += "    }\n";
-    html += "  }\n";
-    html += "  for (var i = nodesToReplace.length - 1; i >= 0; i--) {\n";
-    html += "    var item = nodesToReplace[i];\n";
-    html += "    var node = item.node; var idx = item.idx; var len = item.len;\n";
-    html += "    var parent = node.parentNode;\n";
-    html += "    if (!parent) continue;\n";
-    html += "    var text = node.nodeValue;\n";
-    html += "    var before = text.substring(0, idx);\n";
-    html += "    var match = text.substring(idx, idx + len);\n";
-    html += "    var after = text.substring(idx + len);\n";
-    html += "    var mark = document.createElement('mark');\n";
-    html += "    mark.className = 'libris-highlight libris-hl-' + (color || 'yellow');\n";
-    html += "    mark.setAttribute('data-hl-id', id);\n";
-    html += "    if (note) mark.setAttribute('data-hl-note', note);\n";
-    html += "    mark.textContent = match;\n";
-    html += "    mark.onclick = function(e) {\n";
-    html += "      e.stopPropagation();\n";
-    html += "      var hid = this.getAttribute('data-hl-id');\n";
-    html += "      if (window.navigator && window.navigator.cascades) {\n";
-    html += "        window.navigator.cascades.postMessage('clickedHighlight:' + hid);\n";
-    html += "      }\n";
-    html += "    };\n";
-    html += "    var fragment = document.createDocumentFragment();\n";
-    html += "    if (before) fragment.appendChild(document.createTextNode(before));\n";
-    html += "    fragment.appendChild(mark);\n";
-    html += "    if (after) fragment.appendChild(document.createTextNode(after));\n";
-    html += "    parent.replaceChild(fragment, node);\n";
     html += "  }\n";
     html += "};\n";
 
@@ -2660,16 +3087,26 @@ QString BookManager::currentContent() const
     html += "function scrollToHighlight(id) {\n";
     html += "  var el = document.querySelector('mark[data-hl-id=\"' + id + '\"]');\n";
     html += "  if (el) {\n";
+    html += "    window.__librisHighlightJumped = true;\n";
     html += "    var vp = document.getElementById('reader-viewport');\n";
     html += "    if (readingMode === 'paged') {\n";
     html += "      var rect = el.getBoundingClientRect();\n";
-    html += "      var w = window.innerWidth || document.documentElement.clientWidth || screenW;\n";
-    html += "      if (w > 0 && rect) {\n";
-    html += "        var pageIdx = Math.floor((el.offsetLeft || rect.left) / w);\n";
-    html += "        if (pageIdx >= 0) goToPage(pageIdx + 1);\n";
+    html += "      var w = window.innerWidth || document.documentElement.clientWidth || (vp ? vp.clientWidth : 0) || screenW;\n";
+    html += "      if (w <= 0) w = 720;\n";
+    html += "      var absX = (vp ? vp.scrollLeft : 0) + (rect ? rect.left : 0);\n";
+    html += "      if (absX <= 0 && el.offsetLeft > 0) {\n";
+    html += "        var cur = el; absX = 0;\n";
+    html += "        while (cur && cur !== vp) { absX += cur.offsetLeft; cur = cur.offsetParent; }\n";
     html += "      }\n";
+    html += "      var pageIdx = Math.max(0, Math.floor(absX / w));\n";
+    html += "      goToPage(pageIdx + 1);\n";
+    html += "    } else if (vp) {\n";
+    html += "      var r = el.getBoundingClientRect();\n";
+    html += "      var vr = vp.getBoundingClientRect();\n";
+    html += "      vp.scrollTop = Math.max(0, vp.scrollTop + (r.top - vr.top) - Math.round((vp.clientHeight || 400) * 0.35));\n";
+    html += "      if (typeof updatePageInfo === 'function') updatePageInfo();\n";
     html += "    } else {\n";
-    html += "      el.scrollIntoView({ behavior: 'smooth', block: 'center' });\n";
+    html += "      try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch(e) { el.scrollIntoView(true); }\n";
     html += "    }\n";
     html += "    el.style.outline = '2px solid #00A8DF';\n";
     html += "    setTimeout(function() { el.style.outline = 'none'; }, 2000);\n";
@@ -2797,46 +3234,53 @@ QString BookManager::currentContent() const
     html += "  window.__librisEventsInited = true;";
     html += "  var _scrollThrottler = null;";
     html += "  if (vp) vp.addEventListener('scroll', function() {";
-    html += "    if (!_scrollThrottler) {";
-    html += "      _scrollThrottler = setTimeout(function() {";
-    html += "        _scrollThrottler = null;";
-    html += "        updatePageInfo();";
-    html += "        updateSelectionBubble();";
-    html += "      }, 150);";
-    html += "    }";
+    html += "    if (!window.__librisSelScrollSuppressed) { window.__librisSelScrollSuppressed = true; updateSelectionBubble(); }";
+    html += "    if (_scrollThrottler) clearTimeout(_scrollThrottler);";
+    html += "    _scrollThrottler = setTimeout(function() {";
+    html += "      _scrollThrottler = null;";
+    html += "      window.__librisSelScrollSuppressed = false;";
+    html += "      updatePageInfo();";
+    html += "      updateSelectionBubble();";
+    html += "    }, 150);";
     html += "  }, false);";
     html += "  initSelectionBubble();";
     html += "  restoreChapterHighlights();";
     html += "  initLinksAndFootnotes();";
     html += "  updatePageInfo();";
-    html += "  if (readingMode === 'paged') {";
-    html += "    if (typeof savedTargetPage !== 'undefined' && savedTargetPage > 1) {";
-    html += "      goToPage(savedTargetPage);";
-    html += "      setTimeout(function() { goToPage(savedTargetPage); }, 80);";
-    html += "      setTimeout(function() { goToPage(savedTargetPage); }, 250);";
-    html += "    } else if (typeof savedTargetScroll !== 'undefined' && savedTargetScroll > 0) {";
-    html += "      var h = window.innerHeight || (vp ? vp.clientHeight : 0) || 720;";
-    html += "      var maxScr = Math.max(1, (vp ? vp.scrollHeight : 0) - h);";
-    html += "      var totP = Math.max(1, Math.ceil((vp ? vp.scrollHeight : 0) / h));";
-    html += "      var calcP = Math.min(totP, Math.max(1, Math.round((savedTargetScroll / maxScr) * (totP - 1)) + 1));";
-    html += "      goToPage(calcP);";
-    html += "      setTimeout(function() { goToPage(calcP); }, 80);";
-    html += "      setTimeout(function() { goToPage(calcP); }, 250);";
-    html += "    }";
-    html += "  } else if (readingMode === 'scroll') {";
-    html += "    if (typeof savedTargetScroll !== 'undefined' && savedTargetScroll > 0) {";
-    html += "      if (vp) vp.scrollTop = savedTargetScroll;";
-    html += "      setTimeout(function() { if (vp) vp.scrollTop = savedTargetScroll; updatePageInfo(); }, 80);";
-    html += "      setTimeout(function() { if (vp) vp.scrollTop = savedTargetScroll; updatePageInfo(); }, 250);";
-    html += "    } else if (typeof savedTargetPage !== 'undefined' && savedTargetPage > 1) {";
-    html += "      var h = (vp ? vp.clientHeight : 0) || window.innerHeight || 720;";
-    html += "      var calcScroll = Math.round((savedTargetPage - 1) * h);";
-    html += "      if (vp) vp.scrollTop = calcScroll;";
-    html += "      setTimeout(function() { if (vp) vp.scrollTop = calcScroll; updatePageInfo(); }, 80);";
-    html += "      setTimeout(function() { if (vp) vp.scrollTop = calcScroll; updatePageInfo(); }, 250);";
+    html += "  if (!window.__librisHighlightJumped) {\n";
+    html += "    if (readingMode === 'paged') {";
+    html += "      if (typeof savedTargetPage !== 'undefined' && savedTargetPage > 1) {";
+    html += "        goToPage(savedTargetPage);";
+    html += "        setTimeout(function() { if (!window.__librisHighlightJumped) goToPage(savedTargetPage); }, 80);";
+    html += "        setTimeout(function() { if (!window.__librisHighlightJumped) goToPage(savedTargetPage); }, 250);";
+    html += "      } else if (typeof savedTargetScroll !== 'undefined' && savedTargetScroll > 0) {";
+    html += "        var h = window.innerHeight || (vp ? vp.clientHeight : 0) || 720;";
+    html += "        var maxScr = Math.max(1, (vp ? vp.scrollHeight : 0) - h);";
+    html += "        var totP = Math.max(1, Math.ceil((vp ? vp.scrollHeight : 0) / h));";
+    html += "        var calcP = Math.min(totP, Math.max(1, Math.round((savedTargetScroll / maxScr) * (totP - 1)) + 1));";
+    html += "        goToPage(calcP);";
+    html += "        setTimeout(function() { if (!window.__librisHighlightJumped) goToPage(calcP); }, 80);";
+    html += "        setTimeout(function() { if (!window.__librisHighlightJumped) goToPage(calcP); }, 250);";
+    html += "      }";
+    html += "    } else if (readingMode === 'scroll') {";
+    html += "      if (typeof savedTargetScroll !== 'undefined' && savedTargetScroll > 0) {";
+    html += "        if (vp) vp.scrollTop = savedTargetScroll;";
+    html += "        setTimeout(function() { if (!window.__librisHighlightJumped) { if (vp) vp.scrollTop = savedTargetScroll; updatePageInfo(); } }, 80);";
+    html += "        setTimeout(function() { if (!window.__librisHighlightJumped) { if (vp) vp.scrollTop = savedTargetScroll; updatePageInfo(); } }, 250);";
+    html += "      } else if (typeof savedTargetPage !== 'undefined' && savedTargetPage > 1) {";
+    html += "        var h = (vp ? vp.clientHeight : 0) || window.innerHeight || 720;";
+    html += "        var calcScroll = Math.round((savedTargetPage - 1) * h);";
+    html += "        if (vp) vp.scrollTop = calcScroll;";
+    html += "        setTimeout(function() { if (!window.__librisHighlightJumped) { if (vp) vp.scrollTop = calcScroll; updatePageInfo(); } }, 80);";
+    html += "        setTimeout(function() { if (!window.__librisHighlightJumped) { if (vp) vp.scrollTop = calcScroll; updatePageInfo(); } }, 250);";
+    html += "      }";
     html += "    }";
     html += "  }";
-    if (!m_pendingScrollAnchor.isEmpty()) {
+    if (!m_pendingHighlightId.isEmpty()) {
+        QString escHl = escapeJsonString(m_pendingHighlightId);
+        html += QString("  setTimeout(function() { scrollToHighlight(\"%1\"); }, 80);\n").arg(escHl);
+        html += QString("  setTimeout(function() { scrollToHighlight(\"%1\"); }, 300);\n").arg(escHl);
+    } else if (!m_pendingScrollAnchor.isEmpty()) {
         QString escAnc = escapeJsonString(m_pendingScrollAnchor);
         html += QString("  setTimeout(function() { scrollToAnchor(\"%1\"); }, 80);\n").arg(escAnc);
         html += QString("  setTimeout(function() { scrollToAnchor(\"%1\"); }, 300);\n").arg(escAnc);
@@ -2997,7 +3441,7 @@ void BookManager::setFontSize(int size)
         m_fontSize = size;
         emit fontSizeChanged();
         emit currentChapterChanged(); // Updates WebView content with new font size!
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -3013,7 +3457,7 @@ void BookManager::setFontFamily(const QString &family)
         emit fontFamilyChanged();
         m_cachedContentHtml.clear();
         emit currentChapterChanged(); // Updates WebView content with new font family!
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -3031,38 +3475,29 @@ void BookManager::setAppTheme(const QString &theme)
 {
     if (theme != m_appTheme && (theme == "dark" || theme == "light")) {
         m_appTheme = theme;
-        if (m_theme != "sepia" && m_theme != m_appTheme) {
-            m_theme = m_appTheme;
-            m_cachedContentHtml.clear();
-            emit themeChanged();
-        }
         applyVisualStyle();
         emit appThemeChanged();
-        saveSettings();
+        if (m_theme != "sepia" && m_theme != m_appTheme) {
+            m_cachedContentHtml.clear();
+            setTheme(m_appTheme);
+        } else {
+            scheduleSaveSettings();
+        }
     }
-}
-
-void BookManager::setOnboardingCompleted(bool completed)
-{
-    if (m_onboardingCompleted != completed) {
-        m_onboardingCompleted = completed;
-        saveSettings();
-        emit onboardingCompletedChanged();
-    }
-}
-
-void BookManager::requestOnboardingGuide()
-{
-    emit openOnboardingGuideRequested();
 }
 
 void BookManager::applyVisualStyle()
 {
     if (bb::cascades::Application::instance() && bb::cascades::Application::instance()->themeSupport()) {
-        // Keep native BlackBerry 10 dark chrome for top TitleBars & bottom ActionBars even in Light Mode
-        bb::cascades::VisualStyle::Type style = bb::cascades::VisualStyle::Dark;
-        bb::cascades::Color primary = bb::cascades::Color::fromARGB(0xFFD4A359);
-        bb::cascades::Color primaryBase = bb::cascades::Color::fromARGB(0xFFA87932);
+        bb::cascades::VisualStyle::Type style = (m_appTheme == "light")
+            ? bb::cascades::VisualStyle::Bright
+            : bb::cascades::VisualStyle::Dark;
+        bb::cascades::Color primary = (m_appTheme == "light")
+            ? bb::cascades::Color::fromARGB(0xFFA87932)
+            : bb::cascades::Color::fromARGB(0xFFD4A359);
+        bb::cascades::Color primaryBase = (m_appTheme == "light")
+            ? bb::cascades::Color::fromARGB(0xFF8A5D16)
+            : bb::cascades::Color::fromARGB(0xFFA87932);
         bb::cascades::Application::instance()->themeSupport()->setVisualStyleAndPrimaryColor(style, primary, primaryBase);
     }
 }
@@ -3073,7 +3508,7 @@ void BookManager::setTheme(const QString &theme)
         m_theme = theme;
         emit themeChanged();
         emit currentChapterChanged(); // Updates WebView content with new background/colors!
-        saveSettings();
+        scheduleSaveSettings();
 
         // Invert PDF colors if switched to/from dark
         if (isPdf() && m_pdfParser) {
@@ -3101,7 +3536,7 @@ void BookManager::setReadingMode(const QString &mode)
         m_cachedContentHtml.clear();
         m_shouldRestorePageOnLoad = true;
         emit readingModeChanged();
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -3127,7 +3562,7 @@ void BookManager::setColumnLayout(const QString &layout)
         m_cachedContentHtml.clear();
         m_shouldRestorePageOnLoad = true;
         emit columnLayoutChanged();
-        saveSettings();
+        scheduleSaveSettings();
         emit currentChapterChanged();
     }
 }
@@ -3152,7 +3587,7 @@ void BookManager::setMangaRtlMode(bool enabled)
     if (m_mangaRtlMode != enabled) {
         m_mangaRtlMode = enabled;
         emit mangaRtlModeChanged();
-        saveSettings();
+        scheduleSaveSettings();
         if (m_currentFormat == "cbz" && !m_currentFilePath.isEmpty()) {
             renderCurrentChapter();
         }
@@ -3162,6 +3597,43 @@ void BookManager::setMangaRtlMode(bool enabled)
 void BookManager::toggleMangaRtlMode()
 {
     setMangaRtlMode(!m_mangaRtlMode);
+}
+
+QString BookManager::tapZoneMode() const
+{
+    return m_tapZoneMode;
+}
+
+void BookManager::setTapZoneMode(const QString &mode)
+{
+    QString norm = LibrisTapZone::normalizeTapZoneMode(mode);
+    if (norm != m_tapZoneMode) {
+        m_tapZoneMode = norm;
+        m_cachedContentHtml.clear();
+        emit tapZoneModeChanged();
+        scheduleSaveSettings();
+    }
+}
+
+bool BookManager::tapToTurnEnabled() const
+{
+    return m_tapToTurnEnabled;
+}
+
+void BookManager::setTapToTurnEnabled(bool enabled)
+{
+    if (m_tapToTurnEnabled != enabled) {
+        m_tapToTurnEnabled = enabled;
+        m_cachedContentHtml.clear();
+        emit tapToTurnEnabledChanged();
+        scheduleSaveSettings();
+    }
+}
+
+QString BookManager::classifyTapZone(double nx, double ny) const
+{
+    bool mangaRtl = (m_currentFormat == "cbz" && m_mangaRtlMode);
+    return LibrisTapZone::classifyTapZone(nx, ny, m_tapZoneMode, mangaRtl, m_tapToTurnEnabled);
 }
 
 void BookManager::renderCurrentChapter()
@@ -3286,13 +3758,15 @@ void BookManager::onProgressSaveTimeout()
     }
 }
 
-void BookManager::loadCurrentChapter()
+void BookManager::loadCurrentChapter(bool deferSave)
 {
     m_cachedContentHtml.clear();
     emit currentChapterChanged();
     emit readingProgressChanged();
     emit bookmarksChanged();
-    saveSettings();
+    if (!deferSave) {
+        saveSettings();
+    }
 
     if (m_tts) {
         m_tts->setBookContext(m_currentBookTitle, m_currentBookAuthor);
@@ -3460,12 +3934,16 @@ void BookManager::nextChapter()
             if (m_currentChapterIndex < m_totalChapters) {
                 bool wasTts = m_tts && m_tts->isActive();
                 m_currentChapterIndex++;
-                m_currentPageInChapter = m_currentChapterIndex;
-                m_totalPagesInChapter = m_totalChapters;
-                refreshPdfPageText(m_currentChapterIndex);
                 if (m_isPdfReflow) {
+                    m_currentPageInChapter = 1;
+                    m_totalPagesInChapter = 1;
+                    m_currentScrollPos = 0;
+                    refreshPdfPageText(m_currentChapterIndex);
                     updatePdfReflowContent();
                 } else {
+                    m_currentPageInChapter = m_currentChapterIndex;
+                    m_totalPagesInChapter = m_totalChapters;
+                    refreshPdfPageText(m_currentChapterIndex);
                     emit currentChapterChanged();
                     emit pdfJumpToPageRequested(m_currentChapterIndex);
                     requestPdfStreamPage(m_currentChapterIndex);
@@ -3507,12 +3985,16 @@ void BookManager::prevChapter()
             if (m_currentChapterIndex > 1) {
                 bool wasTts = m_tts && m_tts->isActive();
                 m_currentChapterIndex--;
-                m_currentPageInChapter = m_currentChapterIndex;
-                m_totalPagesInChapter = m_totalChapters;
-                refreshPdfPageText(m_currentChapterIndex);
                 if (m_isPdfReflow) {
+                    m_currentPageInChapter = 1;
+                    m_totalPagesInChapter = 1;
+                    m_currentScrollPos = 0;
+                    refreshPdfPageText(m_currentChapterIndex);
                     updatePdfReflowContent();
                 } else {
+                    m_currentPageInChapter = m_currentChapterIndex;
+                    m_totalPagesInChapter = m_totalChapters;
+                    refreshPdfPageText(m_currentChapterIndex);
                     emit currentChapterChanged();
                     emit pdfJumpToPageRequested(m_currentChapterIndex);
                     requestPdfStreamPage(m_currentChapterIndex);
@@ -3557,12 +4039,16 @@ void BookManager::goToChapter(int index)
                     stopTts();
                 }
                 m_currentChapterIndex = index;
-                m_currentPageInChapter = index;
-                m_totalPagesInChapter = m_totalChapters;
-                refreshPdfPageText(index);
                 if (m_isPdfReflow) {
+                    m_currentPageInChapter = 1;
+                    m_totalPagesInChapter = 1;
+                    m_currentScrollPos = 0;
+                    refreshPdfPageText(index);
                     updatePdfReflowContent();
                 } else {
+                    m_currentPageInChapter = index;
+                    m_totalPagesInChapter = m_totalChapters;
+                    refreshPdfPageText(index);
                     emit currentChapterChanged();
                     emit pdfJumpToPageRequested(index);
                     requestPdfStreamPage(index);
@@ -3616,7 +4102,7 @@ static bool isGenericChapterTitle(const QString &title)
     QRegExp justNumRe("^#?\\s*([0-9]+|[IVXLCDM]+)\\s*[:.-]?\\s*$", Qt::CaseInsensitive);
     if (justNumRe.exactMatch(t)) return true;
 
-    QRegExp genericRe("^\\s*(Chương|Chapter|Phần|Part|Hồi|Quyển|Tập|Mục|Tiết|Bài|Book|Section)\\s+([0-9]+|[IVXLCDM]+)\\s*[:.-]?\\s*$", Qt::CaseInsensitive);
+    QRegExp genericRe("^\\s*(Chương|Chapter|Phần|Part|Hồi|Quyển|Tập|Mục|Tiết|Bài|Book|Section|Trang|Page)\\s+([0-9]+|[IVXLCDM]+)\\s*[:.-]?\\s*$", Qt::CaseInsensitive);
     if (genericRe.exactMatch(t)) return true;
 
     QRegExp dupRe("^\\s*(?:Chương|Chapter)\\s+([0-9]+|[IVXLCDM]+)\\s*[:\\-–—]\\s*(?:(?:Chương|Chapter)\\s+)?\\1\\s*$", Qt::CaseInsensitive);
@@ -3682,7 +4168,15 @@ static QString combineChapterTitle(const QString &baseTitle, const QString &subT
     return QString("%1: %2").arg(b, s);
 }
 
-void BookManager::updateTocList()
+void BookManager::ensureTocResolved()
+{
+    if (m_currentFormat == "epub" && m_epubParser.hasUnresolvedTitles()) {
+        m_epubParser.resolveFallbackChapterTitles();
+        updateTocList(true);
+    }
+}
+
+void BookManager::updateTocList(bool resolveFallback)
 {
     m_tocList.clear();
 
@@ -3709,7 +4203,7 @@ void BookManager::updateTocList()
                 for (int i = 0; i < chapters.size(); ++i) {
                     QVariantMap item;
                     QString title = chapters[i].title.trimmed();
-                    if (isGenericChapterTitle(title)) {
+                    if (resolveFallback && isGenericChapterTitle(title)) {
                         QString extracted = m_epubParser.extractChapterTitle(i);
                         if (!extracted.isEmpty()) {
                             title = combineChapterTitle(title, extracted, i + 1);
@@ -3729,7 +4223,7 @@ void BookManager::updateTocList()
                     QVariantMap item;
                     QString title = toc[i].title.trimmed();
                     int cIdx = toc[i].chapterIndex;
-                    if (isGenericChapterTitle(title) && cIdx >= 0 && cIdx < chapters.size()) {
+                    if (resolveFallback && isGenericChapterTitle(title) && cIdx >= 0 && cIdx < chapters.size()) {
                         QString chTitle = chapters[cIdx].title.trimmed();
                         if (!isGenericChapterTitle(chTitle)) {
                             title = combineChapterTitle(title, chTitle, cIdx + 1);
@@ -3790,6 +4284,7 @@ void BookManager::updateTocList()
         }
     }
 
+    qDebug() << "[BookManager::updateTocList] isPdf=" << isPdf() << "count=" << m_tocList.size();
     emit tocListChanged();
 }
 
@@ -3803,6 +4298,13 @@ QString BookManager::consumePendingScrollAnchor()
     QString a = m_pendingScrollAnchor;
     m_pendingScrollAnchor.clear();
     return a;
+}
+
+QString BookManager::consumePendingHighlightId()
+{
+    QString h = m_pendingHighlightId;
+    m_pendingHighlightId.clear();
+    return h;
 }
 
 void BookManager::jumpToToc(int chapterIndex, int page, const QString &anchor)
@@ -4388,6 +4890,112 @@ QString BookManager::getPdfPageText(int pageNumber)
     return raw.trimmed();
 }
 
+QStringList BookManager::getPdfPageImages(int pageNumber) const
+{
+    if (!isPdf() || !m_pdfParser) return QStringList();
+    int pg = (pageNumber >= 1) ? pageNumber : m_currentChapterIndex;
+    if (pg < 1) pg = 1;
+    return m_pdfParser->pageIllustrationPaths(pg, m_cacheDir);
+}
+
+QVariantList BookManager::getPdfWordBoxes(int pageNumber)
+{
+    if (!isPdf() || !m_pdfParser) return QVariantList();
+    int pg = (pageNumber >= 1) ? pageNumber : m_currentChapterIndex;
+    if (pg < 1) pg = 1;
+    return m_pdfParser->pageWordBoxes(pg);
+}
+
+int BookManager::findNearestPdfWord(int pageNumber, double nx, double ny)
+{
+    if (!isPdf() || !m_pdfParser) return -1;
+    int pg = (pageNumber >= 1) ? pageNumber : m_currentChapterIndex;
+    if (pg < 1) pg = 1;
+    return m_pdfParser->nearestWordIndex(pg, nx, ny);
+}
+
+QVariantMap BookManager::buildPdfSelection(int pageNumber, int idxA, int idxB)
+{
+    if (!isPdf() || !m_pdfParser) return QVariantMap();
+    int pg = (pageNumber >= 1) ? pageNumber : m_currentChapterIndex;
+    if (pg < 1) pg = 1;
+    return m_pdfParser->buildSelection(pg, idxA, idxB);
+}
+
+double BookManager::coverAspectRatio(const QString &coverPath) const
+{
+    if (coverPath.isEmpty()) return 0.70;
+    QString clean = coverPath;
+    if (clean.startsWith("file://")) clean = clean.mid(7);
+    QImageReader reader(clean);
+    QSize sz = reader.size();
+    if (sz.isValid() && sz.width() > 0 && sz.height() > 0) {
+        double ar = static_cast<double>(sz.width()) / static_cast<double>(sz.height());
+        return qBound(0.65, ar, 0.85);
+    }
+    return 0.70;
+}
+
+void BookManager::runPdfOcrOnPage(int pageNumber, bool force)
+{
+    if (!isPdf() || !m_pdfParser || !m_currentFilePath.endsWith(".pdf", Qt::CaseInsensitive)) {
+        emit pdfOcrCompleted(pageNumber, false, QString());
+        return;
+    }
+    int pg = (pageNumber >= 1) ? pageNumber : m_currentChapterIndex;
+    if (pg < 1) pg = 1;
+    if (!force && m_pdfParser->hasOcrForPage(pg)) {
+        QString cached = getPdfPageText(pg);
+        emit pdfOcrCompleted(pg, !cached.trimmed().isEmpty(), cached);
+        return;
+    }
+    if (!force && m_pdfOcrBusy && m_ocrWorker && m_ocrWorker->matches(m_currentFilePath, pg)) {
+        return;
+    }
+
+    QString snapPath;
+    QString snapPw;
+    int snapRot = 0;
+    if (!m_pdfParser->ocrJobSnapshot(pg, snapPath, snapPw, snapRot)) {
+        emit pdfOcrCompleted(pg, false, QString());
+        return;
+    }
+
+    retireWorkerThread(m_ocrWorker, this, false);
+    m_ocrGeneration++;
+    m_pdfOcrBusy = true;
+    emit pdfOcrBusyChanged();
+
+    m_ocrWorker = new PdfOcrWorker(snapPath, snapPw, pg, snapRot, m_ocrGeneration, this);
+    connect(m_ocrWorker, SIGNAL(ocrFinished(int,int,QString,bool,QString,QVariantList)),
+            this, SLOT(onPdfOcrFinished(int,int,QString,bool,QString,QVariantList)));
+    m_ocrWorker->start();
+}
+
+void BookManager::onPdfOcrFinished(int generation, int pageNumber, const QString &filePath, bool success, const QString &text, const QVariantList &words)
+{
+    if (sender() == m_ocrWorker) {
+        m_ocrWorker->deleteLater();
+        m_ocrWorker = NULL;
+    }
+    if (generation != m_ocrGeneration || filePath != m_currentFilePath) return;
+
+    m_pdfOcrBusy = false;
+    emit pdfOcrBusyChanged();
+
+    if (m_pdfParser && (success || !words.isEmpty())) {
+        m_pdfParser->storeOcrResult(filePath, pageNumber, words, text);
+    }
+    if (success && !text.trimmed().isEmpty()) {
+        m_pdfHasAnyOcr = true;
+        refreshPdfPageText(pageNumber);
+        if (m_isPdfReflow && pageNumber == m_currentChapterIndex) {
+            updatePdfReflowContent();
+        }
+    }
+    emit pdfOcrCompleted(pageNumber, success, text);
+}
+
 void BookManager::setIsPdfReflow(bool reflow)
 {
     if (!isPdf()) return;
@@ -4395,6 +5003,9 @@ void BookManager::setIsPdfReflow(bool reflow)
         m_isPdfReflow = reflow;
         m_cachedContentHtml.clear();
         if (m_isPdfReflow) {
+            m_currentPageInChapter = 1;
+            m_totalPagesInChapter = 1;
+            m_currentScrollPos = 0;
             refreshPdfPageText(m_currentChapterIndex);
             emit isPdfReflowChanged();
             updatePdfReflowContent();
@@ -4433,6 +5044,8 @@ void BookManager::copyText(const QString &text)
 bool BookManager::openBook(const QString &filePath)
 {
     stopTts();
+    m_deferredOpenTimer.stop();
+    m_deferredOpenFilePath.clear();
     m_pendingTtsAfterPdfRender = false;
     m_pendingJumpPageAfterPdfOpen = -1;
     setIsLoadingBook(true);
@@ -4447,7 +5060,6 @@ bool BookManager::openBook(const QString &filePath)
     }
 
     QSettings settings("Libris", "Libris");
-    settings.setValue(QString("opened/%1").arg(filePath), true);
 
     m_currentFilePath = filePath;
     QString ext = fi.suffix().toLower();
@@ -4464,6 +5076,12 @@ bool BookManager::openBook(const QString &filePath)
     m_isPdfReflow = false;
     m_hasPdfText = false;
     m_pdfHasAnyOcr = false;
+    m_ocrGeneration++;
+    retireWorkerThread(m_ocrWorker, this, false);
+    if (m_pdfOcrBusy) {
+        m_pdfOcrBusy = false;
+        emit pdfOcrBusyChanged();
+    }
     m_currentPdfText.clear();
     m_searchResults.clear();
     emit isPdfReflowChanged();
@@ -4532,8 +5150,8 @@ bool BookManager::openBook(const QString &filePath)
         m_shouldRestorePageOnLoad = true;
         emit currentBookChanged();
         updateTocList();
-        loadCurrentChapter();
-        ensureBookInLibrary(filePath);
+        loadCurrentChapter(true);
+        scheduleDeferredBookOpenTasks(filePath);
         return true;
     } else if (ext == "txt" || ext == "md" || ext == "markdown" || ext == "html" || ext == "htm") {
         m_currentFormat = "txt";
@@ -4556,8 +5174,8 @@ bool BookManager::openBook(const QString &filePath)
         m_shouldRestorePageOnLoad = true;
         emit currentBookChanged();
         updateTocList();
-        loadCurrentChapter();
-        ensureBookInLibrary(filePath);
+        loadCurrentChapter(true);
+        scheduleDeferredBookOpenTasks(filePath);
         return true;
     } else if (ext == "fb2") {
         m_currentFormat = "fb2";
@@ -4566,7 +5184,12 @@ bool BookManager::openBook(const QString &filePath)
             setIsLoadingBook(false);
             return false;
         }
-        m_fb2Parser.extractCover(m_cacheDir);
+        QString coverHash = QString(QCryptographicHash::hash(filePath.toUtf8(), QCryptographicHash::Md5).toHex());
+        m_currentCoverPath = findCachedCoverFile(m_cacheDir, coverHash);
+        if (m_currentCoverPath.isEmpty()) {
+            m_fb2Parser.extractCover(m_cacheDir);
+            m_currentCoverPath = m_fb2Parser.coverPath();
+        }
         m_currentBookTitle = m_fb2Parser.title();
         m_currentBookAuthor = m_fb2Parser.author();
         m_currentBookSeries = m_fb2Parser.series();
@@ -4576,7 +5199,6 @@ bool BookManager::openBook(const QString &filePath)
         }
         m_currentBookDescription = m_fb2Parser.description();
         m_currentBookGenre = m_fb2Parser.genre();
-        m_currentCoverPath = m_fb2Parser.coverPath();
         if (!m_currentCoverPath.isEmpty()) {
             updateBookCoverInLibrary(filePath, m_currentCoverPath);
         }
@@ -4587,8 +5209,8 @@ bool BookManager::openBook(const QString &filePath)
         m_shouldRestorePageOnLoad = true;
         emit currentBookChanged();
         updateTocList();
-        loadCurrentChapter();
-        ensureBookInLibrary(filePath);
+        loadCurrentChapter(true);
+        scheduleDeferredBookOpenTasks(filePath);
         return true;
     } else if (ext == "cbz") {
         m_currentFormat = "cbz";
@@ -4623,8 +5245,8 @@ bool BookManager::openBook(const QString &filePath)
         m_shouldRestorePageOnLoad = true;
         emit currentBookChanged();
         updateTocList();
-        loadCurrentChapter();
-        ensureBookInLibrary(filePath);
+        loadCurrentChapter(true);
+        scheduleDeferredBookOpenTasks(filePath);
         return true;
     } else if (ext == "mobi" || ext == "azw" || ext == "azw3" || ext == "kf8" || ext == "prc") {
         m_currentFormat = "mobi";
@@ -4659,8 +5281,8 @@ bool BookManager::openBook(const QString &filePath)
         m_shouldRestorePageOnLoad = true;
         emit currentBookChanged();
         updateTocList();
-        loadCurrentChapter();
-        ensureBookInLibrary(filePath);
+        loadCurrentChapter(true);
+        scheduleDeferredBookOpenTasks(filePath);
         return true;
     } else if (ext == "pdf" || ext == "djvu" || ext == "djv") {
         m_currentFormat = (ext == "djv") ? "djvu" : ext;
@@ -4701,6 +5323,7 @@ bool BookManager::openBook(const QString &filePath)
             if (!m_pdfParser->author().trimmed().isEmpty()) {
                 m_currentBookAuthor = m_pdfParser->author().trimmed();
             }
+            splitTitleAuthorIfGeneric(fi.completeBaseName(), m_currentBookTitle, m_currentBookAuthor);
 
             if (m_theme == "dark") {
                 if (!m_pdfParser->isInvertedColors()) {
@@ -4716,11 +5339,53 @@ bool BookManager::openBook(const QString &filePath)
 
         emit currentBookChanged();
         emit pdfInvertedChanged();
-        ensureBookInLibrary(filePath);
+        scheduleDeferredBookOpenTasks(filePath);
         return true;
     }
 
     return false;
+}
+
+void BookManager::scheduleDeferredBookOpenTasks(const QString &filePath)
+{
+    m_deferredOpenFilePath = filePath;
+    m_deferredOpenTimer.start(350);
+}
+
+void BookManager::onDeferredBookOpenTasks()
+{
+    QString targetPath = !m_deferredOpenFilePath.isEmpty() ? m_deferredOpenFilePath : m_currentFilePath;
+    m_deferredOpenFilePath.clear();
+    if (targetPath.isEmpty()) {
+        return;
+    }
+
+    ensureBookInLibrary(targetPath);
+
+    if (targetPath != m_currentFilePath) {
+        return;
+    }
+
+    saveSettings();
+
+    if (m_currentFormat == "epub") {
+        // Pre-warm next chapter HTML into EpubParser's LRU cache for instant next-chapter flip
+        if (m_currentChapterIndex + 1 < m_epubParser.chapterCount()) {
+            m_epubParser.getChapterContent(m_currentChapterIndex + 1, m_cacheDir);
+        }
+        ensureTocResolved();
+    } else if (isPdf() && m_pdfParser) {
+        refreshPdfPageText(m_currentChapterIndex);
+        if (!m_currentPdfText.trimmed().isEmpty()) {
+            if (!m_pdfHasAnyOcr) {
+                m_pdfHasAnyOcr = true;
+                emit hasPdfTextChanged();
+            }
+        } else if (!m_pdfHasAnyOcr && m_pdfParser->hasEmbeddedOcr(15)) {
+            m_pdfHasAnyOcr = true;
+            emit hasPdfTextChanged();
+        }
+    }
 }
 
 void BookManager::onPdfFileOpened(const QString &file)
@@ -4733,9 +5398,8 @@ void BookManager::onPdfFileOpened(const QString &file)
         settings.setValue(QString("totalChapters/%1").arg(m_currentFilePath), m_totalChapters);
         settings.setValue(QString("totalPages/%1").arg(m_currentFilePath), m_totalChapters);
         updateTocList();
-        ensureBookInLibrary(m_currentFilePath);
-        m_pdfHasAnyOcr = m_pdfParser->hasEmbeddedOcr(15);
-        refreshPdfPageText(m_currentChapterIndex);
+        // Defer synchronous word-box extraction until after page 1 renders and ReaderPage is visible
+        m_pdfHasAnyOcr = false;
         if (m_totalChapters > 0 && m_pdfPagesModel && m_pdfPagesModel->size() != m_totalChapters) {
             rebuildPdfPagesModel(m_totalChapters);
             emit pdfJumpToPageRequested(m_currentChapterIndex);
@@ -4743,6 +5407,7 @@ void BookManager::onPdfFileOpened(const QString &file)
         }
         emit currentBookChanged();
         emit readingProgressChanged();
+        scheduleDeferredBookOpenTasks(m_currentFilePath);
         if (m_pendingJumpPageAfterPdfOpen > 0) {
             int pg = qBound(1, m_pendingJumpPageAfterPdfOpen, qMax(1, m_totalChapters));
             m_pendingJumpPageAfterPdfOpen = -1;
@@ -4758,6 +5423,7 @@ void BookManager::ensureBookInLibrary(const QString &filePath)
     if (filePath.isEmpty()) return;
 
     QSettings settings("Libris", "Libris");
+    settings.setValue(QString("opened/%1").arg(filePath), true);
     settings.setValue(QString("lastReadTime/%1").arg(filePath), (qlonglong)QDateTime::currentDateTime().toMSecsSinceEpoch());
     if (!m_currentBookTitle.isEmpty()) {
         settings.setValue(QString("meta/title/%1").arg(filePath), m_currentBookTitle);
@@ -4782,7 +5448,6 @@ void BookManager::ensureBookInLibrary(const QString &filePath)
                 m_allBooks[i]["totalPages"] = m_totalChapters;
                 m_allBooks[i]["totalChapters"] = m_totalChapters;
             }
-            applyFilterAndSort();
             updateReadingHistoryModel();
             saveLibraryCache();
             return;
@@ -4838,11 +5503,20 @@ void BookManager::updateBookCoverInLibrary(const QString &filePath, const QStrin
 {
     if (filePath.isEmpty() || coverPath.isEmpty()) return;
 
+    bool coverChanged = false;
+    bool foundInAll = false;
     for (int i = 0; i < m_allBooks.size(); ++i) {
         if (m_allBooks[i].value("filePath").toString() == filePath) {
-            m_allBooks[i]["cover"] = coverPath;
+            foundInAll = true;
+            if (m_allBooks[i].value("cover").toString() != coverPath) {
+                m_allBooks[i]["cover"] = coverPath;
+                coverChanged = true;
+            }
             break;
         }
+    }
+    if (foundInAll && !coverChanged) {
+        return;
     }
 
     // Update item in m_model in-place to avoid re-sorting library during book launch
@@ -4951,11 +5625,8 @@ void BookManager::onPdfPageRendered(int pageNumber)
         requestPdfStreamPage(m_currentChapterIndex);
     }
 
-    // Extract text layer from PDF page (for OCR search, dictionary, and text reflow)
-    m_currentPdfText = m_pdfParser->currentText();
-    m_hasPdfText = !m_currentPdfText.trimmed().isEmpty();
-    emit currentPdfTextChanged();
-    emit hasPdfTextChanged();
+    // Extract text layer from PDF page (preferring OCR cache & MuPDF UTF-8 NFC over nsrreadercore)
+    refreshPdfPageText(pageNumber);
 
     if (m_isPdfReflow) {
         updatePdfReflowContent();
@@ -5068,23 +5739,31 @@ void BookManager::rebuildPdfPagesModel(int totalPages)
 {
     if (!m_pdfPagesModel) return;
     m_pdfPagesModel->clear();
+    m_pdfLiveLru.clear();
+    m_visiblePdfPage = qBound(1, m_currentChapterIndex, qMax(1, totalPages));
     if (totalPages <= 0) return;
 
     bb::cascades::Image emptyImg;
     QVariant emptyImgVar = QVariant::fromValue(emptyImg);
+    QVariantList batch;
     for (int i = 1; i <= totalPages; ++i) {
         QVariantMap item;
         item["pageNumber"] = i;
         item["isLoaded"] = false;
+        item["renderWidth"] = 0;
         item["aspectRatio"] = 1.414;
         item["image"] = emptyImgVar;
-        m_pdfPagesModel->append(item);
+        batch.append(item);
+    }
+    if (!batch.isEmpty()) {
+        m_pdfPagesModel->append(batch);
     }
 }
 
 void BookManager::resetPdfPagesModelImages()
 {
     if (!m_pdfPagesModel) return;
+    m_pdfLiveLru.clear();
     bb::cascades::Image emptyImg;
     QVariant emptyImgVar = QVariant::fromValue(emptyImg);
     int n = m_pdfPagesModel->size();
@@ -5092,6 +5771,7 @@ void BookManager::resetPdfPagesModelImages()
         QVariantMap item = m_pdfPagesModel->value(i).toMap();
         if (item.value("isLoaded").toBool()) {
             item["isLoaded"] = false;
+            item["renderWidth"] = 0;
             item["image"] = emptyImgVar;
             m_pdfPagesModel->replace(i, item);
         }
@@ -5103,49 +5783,71 @@ void BookManager::onPdfStreamPageRendered(int pageNumber)
     if (!m_pdfParser || !m_pdfPagesModel) return;
     if (pageNumber < 1 || pageNumber > m_pdfPagesModel->size()) return;
 
-    bb::ImageData imgData = m_pdfParser->streamPageImageData(pageNumber);
-    qDebug() << "[BookManager::onPdfStreamPageRendered] pg=" << pageNumber << "size=" << imgData.width() << "x" << imgData.height() << "modelSize=" << m_pdfPagesModel->size();
+    QVariantMap item = m_pdfPagesModel->value(pageNumber - 1).toMap();
+    int oldRenderW = item.value("renderWidth").toInt();
+    bool wasLoaded = item.value("isLoaded").toBool();
+
+    bb::ImageData imgData = m_pdfParser->takeStreamPageImageData(pageNumber);
     if (imgData.width() <= 0 || imgData.height() <= 0) return;
 
-    QVariantMap item = m_pdfPagesModel->value(pageNumber - 1).toMap();
+    if (wasLoaded && imgData.width() <= oldRenderW) {
+        m_pdfLiveLru.removeAll(pageNumber);
+        m_pdfLiveLru.append(pageNumber);
+        return;
+    }
+
     item["pageNumber"] = pageNumber;
     item["isLoaded"] = true;
+    item["renderWidth"] = imgData.width();
     item["aspectRatio"] = (double)imgData.height() / (double)imgData.width();
     bb::cascades::Image cascadesImg(imgData);
-    qDebug() << "[BookManager::onPdfStreamPageRendered] cascadesImg isNull=" << cascadesImg.isNull();
     item["image"] = QVariant::fromValue(cascadesImg);
     m_pdfPagesModel->replace(pageNumber - 1, item);
+
+    m_pdfLiveLru.removeAll(pageNumber);
+    m_pdfLiveLru.append(pageNumber);
+
+    // Keep up to 24 live GPU-decoded pages in memory (never evicting +-7 around visible page).
+    int centerPg = (m_visiblePdfPage >= 1 && m_visiblePdfPage <= m_totalChapters) ? m_visiblePdfPage : pageNumber;
+    if (m_pdfLiveLru.size() > 24) {
+        bb::cascades::Image emptyImg;
+        QVariant emptyImgVar = QVariant::fromValue(emptyImg);
+        for (int i = 0; i < m_pdfLiveLru.size() && m_pdfLiveLru.size() > 24; ) {
+            int cand = m_pdfLiveLru.at(i);
+            if (qAbs(cand - centerPg) > 7) {
+                m_pdfLiveLru.removeAt(i);
+                if (cand >= 1 && cand <= m_pdfPagesModel->size()) {
+                    QVariantMap oldItem = m_pdfPagesModel->value(cand - 1).toMap();
+                    if (oldItem.value("isLoaded").toBool()) {
+                        oldItem["isLoaded"] = false;
+                        oldItem["renderWidth"] = 0;
+                        oldItem["image"] = emptyImgVar;
+                        m_pdfPagesModel->replace(cand - 1, oldItem);
+                    }
+                }
+            } else {
+                ++i;
+            }
+        }
+    }
 }
 
 void BookManager::requestPdfStreamPage(int pageNumber)
 {
     if (!isPdf() || !m_pdfParser || !m_pdfPagesModel || m_totalChapters <= 0) return;
     int pg = qBound(1, pageNumber, m_totalChapters);
-    int centerPg = (m_currentChapterIndex >= 1 && m_currentChapterIndex <= m_totalChapters) ? m_currentChapterIndex : pg;
+    int centerPg = (m_visiblePdfPage >= 1 && m_visiblePdfPage <= m_totalChapters) ? m_visiblePdfPage : pg;
 
     m_pdfParser->setStreamPriorityPage(centerPg);
-    if (qAbs(pg - centerPg) <= 4) {
-        m_pdfParser->requestStreamPage(pg, centerPg);
-    }
-    if (pg + 1 <= m_totalChapters && qAbs((pg + 1) - centerPg) <= 4) {
-        m_pdfParser->requestStreamPage(pg + 1, centerPg);
-    }
-    if (pg - 1 >= 1 && qAbs((pg - 1) - centerPg) <= 4) {
-        m_pdfParser->requestStreamPage(pg - 1, centerPg);
-    }
-
-    // LRU memory eviction on model items far from current reading position (keep aspectRatio!)
-    bb::cascades::Image emptyImg;
-    QVariant emptyImgVar = QVariant::fromValue(emptyImg);
-    int n = m_pdfPagesModel->size();
-    for (int i = 0; i < n; ++i) {
-        if (qAbs((i + 1) - centerPg) > 4) {
-            QVariantMap item = m_pdfPagesModel->value(i).toMap();
-            if (item.value("isLoaded").toBool()) {
-                item["isLoaded"] = false;
-                item["image"] = emptyImgVar;
-                m_pdfPagesModel->replace(i, item);
-            }
+    if (qAbs(pg - centerPg) <= 5) {
+        QVariantMap it = m_pdfPagesModel->value(pg - 1).toMap();
+        bool loaded = it.value("isLoaded").toBool();
+        int rW = loaded ? it.value("renderWidth").toInt() : 0;
+        if (!loaded || rW < m_screenWidth) {
+            m_pdfParser->requestStreamPage(pg, centerPg, rW);
+        } else {
+            m_pdfLiveLru.removeAll(pg);
+            m_pdfLiveLru.append(pg);
         }
     }
 }
@@ -5154,11 +5856,11 @@ void BookManager::setPdfVisiblePage(int pageNumber)
 {
     if (!isPdf() || m_totalChapters <= 0) return;
     int pg = qBound(1, pageNumber, m_totalChapters);
+    m_visiblePdfPage = pg;
     if (pg != m_currentChapterIndex) {
         m_currentChapterIndex = pg;
         m_currentPageInChapter = pg;
         m_totalPagesInChapter = m_totalChapters;
-        refreshPdfPageText(pg);
         emit readingProgressChanged();
         emit pagePositionChanged();
         m_progressSaveTimer.start(1500);
@@ -5169,8 +5871,11 @@ void BookManager::setPdfVisiblePage(int pageNumber)
         for (int k = 0; k < 4; ++k) {
             int t = pg + offsets[k];
             if (t >= 1 && t <= m_pdfPagesModel->size()) {
-                if (!m_pdfPagesModel->value(t - 1).toMap().value("isLoaded").toBool()) {
-                    m_pdfParser->requestStreamPage(t, pg);
+                QVariantMap it = m_pdfPagesModel->value(t - 1).toMap();
+                bool loaded = it.value("isLoaded").toBool();
+                int rW = loaded ? it.value("renderWidth").toInt() : 0;
+                if (!loaded || rW < m_screenWidth) {
+                    m_pdfParser->requestStreamPage(t, pg, rW);
                 }
             }
         }
@@ -5188,6 +5893,13 @@ void BookManager::setPdfZoomMode(bool enabled)
 
 void BookManager::releaseReaderMemory()
 {
+    if (m_deferredOpenTimer.isActive()) {
+        m_deferredOpenTimer.stop();
+        if (!m_deferredOpenFilePath.isEmpty()) {
+            ensureBookInLibrary(m_deferredOpenFilePath);
+            m_deferredOpenFilePath.clear();
+        }
+    }
     m_currentPdfImage = bb::cascades::Image();
     emit currentPdfImageChanged();
     resetPdfPagesModelImages();
@@ -5236,127 +5948,106 @@ void BookManager::exitPdfZoomMode()
 
 void BookManager::registerBookFile(const QString &filePath)
 {
+    enqueueBookRegistration(filePath);
+}
+
+void BookManager::enqueueBookRegistration(const QString &filePath)
+{
+    if (filePath.isEmpty()) return;
     QFileInfo fi(filePath);
     if (!fi.exists() || !fi.isFile()) return;
 
-    QString absPath = fi.canonicalFilePath();
-    if (absPath.isEmpty()) absPath = fi.absoluteFilePath();
-
-    QSettings settings("Libris", "Libris");
-    if (settings.value(QString("hidden/%1").arg(absPath), false).toBool()) {
-        return;
+    if (!m_importWorker) {
+        m_importWorker = new ImportMetaWorker(m_cacheDir, this);
+        connect(m_importWorker, SIGNAL(bookMetaExtracted(QVariantMap)), this, SLOT(onBookMetaExtracted(QVariantMap)));
+        connect(m_importWorker, SIGNAL(finished()), this, SLOT(onImportWorkerFinished()));
     }
-
-    QString ext = fi.suffix().toLower();
-    QString rawName = fi.completeBaseName().replace('_', ' ');
-    QString bookTitle = rawName;
-    QString bookAuthor = (ext == "epub") ? "EPUB eBook" :
-                         (ext == "txt")  ? "Văn bản TXT" :
-                         (ext == "md" || ext == "markdown") ? "Markdown" :
-                         (ext == "html" || ext == "htm") ? "Web / HTML" :
-                         (ext == "fb2")  ? "FB2 FictionBook" :
-                         (ext == "pdf")  ? "Tài liệu PDF" :
-                         (ext == "djvu" || ext == "djv") ? "Tài liệu DjVu" :
-                         (ext == "cbz")  ? "Truyện tranh CBZ" :
-                         (ext == "mobi" || ext == "prc") ? "Sách điện tử MOBI" :
-                         (ext == "azw" || ext == "azw3" || ext == "kf8") ? "Sách Kindle AZW3" : "Tài liệu";
-    QString bookSeries;
-    int bookSeriesIndex = 0;
-    QString cover;
-    QString formatBadge = ext.toUpper();
-
-    QString hash = QString(QCryptographicHash::hash(absPath.toUtf8(), QCryptographicHash::Md5).toHex());
-    cover = findCachedCoverFile(m_cacheDir, hash);
-
-    if (ext == "epub") {
-        EpubParser ep;
-        if (ep.open(absPath)) {
-            if (cover.isEmpty()) cover = ep.extractCover(m_cacheDir);
-            if (!ep.title().isEmpty()) { bookTitle = ep.title(); settings.setValue(QString("meta/title/%1").arg(absPath), bookTitle); }
-            if (!ep.author().isEmpty() && ep.author() != "Unknown Author") { bookAuthor = ep.author(); settings.setValue(QString("meta/author/%1").arg(absPath), bookAuthor); }
-            if (!ep.series().isEmpty()) { bookSeries = ep.series(); bookSeriesIndex = ep.seriesIndex(); }
-            ep.close();
-        }
-    } else if (ext == "fb2") {
-        Fb2Parser fb;
-        if (fb.open(absPath)) {
-            if (cover.isEmpty()) cover = fb.extractCover(m_cacheDir);
-            if (!fb.title().isEmpty()) { bookTitle = fb.title(); settings.setValue(QString("meta/title/%1").arg(absPath), bookTitle); }
-            if (!fb.author().isEmpty()) { bookAuthor = fb.author(); settings.setValue(QString("meta/author/%1").arg(absPath), bookAuthor); }
-            if (!fb.series().isEmpty()) { bookSeries = fb.series(); bookSeriesIndex = fb.seriesIndex(); }
-            fb.close();
-        }
-    } else if (ext == "cbz") {
-        CbzParser cp;
-        if (cp.open(absPath)) {
-            if (cover.isEmpty()) cover = cp.extractCover(m_cacheDir);
-            if (!cp.title().isEmpty()) { bookTitle = cp.title(); settings.setValue(QString("meta/title/%1").arg(absPath), bookTitle); }
-            if (!cp.author().isEmpty()) { bookAuthor = cp.author(); settings.setValue(QString("meta/author/%1").arg(absPath), bookAuthor); }
-            if (!cp.series().isEmpty()) { bookSeries = cp.series(); bookSeriesIndex = cp.seriesIndex(); }
-            cp.close();
-        }
-    } else if (ext == "mobi" || ext == "azw" || ext == "azw3" || ext == "kf8" || ext == "prc") {
-        MobiParser mp;
-        if (mp.open(absPath)) {
-            if (cover.isEmpty()) cover = mp.extractCover(m_cacheDir);
-            if (!mp.title().isEmpty()) { bookTitle = mp.title(); settings.setValue(QString("meta/title/%1").arg(absPath), bookTitle); }
-            if (!mp.author().isEmpty()) { bookAuthor = mp.author(); settings.setValue(QString("meta/author/%1").arg(absPath), bookAuthor); }
-            if (!mp.series().isEmpty()) { bookSeries = mp.series(); bookSeriesIndex = mp.seriesIndex(); }
-            mp.close();
-        }
+    m_importWorker->enqueue(filePath);
+    if (!m_importWorker->isRunning()) {
+        m_importWorker->start();
     }
+}
 
-    if (bookSeries.isEmpty()) {
-        extractSeriesFromTitleOrFile(bookTitle, rawName, bookSeries, bookSeriesIndex);
-    }
-
-    qint64 size = fi.size();
-    QString fileSizeStr = (size < 1024 * 1024)
-        ? QString("%1 KB").arg(qMax((qint64)1, size / 1024))
-        : QString("%1 MB").arg(QString::number(size / (1024.0 * 1024.0), 'f', 1));
-    QDateTime modTime = fi.lastModified();
-    int savedProg = settings.value(QString("progressPct/%1").arg(absPath), 0).toInt();
-
-    QVariantMap bookMap;
-    bookMap["title"] = bookTitle;
-    bookMap["author"] = bookAuthor;
-    bookMap["series"] = bookSeries;
-    bookMap["seriesIndex"] = bookSeriesIndex;
-    bookMap["filePath"] = absPath;
-    bookMap["path"] = absPath;
-    bookMap["cover"] = cover;
-    bookMap["format"] = (ext == "djv") ? QString("djvu") : ext;
-    bookMap["formatBadge"] = formatBadge;
-    bookMap["fileSize"] = fileSizeStr;
-    bookMap["fileSizeBytes"] = size;
-    bookMap["fileSizeSort"] = QString("%1").arg(size, 14, 10, QChar('0'));
-    bookMap["dateModified"] = modTime.toString("dd/MM/yyyy");
-    bookMap["modifiedIso"] = modTime.toString("yyyy-MM-dd hh:mm:ss");
-    bookMap["modifiedTimestamp"] = (qint64)modTime.toTime_t();
-    bookMap["progress"] = savedProg;
-    bookMap["progressStr"] = savedProg > 0 ? QString("%1%").arg(savedProg) : QString("0%");
-    bookMap["isCompleted"] = (savedProg >= 100);
-    bookMap["isFavorite"] = settings.value(QString("favorites/%1").arg(absPath), false).toBool();
-    bookMap["isReadingList"] = settings.value(QString("readingList/%1").arg(absPath), false).toBool();
-    bookMap["isOpened"] = settings.value(QString("opened/%1").arg(absPath), false).toBool();
-
-    int existingIdx = -1;
-    for (int i = 0; i < m_allBooks.size(); ++i) {
-        if (m_allBooks[i].value("filePath").toString() == absPath) {
-            existingIdx = i;
-            break;
-        }
-    }
-    if (existingIdx >= 0) {
-        m_allBooks[existingIdx] = bookMap;
+void BookManager::onBookMetaExtracted(const QVariantMap &bookMap)
+{
+    m_pendingImportedBooks.append(bookMap);
+    if (m_pendingImportedBooks.size() >= 15) {
+        m_importFlushTimer.stop();
+        onImportFlushTimeout();
     } else {
-        m_allBooks.append(bookMap);
+        m_importFlushTimer.start(400);
     }
+}
+
+void BookManager::onImportWorkerFinished()
+{
+    if (m_importWorker && m_importWorker->hasPending() && !m_importWorker->isRunning()) {
+        m_importWorker->start();
+    } else if (!m_pendingImportedBooks.isEmpty()) {
+        m_importFlushTimer.stop();
+        onImportFlushTimeout();
+    }
+}
+
+void BookManager::onImportFlushTimeout()
+{
+    if (m_pendingImportedBooks.isEmpty()) return;
+
+    QList<QVariantMap> batch = m_pendingImportedBooks;
+    m_pendingImportedBooks.clear();
+
+    QHash<QString, int> pathToIdx;
+    pathToIdx.reserve(m_allBooks.size() + batch.size());
+    for (int i = 0; i < m_allBooks.size(); ++i) {
+        pathToIdx.insert(m_allBooks[i].value("filePath").toString(), i);
+    }
+
+    bool anyChanged = false;
+    {
+        QSettings settings("Libris", "Libris");
+        for (int b = 0; b < batch.size(); ++b) {
+            QVariantMap bookMap = batch[b];
+            QString absPath = bookMap.value("filePath").toString();
+            if (absPath.isEmpty()) continue;
+
+            bool saveTitle = bookMap.take("_saveTitle").toBool();
+            bool saveAuthor = bookMap.take("_saveAuthor").toBool();
+            if (settings.value(QString("hidden/%1").arg(absPath), false).toBool()) {
+                continue;
+            }
+
+            if (saveTitle) {
+                settings.setValue(QString("meta/title/%1").arg(absPath), bookMap.value("title").toString());
+            }
+            if (saveAuthor) {
+                settings.setValue(QString("meta/author/%1").arg(absPath), bookMap.value("author").toString());
+            }
+
+            int savedProg = settings.value(QString("progressPct/%1").arg(absPath), 0).toInt();
+            bookMap["progress"] = savedProg;
+            bookMap["progressStr"] = savedProg > 0 ? QString("%1%").arg(savedProg) : QString("0%");
+            bookMap["isCompleted"] = (savedProg >= 100);
+            bookMap["isFavorite"] = settings.value(QString("favorites/%1").arg(absPath), false).toBool();
+            bookMap["isReadingList"] = settings.value(QString("readingList/%1").arg(absPath), false).toBool();
+            bookMap["isOpened"] = settings.value(QString("opened/%1").arg(absPath), false).toBool();
+
+            int existingIdx = pathToIdx.value(absPath, -1);
+            if (existingIdx >= 0) {
+                m_allBooks[existingIdx] = bookMap;
+            } else {
+                pathToIdx.insert(absPath, m_allBooks.size());
+                m_allBooks.append(bookMap);
+            }
+            anyChanged = true;
+        }
+    }
+
+    if (!anyChanged) return;
 
     saveLibraryCache();
     updateFolderList();
     applyFilterAndSort();
-    refreshBrowser();
+    markBrowserDirtyOrRefresh();
     refreshStats();
     emit totalScannedBooksChanged();
 }
@@ -5400,10 +6091,11 @@ void BookManager::applyFilterAndSort()
     QString normQuery = m_searchQuery.trimmed().toLower();
 
     QList<QVariantMap> filteredList;
-    QSettings filterSettings("Libris", "Libris");
     foreach (const QVariantMap &book, m_allBooks) {
         if (m_libraryBrowseMode == "folder" && !m_selectedFolderPath.isEmpty()) {
-            QString bookDir = QFileInfo(book.value("filePath").toString()).path();
+            QString fp = book.value("filePath").toString();
+            int slash = fp.lastIndexOf('/');
+            QString bookDir = (slash > 0) ? fp.left(slash) : QString();
             if (bookDir != m_selectedFolderPath && !bookDir.startsWith(m_selectedFolderPath + "/")) {
                 continue;
             }
@@ -5424,9 +6116,6 @@ void BookManager::applyFilterAndSort()
         }
         int p = book.value("progress").toInt();
         bool isOpened = book.value("isOpened").toBool();
-        if (!isOpened) {
-            isOpened = filterSettings.value(QString("opened/%1").arg(book.value("filePath").toString()), false).toBool();
-        }
         bool isCompleted = (p >= 100);
         bool isReading = (p > 0 && p < 100) || (isOpened && p < 100);
 
@@ -5673,7 +6362,17 @@ void BookManager::reconcileLibraryWithSettings(QSettings &st)
             if (!m_lastBookAuthor.isEmpty()) m_allBooks[i]["author"] = m_lastBookAuthor;
             if (!m_lastBookCover.isEmpty()) m_allBooks[i]["cover"] = m_lastBookCover;
         }
+        QString bTitle = m_allBooks[i].value("title").toString();
+        QString bAuthor = m_allBooks[i].value("author").toString();
+        splitTitleAuthorIfGeneric(QFileInfo(p).completeBaseName(), bTitle, bAuthor);
+        if (bTitle != m_allBooks[i].value("title").toString() || bAuthor != m_allBooks[i].value("author").toString()) {
+            m_allBooks[i]["title"] = bTitle;
+            m_allBooks[i]["author"] = bAuthor;
+            st.setValue(QString("meta/title/%1").arg(p), bTitle);
+            st.setValue(QString("meta/author/%1").arg(p), bAuthor);
+        }
     }
+    splitTitleAuthorIfGeneric(QFileInfo(m_lastBookPath).completeBaseName(), m_lastBookTitle, m_lastBookAuthor);
 }
 
 void BookManager::onScanCompleted(const QList<QVariantMap> &allBooks)
@@ -5685,17 +6384,13 @@ void BookManager::onScanCompleted(const QList<QVariantMap> &allBooks)
         QSettings settings("Libris", "Libris");
         for (int i = 0; i < m_allBooks.size(); ++i) {
             QString absPath = m_allBooks[i].value("filePath").toString();
-            if (m_allBooks[i].take("_dirtyMeta").toBool()) {
-                QString t = m_allBooks[i].value("title").toString();
-                QString a = m_allBooks[i].value("author").toString();
-                if (!t.isEmpty()) settings.setValue(QString("meta/title/%1").arg(absPath), t);
-                if (!a.isEmpty() && a != "EPUB eBook" && a != "FB2 FictionBook" && a != "Truyện tranh CBZ" && a != "Sách điện tử MOBI" && a != "Sách Kindle AZW3" && a != "Tài liệu PDF" && a != "Tài liệu DjVu") {
-                    settings.setValue(QString("meta/author/%1").arg(absPath), a);
-                }
-            }
+            m_allBooks[i].remove("_dirtyMeta");
             if (m_allBooks[i].take("_dirtySeries").toBool()) {
-                settings.setValue(QString("series/%1").arg(absPath), m_allBooks[i].value("series").toString());
-                settings.setValue(QString("seriesIdx/%1").arg(absPath), m_allBooks[i].value("seriesIndex").toInt());
+                QString ser = m_allBooks[i].value("series").toString();
+                if (!ser.isEmpty()) {
+                    settings.setValue(QString("series/%1").arg(absPath), ser);
+                    settings.setValue(QString("seriesIdx/%1").arg(absPath), m_allBooks[i].value("seriesIndex").toInt());
+                }
             }
         }
         reconcileLibraryWithSettings(settings);
@@ -5705,7 +6400,7 @@ void BookManager::onScanCompleted(const QList<QVariantMap> &allBooks)
     saveLibraryCache();
     updateFolderList();
     applyFilterAndSort();
-    refreshBrowser();
+    markBrowserDirtyOrRefresh();
     refreshStats();
 
     m_isScanning = false;
@@ -5818,7 +6513,7 @@ void BookManager::cancelScan()
         emit scanStatusTextChanged();
         updateFolderList();
         applyFilterAndSort();
-        refreshBrowser();
+        markBrowserDirtyOrRefresh();
         refreshStats();
         emit totalScannedBooksChanged();
     }
@@ -5836,11 +6531,28 @@ void BookManager::onScanWatchdogTimeout()
     }
 }
 
+void BookManager::scheduleSaveSettings()
+{
+    m_settingsSaveTimer.start(400);
+}
+
+void BookManager::onSettingsSaveTimeout()
+{
+    saveSettingsInternal(false);
+}
+
 void BookManager::saveSettings()
 {
+    saveSettingsInternal(true);
+}
+
+void BookManager::saveSettingsInternal(bool updateHistory)
+{
+    if (m_settingsSaveTimer.isActive()) {
+        m_settingsSaveTimer.stop();
+    }
     QSettings settings("Libris", "Libris");
     settings.setValue("app/language", m_language);
-    settings.setValue("app/onboardingCompleted", m_onboardingCompleted);
     settings.setValue("reader/fontSize", m_fontSize);
     settings.setValue("reader/fontFamily", m_fontFamily);
     settings.setValue("reader/theme", m_theme);
@@ -5848,6 +6560,8 @@ void BookManager::saveSettings()
     settings.setValue("reader/readingMode", m_readingMode);
     settings.setValue("reader/columnLayout", m_columnLayout);
     settings.setValue("reader/mangaRtlMode", m_mangaRtlMode);
+    settings.setValue("reader/tapZoneMode", m_tapZoneMode);
+    settings.setValue("reader/tapToTurnEnabled", m_tapToTurnEnabled);
     settings.setValue("reader/lineSpacing", m_lineSpacing);
     settings.setValue("reader/textAlign", m_textAlign);
     settings.setValue("reader/overridePublisherCss", m_overridePublisherCss);
@@ -5878,6 +6592,8 @@ void BookManager::saveSettings()
         ++itBr;
     }
     settings.setValue("reader/autoNightTheme", m_autoNightTheme);
+    settings.setValue("reader/autoNightStartHour", m_autoNightStartHour);
+    settings.setValue("reader/autoNightEndHour", m_autoNightEndHour);
     settings.setValue("reader/focusModeEnabled", m_focusModeEnabled);
     settings.setValue("reader/volumeKeyTurn", m_volumeKeyTurnEnabled);
     settings.setValue("dev/serverIp", m_devServerIp);
@@ -5971,7 +6687,9 @@ void BookManager::saveSettings()
                 break;
             }
         }
-        updateReadingHistoryModel();
+        if (updateHistory) {
+            updateReadingHistoryModel();
+        }
     }
     settings.sync();
     if (!m_suppressPersistentSync) {
@@ -5992,6 +6710,16 @@ void BookManager::saveCurrentProgress()
 void BookManager::saveForShutdown()
 {
     m_suppressPersistentSync = true;
+    if (m_deferredOpenTimer.isActive()) {
+        m_deferredOpenTimer.stop();
+        if (!m_deferredOpenFilePath.isEmpty()) {
+            ensureBookInLibrary(m_deferredOpenFilePath);
+            m_deferredOpenFilePath.clear();
+        }
+    }
+    if (m_settingsSaveTimer.isActive()) {
+        m_settingsSaveTimer.stop();
+    }
     saveCurrentProgress();
     saveSettings();
     m_suppressPersistentSync = false;
@@ -6012,8 +6740,14 @@ void BookManager::pauseTimersForSleep(bool saveProgress)
     if (m_watchdogTimer.isActive()) {
         m_watchdogTimer.stop();
     }
+    bool flushSettings = m_settingsSaveTimer.isActive();
+    if (flushSettings) {
+        m_settingsSaveTimer.stop();
+    }
     if (saveProgress) {
         saveCurrentProgress();
+    } else if (flushSettings) {
+        saveSettingsInternal(false);
     }
     updateVolumeKeyWatchers();
 }
@@ -6047,7 +6781,6 @@ void BookManager::loadSettings()
 void BookManager::loadSettingsFromQSettings(QSettings &settings)
 {
     m_language = settings.value("app/language", "en").toString();
-    m_onboardingCompleted = settings.value("app/onboardingCompleted", false).toBool();
     m_fontSize = settings.value("reader/fontSize", 18).toInt();
     m_fontFamily = settings.value("reader/fontFamily", "sans").toString();
     m_theme = settings.value("reader/theme", "dark").toString();
@@ -6062,16 +6795,18 @@ void BookManager::loadSettingsFromQSettings(QSettings &settings)
         settings.setValue("reader/columnLayout", m_columnLayout);
     }
     m_mangaRtlMode = settings.value("reader/mangaRtlMode", false).toBool();
+    m_tapZoneMode = LibrisTapZone::normalizeTapZoneMode(settings.value("reader/tapZoneMode", "sides").toString());
+    m_tapToTurnEnabled = settings.value("reader/tapToTurnEnabled", true).toBool();
     m_lineSpacing = settings.value("reader/lineSpacing", "normal").toString();
     QString loadedAlign = settings.value("reader/textAlign", "justify").toString();
-    m_textAlign = (loadedAlign == "left") ? "left" : "justify";
+    m_textAlign = (loadedAlign == "left" || loadedAlign == "center" || loadedAlign == "right") ? loadedAlign : "justify";
     m_overridePublisherCss = settings.value("reader/overridePublisherCss", false).toBool();
     QString loadedIndent = settings.value("reader/paragraphIndent", "normal").toString();
     m_paragraphIndent = (loadedIndent == "none" || loadedIndent == "deep") ? loadedIndent : "normal";
     QString loadedPSpace = settings.value("reader/paragraphSpacing", "normal").toString();
     m_paragraphSpacing = (loadedPSpace == "compact" || loadedPSpace == "wide") ? loadedPSpace : "normal";
     int loadedFw = settings.value("reader/fontWeight", 400).toInt();
-    m_readerFontWeight = (loadedFw == 500 || loadedFw == 600) ? loadedFw : 400;
+    m_readerFontWeight = (loadedFw == 300 || loadedFw == 500 || loadedFw == 600 || loadedFw == 700) ? loadedFw : 400;
     QString loadedTone = settings.value("reader/darkTextTone", "bright").toString();
     m_darkTextTone = (loadedTone == "soft" || loadedTone == "dim") ? loadedTone : "bright";
     m_showFooterProgressBar = settings.value("reader/showFooterProgressBar", true).toBool();
@@ -6102,6 +6837,8 @@ void BookManager::loadSettingsFromQSettings(QSettings &settings)
         m_formatBrightness.insert(fmtKey, val);
     }
     m_autoNightTheme = settings.value("reader/autoNightTheme", false).toBool();
+    m_autoNightStartHour = qBound(0, settings.value("reader/autoNightStartHour", 20).toInt(), 23);
+    m_autoNightEndHour = qBound(0, settings.value("reader/autoNightEndHour", 6).toInt(), 23);
     m_focusModeEnabled = settings.value("reader/focusModeEnabled", false).toBool();
     m_volumeKeyTurnEnabled = settings.value("reader/volumeKeyTurn", false).toBool();
     loadCustomShelvesFromSettings(settings);
@@ -6288,7 +7025,7 @@ void BookManager::setMarginTop(int margin)
         m_marginTop = margin;
         m_cachedContentHtml.clear();
         emit marginsChanged();
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -6300,7 +7037,7 @@ void BookManager::setMarginBottom(int margin)
         m_marginBottom = margin;
         m_cachedContentHtml.clear();
         emit marginsChanged();
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -6312,7 +7049,7 @@ void BookManager::setMarginLeft(int margin)
         m_marginLeft = margin;
         m_cachedContentHtml.clear();
         emit marginsChanged();
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -6324,7 +7061,7 @@ void BookManager::setMarginRight(int margin)
         m_marginRight = margin;
         m_cachedContentHtml.clear();
         emit marginsChanged();
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -6336,17 +7073,17 @@ void BookManager::resetMargins()
     m_marginRight = 16;
     m_cachedContentHtml.clear();
     emit marginsChanged();
-    saveSettings();
+    scheduleSaveSettings();
 }
 
 void BookManager::setTextAlign(const QString &align)
 {
-    QString norm = (align == "left") ? "left" : "justify";
+    QString norm = (align == "left" || align == "center" || align == "right") ? align : "justify";
     if (m_textAlign != norm) {
         m_textAlign = norm;
         m_cachedContentHtml.clear();
         emit textAlignChanged();
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -6356,7 +7093,7 @@ void BookManager::setOverridePublisherCss(bool overrideCss)
         m_overridePublisherCss = overrideCss;
         m_cachedContentHtml.clear();
         emit overridePublisherCssChanged();
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -6367,7 +7104,7 @@ void BookManager::setParagraphIndent(const QString &indent)
         m_paragraphIndent = norm;
         m_cachedContentHtml.clear();
         emit typographyChanged();
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -6378,18 +7115,18 @@ void BookManager::setParagraphSpacing(const QString &spacing)
         m_paragraphSpacing = norm;
         m_cachedContentHtml.clear();
         emit typographyChanged();
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
 void BookManager::setReaderFontWeight(int weight)
 {
-    int norm = (weight == 500 || weight == 600) ? weight : 400;
+    int norm = (weight == 300 || weight == 500 || weight == 600 || weight == 700) ? weight : 400;
     if (m_readerFontWeight != norm) {
         m_readerFontWeight = norm;
         m_cachedContentHtml.clear();
         emit typographyChanged();
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -6400,7 +7137,7 @@ void BookManager::setDarkTextTone(const QString &tone)
         m_darkTextTone = norm;
         m_cachedContentHtml.clear();
         emit typographyChanged();
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -6409,7 +7146,7 @@ void BookManager::setShowFooterProgressBar(bool show)
     if (m_showFooterProgressBar != show) {
         m_showFooterProgressBar = show;
         emit footerSettingsChanged();
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -6418,7 +7155,7 @@ void BookManager::setShowFooterTimeLeft(bool show)
     if (m_showFooterTimeLeft != show) {
         m_showFooterTimeLeft = show;
         emit footerSettingsChanged();
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -6429,7 +7166,7 @@ void BookManager::setEyeRestMinutes(int minutes)
         m_eyeRestMinutes = norm;
         m_sessionReadingSeconds = 0;
         emit readingPrefsChanged();
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -6438,7 +7175,7 @@ void BookManager::setInvertVolumeKeys(bool invert)
     if (m_invertVolumeKeys != invert) {
         m_invertVolumeKeys = invert;
         emit readingPrefsChanged();
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -6447,7 +7184,7 @@ void BookManager::setBionicReading(bool enabled)
     if (m_bionicReading != enabled) {
         m_bionicReading = enabled;
         emit typographyChanged();
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -6593,7 +7330,7 @@ void BookManager::setShowFooterChapter(bool show)
     if (m_showFooterChapter != show) {
         m_showFooterChapter = show;
         emit footerSettingsChanged();
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -6607,7 +7344,7 @@ void BookManager::setShowFooterProgress(bool show)
     if (m_showFooterProgress != show) {
         m_showFooterProgress = show;
         emit footerSettingsChanged();
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -6621,7 +7358,7 @@ void BookManager::setShowFooterBattery(bool show)
     if (m_showFooterBattery != show) {
         m_showFooterBattery = show;
         emit footerSettingsChanged();
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -6635,7 +7372,7 @@ void BookManager::setShowFooterClock(bool show)
     if (m_showFooterClock != show) {
         m_showFooterClock = show;
         emit footerSettingsChanged();
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -6661,7 +7398,7 @@ void BookManager::setLineSpacing(const QString &spacing)
         m_lineSpacing = spacing;
         emit lineSpacingChanged();
         emit currentChapterChanged();
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -6689,6 +7426,8 @@ void BookManager::setMainViewMode(const QString &mode)
         m_mainViewMode = mode;
         if (m_mainViewMode == "stats") {
             refreshStats();
+        } else if (m_mainViewMode == "browser") {
+            refreshBrowserIfDirty();
         }
         emit mainViewModeChanged();
         saveSettings();
@@ -6887,9 +7626,52 @@ int BookManager::readBookTotalPages(const QString &filePath, const QString &ext)
     return result;
 }
 
+static QStringList collectFolderPreviewCovers(const QString &dirPath, const QList<QVariantMap> &allBooks, int maxCovers)
+{
+    QStringList covers;
+    if (dirPath.isEmpty() || maxCovers <= 0) return covers;
+
+    static const char *localCoverNames[] = { "/cover.jpg", "/folder.jpg", "/cover.png", "/folder.png" };
+    for (int k = 0; k < 4; ++k) {
+        QString cand = dirPath + QLatin1String(localCoverNames[k]);
+        if (QFile::exists(cand)) {
+            covers.append(cand);
+            if (covers.size() >= maxCovers) return covers;
+            break;
+        }
+    }
+
+    QString prefix = dirPath.endsWith(QLatin1Char('/')) ? dirPath : (dirPath + QLatin1Char('/'));
+    for (int i = 0; i < allBooks.size(); ++i) {
+        const QVariantMap &bm = allBooks.at(i);
+        QString bp = bm.value("filePath").toString();
+        if (!bp.startsWith(prefix)) continue;
+        QString c = bm.value("cover").toString();
+        if (!c.isEmpty() && !covers.contains(c) && QFile::exists(c)) {
+            covers.append(c);
+            if (covers.size() >= maxCovers) break;
+        }
+    }
+    return covers;
+}
+
+static void attachFolderPreviewCovers(QVariantMap &item, const QString &dirPath, const QList<QVariantMap> &allBooks)
+{
+    const QStringList previewCovers = collectFolderPreviewCovers(dirPath, allBooks, 4);
+    item["coverCount"] = previewCovers.size();
+    item["cover1"] = (previewCovers.size() >= 1) ? previewCovers.at(0) : QString();
+    item["cover2"] = (previewCovers.size() >= 2) ? previewCovers.at(1) : QString();
+    item["cover3"] = (previewCovers.size() >= 3) ? previewCovers.at(2) : QString();
+    item["cover4"] = (previewCovers.size() >= 4) ? previewCovers.at(3) : QString();
+    if (!previewCovers.isEmpty()) {
+        item["cover"] = previewCovers.at(0);
+    }
+}
+
 void BookManager::openBrowserFolder(const QString &folderPath)
 {
     if (!m_fileBrowserModel) return;
+    m_browserDirty = false;
     if (folderPath == "__UP__") {
         browserGoUp();
         return;
@@ -6946,6 +7728,7 @@ void BookManager::openBrowserFolder(const QString &folderPath)
             item["subtext"] = tr("Thẻ nhớ ngoài (MicroSD)");
             item["sortKey"] = "1_0_sdcard";
             item["icon"] = "asset:///icons/ic_sdcard.png";
+            attachFolderPreviewCovers(item, detectedSd, m_allBooks);
             rootItems.append(item);
         }
 
@@ -6965,6 +7748,7 @@ void BookManager::openBrowserFolder(const QString &folderPath)
             item["subtext"] = tr("Bộ nhớ thiết bị (Internal storage)");
             item["sortKey"] = "1_1_shared";
             item["icon"] = "asset:///icons/ic_storage.png";
+            attachFolderPreviewCovers(item, sharedPath, m_allBooks);
             rootItems.append(item);
         }
 
@@ -7017,36 +7801,8 @@ void BookManager::openBrowserFolder(const QString &folderPath)
         item["sortKey"] = "1_" + sub.fileName().toLower();
         item["icon"] = "asset:///icons/ic_folder.png";
 
-        // Fast O(1) folder cover check (No synchronous ZIP parsing!)
-        QString folderCover;
-        QString subAbsPath = sub.absoluteFilePath();
-        if (QFile::exists(subAbsPath + "/cover.jpg")) {
-            folderCover = subAbsPath + "/cover.jpg";
-        } else if (QFile::exists(subAbsPath + "/folder.jpg")) {
-            folderCover = subAbsPath + "/folder.jpg";
-        } else if (QFile::exists(subAbsPath + "/cover.png")) {
-            folderCover = subAbsPath + "/cover.png";
-        } else if (QFile::exists(subAbsPath + "/folder.png")) {
-            folderCover = subAbsPath + "/folder.png";
-        } else {
-            // Check in-memory book cache prefix (pure memory lookup, zero disk I/O)
-            QString subPrefix = subAbsPath;
-            if (!subPrefix.endsWith('/')) subPrefix += '/';
-            for (int i = 0; i < m_allBooks.size(); ++i) {
-                QString bp = m_allBooks[i].value("filePath").toString();
-                if (bp.startsWith(subPrefix)) {
-                    QString c = m_allBooks[i].value("cover").toString();
-                    if (!c.isEmpty() && QFile::exists(c)) {
-                        folderCover = c;
-                        break;
-                    }
-                }
-            }
-        }
-
-        if (!folderCover.isEmpty() && QFile::exists(folderCover)) {
-            item["cover"] = folderCover;
-        }
+        // Fast folder preview covers (up to 4 distinct book covers from cache, zero synchronous ZIP parsing)
+        attachFolderPreviewCovers(item, sub.absoluteFilePath(), m_allBooks);
 
         items.append(item);
     }
@@ -7219,13 +7975,35 @@ void BookManager::onCoverExtracted(const QString &filePath, const QString &cover
 {
     if (filePath.isEmpty() || coverPath.isEmpty()) return;
 
+    m_pendingCovers.append(qMakePair(filePath, coverPath));
+    if (m_pendingCovers.size() >= 12) {
+        m_coverFlushTimer.stop();
+        onCoverFlushTimeout();
+    } else {
+        m_coverFlushTimer.start(180);
+    }
+}
+
+void BookManager::onCoverFlushTimeout()
+{
+    if (m_pendingCovers.isEmpty()) return;
+
+    QHash<QString, QString> coverMap;
+    coverMap.reserve(m_pendingCovers.size());
+    for (int i = 0; i < m_pendingCovers.size(); ++i) {
+        coverMap.insert(m_pendingCovers[i].first, m_pendingCovers[i].second);
+    }
+    m_pendingCovers.clear();
+
     // 1. Update in m_currentFolderAllItems
     for (int i = 0; i < m_currentFolderAllItems.size(); ++i) {
         QVariantMap item = m_currentFolderAllItems[i].toMap();
-        if (item.value("filePath").toString() == filePath || item.value("path").toString() == filePath) {
-            item["cover"] = coverPath;
+        QString fp = item.value("filePath").toString();
+        if (fp.isEmpty()) fp = item.value("path").toString();
+        QString cov = coverMap.value(fp);
+        if (!cov.isEmpty()) {
+            item["cover"] = cov;
             m_currentFolderAllItems[i] = item;
-            break;
         }
     }
 
@@ -7234,10 +8012,12 @@ void BookManager::onCoverExtracted(const QString &filePath, const QString &cover
         QVariantList indexPath = m_fileBrowserModel->first();
         while (!indexPath.isEmpty()) {
             QVariantMap item = m_fileBrowserModel->data(indexPath).toMap();
-            if (item.value("filePath").toString() == filePath || item.value("path").toString() == filePath) {
-                item["cover"] = coverPath;
+            QString fp = item.value("filePath").toString();
+            if (fp.isEmpty()) fp = item.value("path").toString();
+            QString cov = coverMap.value(fp);
+            if (!cov.isEmpty()) {
+                item["cover"] = cov;
                 m_fileBrowserModel->updateItem(indexPath, item);
-                break;
             }
             indexPath = m_fileBrowserModel->after(indexPath);
         }
@@ -7245,19 +8025,21 @@ void BookManager::onCoverExtracted(const QString &filePath, const QString &cover
 
     // 3. Update in m_allBooks and m_model in-place if present
     for (int i = 0; i < m_allBooks.size(); ++i) {
-        if (m_allBooks[i].value("filePath").toString() == filePath) {
-            m_allBooks[i]["cover"] = coverPath;
-            break;
+        QString cov = coverMap.value(m_allBooks[i].value("filePath").toString());
+        if (!cov.isEmpty()) {
+            m_allBooks[i]["cover"] = cov;
         }
     }
     if (m_model) {
         QVariantList indexPath = m_model->first();
         while (!indexPath.isEmpty()) {
             QVariantMap item = m_model->data(indexPath).toMap();
-            if (item.value("filePath").toString() == filePath || item.value("path").toString() == filePath) {
-                item["cover"] = coverPath;
+            QString fp = item.value("filePath").toString();
+            if (fp.isEmpty()) fp = item.value("path").toString();
+            QString cov = coverMap.value(fp);
+            if (!cov.isEmpty()) {
+                item["cover"] = cov;
                 m_model->updateItem(indexPath, item);
-                break;
             }
             indexPath = m_model->after(indexPath);
         }
@@ -7266,6 +8048,8 @@ void BookManager::onCoverExtracted(const QString &filePath, const QString &cover
 
 void BookManager::onBackgroundCoversFinished()
 {
+    m_coverFlushTimer.stop();
+    onCoverFlushTimeout();
     saveLibraryCache();
 }
 
@@ -7439,7 +8223,24 @@ void BookManager::browserGoUp()
 
 void BookManager::refreshBrowser()
 {
+    m_browserDirty = false;
     openBrowserFolder(m_currentBrowserPath);
+}
+
+void BookManager::refreshBrowserIfDirty()
+{
+    if (m_browserDirty) {
+        refreshBrowser();
+    }
+}
+
+void BookManager::markBrowserDirtyOrRefresh()
+{
+    if (m_mainViewMode == "browser") {
+        refreshBrowser();
+    } else {
+        m_browserDirty = true;
+    }
 }
 
 void BookManager::applyBrowserFilter()
@@ -7712,6 +8513,16 @@ bb::cascades::DataModel* BookManager::readingHistoryModel() const
 bb::cascades::DataModel* BookManager::homeFeedModel() const
 {
     return m_homeFeedModel;
+}
+
+bb::cascades::DataModel* BookManager::otherRecentBooksModel() const
+{
+    return m_otherRecentBooksModel;
+}
+
+int BookManager::otherRecentBooksCount() const
+{
+    return m_otherRecentBooksModel ? m_otherRecentBooksModel->size() : 0;
 }
 
 int BookManager::currentStreak() const
@@ -9011,47 +9822,73 @@ void BookManager::updateReadingHistoryModel()
         }
     }
 
-    if (m_homeFeedModel) {
-        m_homeFeedModel->clear();
-
-        QVariantMap dashRow;
-        dashRow["rowType"] = "dashboard";
-        m_homeFeedModel->append(dashRow);
-
-        QList<QVariantMap> otherRows;
-        QString curLastAbs = m_lastBookPath.isEmpty() ? QString() : QFileInfo(m_lastBookPath).absoluteFilePath();
-        for (QVariantList idx = m_readingHistoryModel->first(); !idx.isEmpty(); idx = m_readingHistoryModel->after(idx)) {
-            QVariantMap row = m_readingHistoryModel->data(idx).toMap();
-            QString rowPath = row.value("filePath").toString();
-            if (hasLastBook() && !rowPath.isEmpty()) {
-                QString rowAbs = QFileInfo(rowPath).absoluteFilePath();
-                if (rowPath == m_lastBookPath || (!curLastAbs.isEmpty() && rowAbs == curLastAbs)) {
-                    continue; // Already featured in Hero Card
-                }
-            }
-            row["rowType"] = "book";
-            otherRows.append(row);
-        }
-
-        if (!otherRows.isEmpty()) {
-            QVariantMap secRow;
-            secRow["rowType"] = "section";
-            m_homeFeedModel->append(secRow);
-            for (int i = 0; i < otherRows.size(); ++i) {
-                m_homeFeedModel->append(otherRows.at(i));
-            }
-        } else if (!hasLastBook()) {
-            QVariantMap secRow;
-            secRow["rowType"] = "section";
-            m_homeFeedModel->append(secRow);
-            QVariantMap emptyRow;
-            emptyRow["rowType"] = "empty";
-            m_homeFeedModel->append(emptyRow);
-        }
-    }
+    rebuildHomeFeedFromHistory();
 
     emit recentHistoryCountChanged();
     emit statsChanged();
+}
+
+void BookManager::rebuildHomeFeedFromHistory()
+{
+    if (!m_homeFeedModel || !m_readingHistoryModel) {
+        return;
+    }
+    m_homeFeedModel->clear();
+
+    QVariantMap dashRow;
+    dashRow["rowType"] = "dashboard";
+    m_homeFeedModel->append(dashRow);
+
+    QList<QVariantMap> otherRows;
+    QString curLastAbs = m_lastBookPath.isEmpty() ? QString() : QFileInfo(m_lastBookPath).absoluteFilePath();
+    for (QVariantList idx = m_readingHistoryModel->first(); !idx.isEmpty(); idx = m_readingHistoryModel->after(idx)) {
+        QVariantMap row = m_readingHistoryModel->data(idx).toMap();
+        QString rowPath = row.value("filePath").toString();
+        if (hasLastBook() && !rowPath.isEmpty()) {
+            QString rowAbs = QFileInfo(rowPath).absoluteFilePath();
+            if (rowPath == m_lastBookPath || (!curLastAbs.isEmpty() && rowAbs == curLastAbs)) {
+                continue; // Already featured in Hero Card
+            }
+        }
+        if (row.value("formatBadge").toString().isEmpty()) {
+            row["formatBadge"] = row.value("format").toString().toUpper();
+        }
+        row["rowType"] = "book";
+        otherRows.append(row);
+    }
+
+    if (m_otherRecentBooksModel) {
+        m_otherRecentBooksModel->clear();
+        for (int i = 0; i < otherRows.size(); ++i) {
+            m_otherRecentBooksModel->append(otherRows.at(i));
+        }
+    }
+
+    const bool hasQuotes = (m_dailyRecallQuotesModel && m_dailyRecallQuotesModel->size() > 0);
+    const bool searching = !m_recentSearchQuery.trimmed().isEmpty();
+    const bool useHorizontalMosaic = isSquareScreen() && hasQuotes && !searching;
+
+    if (!otherRows.isEmpty()) {
+        QVariantMap secRow;
+        secRow["rowType"] = "section";
+        m_homeFeedModel->append(secRow);
+        if (useHorizontalMosaic) {
+            QVariantMap mosaicRow;
+            mosaicRow["rowType"] = "otherRecentMosaic";
+            m_homeFeedModel->append(mosaicRow);
+        } else {
+            for (int i = 0; i < otherRows.size(); ++i) {
+                m_homeFeedModel->append(otherRows.at(i));
+            }
+        }
+    } else if (!hasLastBook()) {
+        QVariantMap secRow;
+        secRow["rowType"] = "section";
+        m_homeFeedModel->append(secRow);
+        QVariantMap emptyRow;
+        emptyRow["rowType"] = "empty";
+        m_homeFeedModel->append(emptyRow);
+    }
 }
 
 // =============================================================================
@@ -9246,13 +10083,22 @@ void BookManager::jumpToHighlight(const QString &id)
     QString bookPath = hl.value("filePath").toString();
     int targetChapter = hl.value("chapterIndex").toInt();
 
+    m_pendingHighlightId = id;
+
     bool switchedBook = (bookPath != m_currentFilePath && !bookPath.isEmpty());
     if (switchedBook && !openBook(bookPath)) {
+        m_pendingHighlightId.clear();
         return;
     }
 
-    if (switchedBook && isPdf() && (m_totalChapters < targetChapter || m_isLoadingBook)) {
+    if (isPdf() && (switchedBook ? (m_totalChapters < targetChapter || m_isLoadingBook) : false)) {
+        m_pendingHighlightId.clear();
         m_pendingJumpPageAfterPdfOpen = targetChapter;
+    } else if (isPdf()) {
+        m_pendingHighlightId.clear();
+        goToChapter(targetChapter);
+    } else if (targetChapter == m_currentChapterIndex) {
+        emit requestScrollToHighlight(id);
     } else {
         goToChapter(targetChapter);
     }
@@ -9813,8 +10659,12 @@ void BookManager::syncToPersistentStorage()
     persistentSettings.clear();
 
     QStringList allKeys = settings.allKeys();
+    QHash<QString, QVariant> kv;
+    kv.reserve(allKeys.size());
     foreach (const QString &k, allKeys) {
-        persistentSettings.setValue(k, settings.value(k));
+        QVariant val = settings.value(k);
+        kv.insert(k, val);
+        persistentSettings.setValue(k, val);
     }
     persistentSettings.setValue("meta/lastSyncTime", (qlonglong)QDateTime::currentDateTime().toMSecsSinceEpoch());
     persistentSettings.setValue("meta/syncTimestamp", QDateTime::currentDateTime().toString(Qt::ISODate));
@@ -9874,14 +10724,14 @@ void BookManager::syncToPersistentStorage()
             if (!firstBook) out << ",\n";
             firstBook = false;
 
-            int pct = settings.value(QString("progressPct/%1").arg(p), 0).toInt();
-            int chap = settings.value(QString("progress/%1").arg(p), 0).toInt();
-            int page = settings.value(QString("pageInChapter/%1").arg(p), 1).toInt();
-            int totPages = settings.value(QString("totalPagesInChapter/%1").arg(p), 1).toInt();
-            int scroll = settings.value(QString("scrollPos/%1").arg(p), 0).toInt();
-            qlonglong lastRead = settings.value(QString("lastReadTime/%1").arg(p), 0).toLongLong();
-            bool isFav = settings.value(QString("favorites/%1").arg(p), false).toBool();
-            bool isRList = settings.value(QString("readingList/%1").arg(p), false).toBool();
+            int pct = kv.value(QString("progressPct/%1").arg(p), 0).toInt();
+            int chap = kv.value(QString("progress/%1").arg(p), 0).toInt();
+            int page = kv.value(QString("pageInChapter/%1").arg(p), 1).toInt();
+            int totPages = kv.value(QString("totalPagesInChapter/%1").arg(p), 1).toInt();
+            int scroll = kv.value(QString("scrollPos/%1").arg(p), 0).toInt();
+            qlonglong lastRead = kv.value(QString("lastReadTime/%1").arg(p), 0).toLongLong();
+            bool isFav = kv.value(QString("favorites/%1").arg(p), false).toBool();
+            bool isRList = kv.value(QString("readingList/%1").arg(p), false).toBool();
             bool isComp = (pct >= 100);
 
             out << "    {\n";
@@ -10433,80 +11283,27 @@ QString BookManager::exportAllHighlightsToMarkdown()
 
 QString BookManager::exportQuoteCardPng(const QString &quoteText, const QString &bookTitle, const QString &author, const QString &colorName)
 {
-    QString cleanQuote = quoteText.trimmed();
-    if (cleanQuote.isEmpty()) return QString();
-    if (cleanQuote.length() > 480) {
-        cleanQuote = cleanQuote.left(477).trimmed() + QString::fromUtf8("…");
-    }
-
     QColor accent("#D9AB60");
     if (colorName == "green") accent = QColor("#5FA876");
     else if (colorName == "blue") accent = QColor("#5B9BD5");
     else if (colorName == "pink") accent = QColor("#D6729B");
+    else if (colorName == "orange") accent = QColor("#F97316");
+    else if (colorName == "purple") accent = QColor("#A855F7");
+    else if (colorName == "red") accent = QColor("#EF4444");
 
-    QImage img(1080, 1080, QImage::Format_ARGB32);
-    img.fill(QColor("#14110E"));
-
-    QPainter p(&img);
-    p.setRenderHint(QPainter::Antialiasing, true);
-    p.setRenderHint(QPainter::TextAntialiasing, true);
-
-    // Outer card
-    QRect cardRect(72, 72, 936, 936);
-    p.fillRect(cardRect, QColor("#1D1915"));
-    p.setPen(QPen(QColor("#2E2720"), 2));
-    p.drawRect(cardRect);
-
-    // Accent left stripe
-    p.fillRect(QRect(72, 72, 10, 936), accent);
-
-    // Opening quote mark
-    QFont markFont("Georgia", 72, QFont::Bold);
-    p.setFont(markFont);
-    p.setPen(accent);
-    p.drawText(QRect(126, 106, 120, 110), Qt::AlignLeft | Qt::AlignTop, QString::fromUtf8("“"));
-
-    // Quote text
-    int fontSize = (cleanQuote.length() > 260) ? 26 : ((cleanQuote.length() > 140) ? 31 : 36);
-    QFont quoteFont("Georgia", fontSize);
-    p.setFont(quoteFont);
-    p.setPen(QColor("#F5EFE6"));
-    p.drawText(QRect(130, 210, 820, 560), Qt::AlignLeft | Qt::AlignVCenter | Qt::TextWordWrap, cleanQuote);
-
-    // Divider
-    p.setPen(QPen(QColor("#3A3128"), 2));
-    p.drawLine(130, 815, 950, 815);
-
-    // Book title & author
-    QString titleStr = bookTitle.trimmed().isEmpty() ? QString("Libris") : bookTitle.trimmed();
-    QFont titleFont("Sans", 22, QFont::Bold);
-    p.setFont(titleFont);
-    p.setPen(accent);
-    p.drawText(QRect(130, 840, 820, 44), Qt::AlignLeft | Qt::AlignVCenter, titleStr);
-
-    QString metaStr = author.trimmed().isEmpty() ? QString("Libris • BlackBerry 10") : (author.trimmed() + QString::fromUtf8("  •  Libris"));
-    QFont metaFont("Sans", 16);
-    p.setFont(metaFont);
-    p.setPen(QColor("#9C9488"));
-    p.drawText(QRect(130, 892, 820, 36), Qt::AlignLeft | Qt::AlignVCenter, metaStr);
-    p.end();
-
-    QString outDir = "/accounts/1000/shared/photos";
-    if (!QDir().exists(outDir)) {
-        outDir = persistentDataDir();
-    }
-    QDir().mkpath(outDir);
-    QString outPath = outDir + QString("/Libris_Quote_%1.png").arg(QDateTime::currentMSecsSinceEpoch());
-    if (img.save(outPath, "PNG")) {
-        return outPath;
-    }
-    return QString();
+    LibrisQuoteCard::QuoteCardOptions opts;
+    opts.quoteText = quoteText;
+    opts.bookTitle = bookTitle;
+    opts.author = author;
+    opts.accent = accent;
+    opts.darkObsidianStyle = false;
+    return LibrisQuoteCard::renderQuoteCardToPng(opts, persistentDataDir());
 }
 
 void BookManager::onBookUploadedFromWifi(const QString &filePath, const QString &fileName, qint64 fileSize)
 {
     qDebug() << "[BookManager] Book received via WiFi Drop:" << fileName << "(" << fileSize << "bytes) at" << filePath;
-    registerBookFile(filePath);
+    enqueueBookRegistration(filePath);
 }
 
 // =============================================================================
@@ -10636,6 +11433,63 @@ int BookManager::getShelfBookCount(const QString &shelfName) const
     return m_shelfBooks.value(shelfName).size();
 }
 
+bool BookManager::areAllBooksInShelf(const QVariantList &filePaths, const QString &shelfName) const
+{
+    QStringList paths = variantListToPaths(filePaths);
+    if (paths.isEmpty() || !m_customShelves.contains(shelfName)) {
+        return false;
+    }
+    const QStringList &books = m_shelfBooks.value(shelfName);
+    for (int i = 0; i < paths.size(); ++i) {
+        if (!books.contains(paths.at(i))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+int BookManager::batchSetShelfMembership(const QVariantList &filePaths, const QString &shelfName, bool add)
+{
+    QStringList paths = variantListToPaths(filePaths);
+    if (paths.isEmpty() || !m_customShelves.contains(shelfName)) {
+        return 0;
+    }
+    QStringList books = m_shelfBooks.value(shelfName);
+    int changed = 0;
+    for (int i = 0; i < paths.size(); ++i) {
+        const QString &fp = paths.at(i);
+        if (add) {
+            if (!books.contains(fp)) {
+                books.append(fp);
+                ++changed;
+            }
+        } else {
+            if (books.removeAll(fp) > 0) {
+                ++changed;
+            }
+        }
+    }
+    if (changed > 0) {
+        m_shelfBooks[shelfName] = books;
+        emit customShelvesChanged();
+        if (m_categoryFilter == ("shelf:" + shelfName)) {
+            applyFilterAndSort();
+        }
+        saveSettings();
+    }
+    return changed;
+}
+
+int BookManager::batchAddToShelf(const QVariantList &filePaths, const QString &shelfName)
+{
+    return batchSetShelfMembership(filePaths, shelfName, true);
+}
+
+int BookManager::batchRemoveFromShelf(const QVariantList &filePaths, const QString &shelfName)
+{
+    return batchSetShelfMembership(filePaths, shelfName, false);
+}
+
 // =============================================================================
 // CUSTOM .TTF / .OTF FONTS
 // =============================================================================
@@ -10678,6 +11532,34 @@ void BookManager::refreshCustomFonts()
         }
     }
     emit customFontsChanged();
+}
+
+bool BookManager::importCustomFont(const QString &sourcePath)
+{
+    QFileInfo srcInfo(sourcePath);
+    QString suffix = srcInfo.suffix().toLower();
+    if (!srcInfo.exists() || !srcInfo.isFile() || (suffix != "ttf" && suffix != "otf")) {
+        return false;
+    }
+
+    QString targetDir = "/accounts/1000/shared/documents/fonts";
+    QDir().mkpath(targetDir);
+    QString destPath = targetDir + "/" + srcInfo.fileName();
+    QString absSrc = srcInfo.absoluteFilePath();
+    QString absDest = QFileInfo(destPath).absoluteFilePath();
+    if (absSrc != absDest) {
+        if (QFile::exists(destPath)) {
+            QFile::remove(destPath);
+        }
+        if (!QFile::copy(sourcePath, destPath)) {
+            qWarning() << "[BookManager] Failed to copy font:" << sourcePath << "->" << destPath;
+            return false;
+        }
+    }
+
+    refreshCustomFonts();
+    setFontFamily(QString("custom:%1").arg(absDest));
+    return true;
 }
 
 QString BookManager::currentFontFaceCss() const
@@ -10744,7 +11626,7 @@ void BookManager::setWarmFilterEnabled(bool enabled)
     if (m_warmFilterEnabled != enabled) {
         m_warmFilterEnabled = enabled;
         emit warmFilterChanged();
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -10759,7 +11641,7 @@ void BookManager::setWarmFilterIntensity(int intensity)
     if (m_warmFilterIntensity != clamped) {
         m_warmFilterIntensity = clamped;
         emit warmFilterChanged();
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -10789,7 +11671,7 @@ void BookManager::setReaderBrightness(int brightness)
     if (m_formatBrightness.value(fmt, 100) != clamped) {
         m_formatBrightness.insert(fmt, clamped);
         emit readerBrightnessChanged();
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -10806,7 +11688,43 @@ void BookManager::setAutoNightTheme(bool enabled)
         if (m_autoNightTheme) {
             checkAutoNightTheme();
         }
-        saveSettings();
+        scheduleSaveSettings();
+    }
+}
+
+int BookManager::autoNightStartHour() const
+{
+    return m_autoNightStartHour;
+}
+
+void BookManager::setAutoNightStartHour(int hour)
+{
+    int clamped = qBound(0, hour, 23);
+    if (m_autoNightStartHour != clamped) {
+        m_autoNightStartHour = clamped;
+        emit autoNightScheduleChanged();
+        if (m_autoNightTheme) {
+            checkAutoNightTheme();
+        }
+        scheduleSaveSettings();
+    }
+}
+
+int BookManager::autoNightEndHour() const
+{
+    return m_autoNightEndHour;
+}
+
+void BookManager::setAutoNightEndHour(int hour)
+{
+    int clamped = qBound(0, hour, 23);
+    if (m_autoNightEndHour != clamped) {
+        m_autoNightEndHour = clamped;
+        emit autoNightScheduleChanged();
+        if (m_autoNightTheme) {
+            checkAutoNightTheme();
+        }
+        scheduleSaveSettings();
     }
 }
 
@@ -10814,7 +11732,13 @@ void BookManager::checkAutoNightTheme()
 {
     if (!m_autoNightTheme) return;
     int h = QTime::currentTime().hour();
-    if (h >= 20 || h < 6) {
+    bool isNight = false;
+    if (m_autoNightStartHour > m_autoNightEndHour) {
+        isNight = (h >= m_autoNightStartHour || h < m_autoNightEndHour);
+    } else if (m_autoNightStartHour < m_autoNightEndHour) {
+        isNight = (h >= m_autoNightStartHour && h < m_autoNightEndHour);
+    }
+    if (isNight) {
         if (m_theme != "dark") {
             setTheme("dark");
         }
@@ -10829,127 +11753,53 @@ void BookManager::checkAutoNightTheme()
 // DAILY HIGHLIGHT RECALL & SHAREABLE QUOTE CARD PNG EXPORT
 // =============================================================================
 
+void BookManager::rebuildDailyRecallQuotesModel()
+{
+    if (!m_dailyRecallQuotesModel) {
+        return;
+    }
+    m_dailyRecallQuotesModel->clear();
+    QList<QVariantMap> selected = LibrisQuoteRecall::selectHomeRecallQuotes(m_allHighlights, 4);
+    for (int i = 0; i < selected.size(); ++i) {
+        m_dailyRecallQuotesModel->append(selected.at(i));
+    }
+}
+
+void BookManager::onHighlightsUpdated()
+{
+    rebuildDailyRecallQuotesModel();
+    rebuildHomeFeedFromHistory();
+}
+
+bb::cascades::DataModel* BookManager::dailyRecallQuotesModel() const
+{
+    return m_dailyRecallQuotesModel;
+}
+
+int BookManager::dailyRecallQuoteCount() const
+{
+    return m_dailyRecallQuotesModel ? m_dailyRecallQuotesModel->size() : 0;
+}
+
 QVariantMap BookManager::dailyRecallQuote() const
 {
-    if (m_allHighlights.isEmpty()) {
+    QList<QVariantMap> selected = LibrisQuoteRecall::selectHomeRecallQuotes(m_allHighlights, 4);
+    if (selected.isEmpty()) {
         return QVariantMap();
     }
-    int idx = QDate::currentDate().dayOfYear() % m_allHighlights.size();
-    return m_allHighlights.at(idx);
+    return selected.first();
 }
 
 QString BookManager::exportQuoteCardImage(const QString &quoteText, const QString &bookTitle, const QString &author, const QString &note)
 {
-    QString trimmedQuote = quoteText.trimmed();
-    if (trimmedQuote.isEmpty()) {
-        return QString();
-    }
-
-    const int W = 1080;
-    const int H = 1080;
-    QImage img(W, H, QImage::Format_ARGB32);
-    img.fill(QColor(10, 9, 8));
-
-    QPainter painter(&img);
-    painter.setRenderHint(QPainter::Antialiasing, true);
-    painter.setRenderHint(QPainter::TextAntialiasing, true);
-
-    // Warm obsidian background gradient
-    QLinearGradient bgGrad(0, 0, W, H);
-    bgGrad.setColorAt(0.0, QColor(28, 24, 19));
-    bgGrad.setColorAt(1.0, QColor(8, 7, 6));
-    painter.fillRect(0, 0, W, H, bgGrad);
-
-    // Outer subtle hairline & inner brass frame
-    painter.setPen(QPen(QColor(42, 37, 30), 2));
-    painter.drawRect(44, 44, W - 88, H - 88);
-    painter.setPen(QPen(QColor(212, 163, 89, 140), 2));
-    painter.drawRect(60, 60, W - 120, H - 120);
-
-    // Decorative Brass Opening Quote Mark
-    QFont markFont("Georgia", 112, QFont::Bold);
-    painter.setFont(markFont);
-    painter.setPen(QColor(212, 163, 89));
-    painter.drawText(QRect(110, 95, 160, 140), Qt::AlignLeft | Qt::AlignTop, QString::fromUtf8("“"));
-
-    // Dynamic quote point size
-    int len = trimmedQuote.length();
-    int ptSize = (len <= 140) ? 42 : ((len <= 280) ? 34 : 27);
-    QFont quoteFont("Georgia", ptSize);
-    painter.setFont(quoteFont);
-    painter.setPen(QColor(245, 239, 230));
-
-    QRect quoteRect(116, 235, W - 232, note.trimmed().isEmpty() ? 575 : 460);
-    QString displayQuote = trimmedQuote;
-    if (displayQuote.length() > 520) {
-        displayQuote = displayQuote.left(517) + "...";
-    }
-    painter.drawText(quoteRect, Qt::AlignLeft | Qt::AlignVCenter | Qt::TextWordWrap, displayQuote);
-
-    // Optional personal note
-    QString trimmedNote = note.trimmed();
-    if (!trimmedNote.isEmpty()) {
-        QFont noteFont("Slate Pro", 22, QFont::Normal, true);
-        painter.setFont(noteFont);
-        painter.setPen(QColor(182, 173, 160));
-        QRect noteRect(116, 715, W - 232, 110);
-        painter.drawText(noteRect, Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap,
-                         QString::fromUtf8("Ghi chú: ") + trimmedNote);
-    }
-
-    // Brass Gold Footer Divider
-    painter.setPen(QPen(QColor(212, 163, 89, 180), 3));
-    painter.drawLine(116, 865, W - 116, 865);
-
-    // Book Title & Author (Bottom-Left)
-    QString safeTitle = bookTitle.trimmed().isEmpty() ? QString("Libris") : bookTitle.trimmed();
-    QFont titleFont("Slate Pro", 26, QFont::Bold);
-    painter.setFont(titleFont);
-    painter.setPen(QColor(245, 239, 230));
-    QFontMetrics fmTitle(titleFont);
-    painter.drawText(QRect(116, 892, 620, 44), Qt::AlignLeft | Qt::AlignVCenter,
-                     fmTitle.elidedText(safeTitle, Qt::ElideRight, 610));
-
-    QString safeAuthor = author.trimmed();
-    if (!safeAuthor.isEmpty()) {
-        QFont authorFont("Slate Pro", 20);
-        painter.setFont(authorFont);
-        painter.setPen(QColor(156, 148, 136));
-        QFontMetrics fmAuth(authorFont);
-        painter.drawText(QRect(116, 940, 620, 36), Qt::AlignLeft | Qt::AlignVCenter,
-                         fmAuth.elidedText(safeAuthor, Qt::ElideRight, 610));
-    }
-
-    // Mini Libris Emblem + LIBRIS Wordmark (Bottom-Right)
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(QColor(245, 239, 230));
-    painter.drawRect(808, 898, 10, 40);
-    painter.drawRect(808, 928, 30, 10);
-    painter.setBrush(QColor(212, 163, 89));
-    QPolygon ribbonPoly;
-    ribbonPoly << QPoint(825, 898) << QPoint(837, 898) << QPoint(837, 922) << QPoint(831, 916) << QPoint(825, 922);
-    painter.drawPolygon(ribbonPoly);
-
-    QFont brandFont("Slate Pro", 22, QFont::Bold);
-    brandFont.setLetterSpacing(QFont::AbsoluteSpacing, 5);
-    painter.setFont(brandFont);
-    painter.setPen(QColor(230, 192, 123));
-    painter.drawText(QRect(850, 898, 130, 44), Qt::AlignLeft | Qt::AlignVCenter, "LIBRIS");
-
-    painter.end();
-
-    QString outDir = "/accounts/1000/shared/photos";
-    QDir().mkpath(outDir);
-    if (!QFileInfo(outDir).isWritable()) {
-        outDir = persistentDataDir();
-        QDir().mkpath(outDir);
-    }
-    QString stamp = QDateTime::currentDateTime().toString("yyyyMMdd_hhmmss");
-    QString outPath = outDir + QString("/Libris_Quote_%1.png").arg(stamp);
-    if (img.save(outPath, "PNG")) {
-        return outPath;
-    }
-    return QString();
+    LibrisQuoteCard::QuoteCardOptions opts;
+    opts.quoteText = quoteText;
+    opts.bookTitle = bookTitle;
+    opts.author = author;
+    opts.note = note;
+    opts.accent = QColor(212, 163, 89);
+    opts.darkObsidianStyle = true;
+    return LibrisQuoteCard::renderQuoteCardToPng(opts, persistentDataDir());
 }
 
 
@@ -10968,7 +11818,7 @@ void BookManager::setVolumeKeyTurnEnabled(bool enabled)
         m_volumeKeyTurnEnabled = enabled;
         emit volumeKeyTurnEnabledChanged();
         updateVolumeKeyWatchers();
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -11034,7 +11884,7 @@ void BookManager::setFocusModeEnabled(bool enabled)
     if (m_focusModeEnabled != enabled) {
         m_focusModeEnabled = enabled;
         emit focusModeChanged();
-        saveSettings();
+        scheduleSaveSettings();
     }
 }
 
@@ -11115,7 +11965,18 @@ QVariantList BookManager::allBooksSnapshot() const
     return out;
 }
 
-QString BookManager::createBackupArchive()
+static bool isSensitiveBackupKey(const QString &key)
+{
+    return (key == "reader/geminiApiKey" ||
+            key == "reader/zaloApiKey" ||
+            key == "reader/fptApiKey" ||
+            key == "reader/voiceRssApiKey" ||
+            key == "reader/customApiKey" ||
+            key == "opds/catalogs" ||
+            key == "opdsCatalogs");
+}
+
+QString BookManager::createBackupArchive(bool redactSensitiveSettings)
 {
     syncToPersistentStorage();
 
@@ -11124,10 +11985,28 @@ QString BookManager::createBackupArchive()
     QString stamp = QDateTime::currentDateTime().toString("yyyyMMdd_HHmmss");
     QString outPath = dirPath + QString("/libris_backup_%1.librisbackup").arg(stamp);
 
+    QString redactedIniPath;
+    if (redactSensitiveSettings) {
+        QString srcIni = persistentDataFilePath();
+        if (QFile::exists(srcIni)) {
+            redactedIniPath = dirPath + QString("/.libris_userdata_redacted_%1.ini").arg(stamp);
+            QSettings src(srcIni, QSettings::IniFormat);
+            QSettings dst(redactedIniPath, QSettings::IniFormat);
+            dst.clear();
+            foreach (const QString &k, src.allKeys()) {
+                if (!isSensitiveBackupKey(k)) {
+                    dst.setValue(k, src.value(k));
+                }
+            }
+            dst.sync();
+        }
+    }
+
     mz_zip_archive zip;
     memset(&zip, 0, sizeof(zip));
     QByteArray outUtf8 = outPath.toUtf8();
     if (!mz_zip_writer_init_file(&zip, outUtf8.constData(), 0)) {
+        if (!redactedIniPath.isEmpty()) QFile::remove(redactedIniPath);
         return QString();
     }
 
@@ -11141,7 +12020,7 @@ QString BookManager::createBackupArchive()
 
     int addedCount = 0;
     for (int i = 0; i < files.size(); ++i) {
-        QString full = dirPath + "/" + files.at(i);
+        QString full = (i == 0 && !redactedIniPath.isEmpty()) ? redactedIniPath : (dirPath + "/" + files.at(i));
         if (QFile::exists(full)) {
             QByteArray nameUtf8 = files.at(i).toUtf8();
             QByteArray fullUtf8 = full.toUtf8();
@@ -11149,6 +12028,10 @@ QString BookManager::createBackupArchive()
                 addedCount++;
             }
         }
+    }
+
+    if (!redactedIniPath.isEmpty()) {
+        QFile::remove(redactedIniPath);
     }
 
     if (!mz_zip_writer_finalize_archive(&zip)) {

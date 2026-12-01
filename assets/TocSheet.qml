@@ -4,6 +4,7 @@ Sheet {
     id: tocSheet
 
     property string filterText: ""
+    property int tocCount: 0
 
     Page {
         titleBar: TitleBar {
@@ -67,7 +68,7 @@ Sheet {
                 layout: DockLayout {}
 
                 Container {
-                    visible: tocDataModel.size() === 0
+                    visible: tocSheet.tocCount === 0
                     horizontalAlignment: HorizontalAlignment.Center
                     verticalAlignment: VerticalAlignment.Center
                     leftPadding: bookManager.dp(28)
@@ -97,7 +98,7 @@ Sheet {
 
                 ListView {
                     id: tocListView
-                    visible: tocDataModel.size() > 0
+                    visible: tocSheet.tocCount > 0
                     horizontalAlignment: HorizontalAlignment.Fill
                     verticalAlignment: VerticalAlignment.Fill
 
@@ -184,12 +185,52 @@ Sheet {
         }
     }
 
+    property string _populatedBookPath: ""
+    property int _populatedChapterIdx: -1
+    property string _populatedFilterText: ""
+    property bool _tocDirty: true
+
     function populateToc(scrollToActive) {
-        var raw = bookManager.tocList;
+        var curPath = bookManager.currentFilePath;
         var activeIdx = bookManager.currentChapterIndex;
+        var f = tocSheet.filterText;
+
+        if (!tocSheet._tocDirty && tocSheet._populatedBookPath === curPath && tocSheet._populatedFilterText === f && tocDataModel.size() > 0) {
+            if (tocSheet._populatedChapterIdx === activeIdx) {
+                return;
+            }
+            // Fast path: only update old & new active highlight rows without rebuilding whole TOC list
+            var newActiveRow = -1;
+            for (var r = 0; r < tocDataModel.size(); ++r) {
+                var rowItem = tocDataModel.data([r]);
+                var isCur = bookManager.isPdf ? (rowItem.page === activeIdx) : (rowItem.index === activeIdx);
+                if (rowItem.isActive !== isCur) {
+                    var updated = {
+                        "title": rowItem.title,
+                        "index": rowItem.index,
+                        "chapterIndex": rowItem.chapterIndex,
+                        "page": rowItem.page,
+                        "pageNumber": rowItem.pageNumber,
+                        "anchor": rowItem.anchor,
+                        "level": rowItem.level,
+                        "isActive": isCur
+                    };
+                    tocDataModel.replace(r, updated);
+                }
+                if (isCur && newActiveRow === -1) {
+                    newActiveRow = r;
+                }
+            }
+            tocSheet._populatedChapterIdx = activeIdx;
+            if (scrollToActive && newActiveRow > 0) {
+                tocListView.scrollToItem([newActiveRow], ScrollAnimation.None);
+            }
+            return;
+        }
+
+        var raw = bookManager.tocList;
         var isPdf = bookManager.isPdf;
         var filtered = [];
-        var f = tocSheet.filterText;
         var activeRow = -1;
 
         for (var i = 0; i < raw.length; ++i) {
@@ -218,18 +259,45 @@ Sheet {
 
         tocDataModel.clear();
         tocDataModel.append(filtered);
+        tocSheet.tocCount = filtered.length;
+        tocSheet._populatedBookPath = curPath;
+        tocSheet._populatedChapterIdx = activeIdx;
+        tocSheet._populatedFilterText = f;
+        tocSheet._tocDirty = false;
         if (scrollToActive && activeRow > 0) {
             tocListView.scrollToItem([activeRow], ScrollAnimation.None);
         }
     }
 
+    function onTocUpdated() {
+        tocSheet._tocDirty = true;
+        tocSheet.populateToc(false);
+    }
+
+    onCreationCompleted: {
+        bookManager.tocListChanged.connect(tocSheet.onTocUpdated);
+    }
+
+    function cleanup() {
+        try {
+            if (typeof bookManager !== "undefined" && bookManager) {
+                bookManager.tocListChanged.disconnect(tocSheet.onTocUpdated);
+            }
+        } catch (e) {}
+    }
+
     onOpened: {
-        filterField.text = "";
-        tocSheet.filterText = "";
-        populateToc(true);
+        if (filterField.text !== "") {
+            filterField.text = "";
+        }
+        if (tocSheet.filterText !== "") {
+            tocSheet.filterText = "";
+        }
+        tocSheet.populateToc(true);
     }
 
     onFilterTextChanged: {
-        populateToc(false);
+        tocSheet._tocDirty = true;
+        tocSheet.populateToc(false);
     }
 }

@@ -3,7 +3,7 @@ import bb.cascades 1.3
 Container {
     id: coverRootContainer
     layout: DockLayout {}
-    background: Color.create("#0E0C0A")
+    background: Color.create("#000000")
     horizontalAlignment: HorizontalAlignment.Fill
     verticalAlignment: VerticalAlignment.Fill
 
@@ -21,6 +21,15 @@ Container {
 
     property int goalSeconds: Math.max(60, bookManager.dailyGoalMinutes * 60)
     property int goalPct: Math.min(100, Math.round((bookManager.todayReadingSeconds * 100) / goalSeconds))
+    property bool isCompactCover: false
+
+    attachedObjects: [
+        LayoutUpdateHandler {
+            onLayoutFrameChanged: {
+                coverRootContainer.isCompactCover = (layoutFrame.height > 0 && layoutFrame.height < 260);
+            }
+        }
+    ]
 
     // 1. Reader Active State: Book Cover + % Progress
     Container {
@@ -58,9 +67,9 @@ Container {
             Container {
                 horizontalAlignment: HorizontalAlignment.Center
                 verticalAlignment: VerticalAlignment.Center
-                leftPadding: bookManager.dp(18)
-                rightPadding: bookManager.dp(18)
-                bottomPadding: bookManager.dp(24)
+                leftPadding: coverRootContainer.isCompactCover ? bookManager.dp(12) : bookManager.dp(18)
+                rightPadding: coverRootContainer.isCompactCover ? bookManager.dp(12) : bookManager.dp(18)
+                bottomPadding: coverRootContainer.isCompactCover ? bookManager.dp(10) : bookManager.dp(24)
 
                 Label {
                     horizontalAlignment: HorizontalAlignment.Center
@@ -71,7 +80,7 @@ Container {
                     textStyle.textAlign: TextAlign.Center
                     textStyle.color: Color.create("#F5EFE6")
                     multiline: true
-                    autoSize.maxLineCount: 3
+                    autoSize.maxLineCount: coverRootContainer.isCompactCover ? 2 : 3
                 }
             }
         }
@@ -85,10 +94,10 @@ Container {
             Container {
                 visible: coverPath !== ""
                 horizontalAlignment: HorizontalAlignment.Fill
-                topPadding: bookManager.dp(8)
-                bottomPadding: bookManager.dp(8)
-                leftPadding: bookManager.dp(12)
-                rightPadding: bookManager.dp(12)
+                topPadding: coverRootContainer.isCompactCover ? bookManager.dp(4) : bookManager.dp(8)
+                bottomPadding: coverRootContainer.isCompactCover ? bookManager.dp(4) : bookManager.dp(8)
+                leftPadding: coverRootContainer.isCompactCover ? bookManager.dp(8) : bookManager.dp(12)
+                rightPadding: coverRootContainer.isCompactCover ? bookManager.dp(8) : bookManager.dp(12)
                 layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
 
                 Label {
@@ -98,8 +107,8 @@ Container {
                     textStyle.base: SystemDefaults.TextStyles.SubtitleText
                     textStyle.fontWeight: FontWeight.Normal
                     textStyle.color: Color.create("#F5EFE6")
-                    multiline: true
-                    autoSize.maxLineCount: 2
+                    multiline: !coverRootContainer.isCompactCover
+                    autoSize.maxLineCount: coverRootContainer.isCompactCover ? 1 : 2
                 }
 
                 Label {
@@ -116,7 +125,7 @@ Container {
                 horizontalAlignment: HorizontalAlignment.Fill
                 preferredHeight: bookManager.dp(4)
                 minHeight: bookManager.dp(4)
-                background: Color.create("#26211B")
+                background: Color.create("#262626")
                 layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
 
                 Container {
@@ -180,11 +189,12 @@ Container {
         Container {
             horizontalAlignment: HorizontalAlignment.Fill
             verticalAlignment: VerticalAlignment.Center
-            leftPadding: bookManager.dp(16)
-            rightPadding: bookManager.dp(16)
+            leftPadding: coverRootContainer.isCompactCover ? bookManager.dp(10) : bookManager.dp(16)
+            rightPadding: coverRootContainer.isCompactCover ? bookManager.dp(10) : bookManager.dp(16)
             layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
 
             Label {
+                visible: !coverRootContainer.isCompactCover
                 horizontalAlignment: HorizontalAlignment.Center
                 text: qsTr("Hôm nay") + Retranslate.onLanguageChanged
                 textStyle.base: SystemDefaults.TextStyles.SmallText
@@ -192,7 +202,7 @@ Container {
             }
 
             Label {
-                topMargin: bookManager.dp(4)
+                topMargin: coverRootContainer.isCompactCover ? 0 : bookManager.dp(4)
                 horizontalAlignment: HorizontalAlignment.Center
                 text: bookManager.todayReadingTimeStr
                 textStyle.base: SystemDefaults.TextStyles.TitleText
@@ -201,7 +211,7 @@ Container {
             }
 
             Label {
-                topMargin: bookManager.dp(4)
+                topMargin: coverRootContainer.isCompactCover ? bookManager.dp(2) : bookManager.dp(4)
                 horizontalAlignment: HorizontalAlignment.Center
                 text: qsTr("Mục tiêu:") + " " + bookManager.dailyGoalMinutes + " " + qsTr("phút") + " (" + goalPct + "%)"
                 textStyle.base: SystemDefaults.TextStyles.SmallText
@@ -209,11 +219,11 @@ Container {
             }
 
             Container {
-                topMargin: bookManager.dp(10)
+                topMargin: coverRootContainer.isCompactCover ? bookManager.dp(6) : bookManager.dp(10)
                 horizontalAlignment: HorizontalAlignment.Fill
                 preferredHeight: bookManager.dp(6)
                 minHeight: bookManager.dp(6)
-                background: Color.create("#26211B")
+                background: Color.create("#262626")
                 layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
 
                 Container {
@@ -231,7 +241,7 @@ Container {
             }
 
             Label {
-                visible: bookTitle !== ""
+                visible: bookTitle !== "" && !coverRootContainer.isCompactCover
                 topMargin: bookManager.dp(12)
                 horizontalAlignment: HorizontalAlignment.Center
                 text: bookTitle

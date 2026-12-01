@@ -1,5 +1,6 @@
 import bb.cascades 1.3
 import bb.system 1.2
+import "settings"
 
 Sheet {
     id: opdsSheet
@@ -16,6 +17,30 @@ Sheet {
         while (opdsNavPane.top && opdsNavPane.top !== opdsPage && guard++ < 8) {
             opdsNavPane.pop();
         }
+        try {
+            if (typeof opdsManager !== "undefined" && opdsManager) {
+                opdsManager.bookDownloaded.disconnect(opdsSheet.onOpdsBookDownloaded);
+                opdsManager.downloadFailed.disconnect(opdsSheet.onOpdsDownloadFailed);
+                opdsManager.downloadQueued.disconnect(opdsSheet.onOpdsDownloadQueued);
+            }
+        } catch (e) {}
+    }
+
+    function onOpdsBookDownloaded(filePath, title) {
+        opdsSheet.lastDownloadedBookPath = filePath;
+        opdsSheet.lastDownloadedBookTitle = title;
+        opdsToast.body = qsTr("Đã tải xong: ") + title;
+        opdsToast.show();
+    }
+
+    function onOpdsDownloadFailed(err) {
+        opdsToast.body = err;
+        opdsToast.show();
+    }
+
+    function onOpdsDownloadQueued(title, queueSize) {
+        opdsToast.body = (qsTr("Đã thêm vào hàng đợi") + " (" + queueSize + "): " + title) + Retranslate.onLanguageChanged;
+        opdsToast.show();
     }
 
     function openAddCatalogPage(item) {
@@ -391,7 +416,7 @@ Sheet {
                         listItemComponents: [
                             ListItemComponent {
                                 type: "header"
-                                Header {
+                                SectionHeader {
                                     title: ListItemData ? ListItemData : ""
                                 }
                             },
@@ -917,19 +942,8 @@ Sheet {
     ]
 
     onCreationCompleted: {
-        opdsManager.bookDownloaded.connect(function(filePath, title) {
-            opdsSheet.lastDownloadedBookPath = filePath;
-            opdsSheet.lastDownloadedBookTitle = title;
-            opdsToast.body = qsTr("Đã tải xong: ") + title;
-            opdsToast.show();
-        });
-        opdsManager.downloadFailed.connect(function(err) {
-            opdsToast.body = err;
-            opdsToast.show();
-        });
-        opdsManager.downloadQueued.connect(function(title, queueSize) {
-            opdsToast.body = (qsTr("Đã thêm vào hàng đợi") + " (" + queueSize + "): " + title) + Retranslate.onLanguageChanged;
-            opdsToast.show();
-        });
+        opdsManager.bookDownloaded.connect(opdsSheet.onOpdsBookDownloaded);
+        opdsManager.downloadFailed.connect(opdsSheet.onOpdsDownloadFailed);
+        opdsManager.downloadQueued.connect(opdsSheet.onOpdsDownloadQueued);
     }
 }

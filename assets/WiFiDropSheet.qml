@@ -15,10 +15,38 @@ Sheet {
     }
 
     function refreshModel() {
-        dropFilesModel.clear();
         var files = wifiDropServer.uploadedFiles;
-        for (var i = 0; i < files.length; ++i) {
-            dropFilesModel.append(files[i]);
+        if (!files || files.length === 0) {
+            dropFilesModel.clear();
+            return;
+        }
+        if (dropFilesModel.size() === 0) {
+            dropFilesModel.append(files);
+            return;
+        }
+        var topItem = dropFilesModel.value(0);
+        var topPath = topItem ? topItem.path : "";
+        var topTime = topItem ? topItem.time : "";
+        var insertCount = 0;
+        for (var k = 0; k < files.length; ++k) {
+            if (files[k].path === topPath && files[k].time === topTime) {
+                break;
+            }
+            insertCount++;
+        }
+        if (insertCount === 0 && dropFilesModel.size() === files.length) {
+            return;
+        }
+        if (insertCount >= files.length) {
+            dropFilesModel.clear();
+            dropFilesModel.append(files);
+            return;
+        }
+        for (var m = insertCount - 1; m >= 0; --m) {
+            dropFilesModel.insert(0, files[m]);
+        }
+        while (dropFilesModel.size() > 100) {
+            dropFilesModel.removeAt(dropFilesModel.size() - 1);
         }
     }
 
@@ -167,7 +195,7 @@ Sheet {
                             text: wifiDropServer.accessPin.split("").join(" ")
                             textStyle.base: SystemDefaults.TextStyles.BigText
                             textStyle.fontSize: FontSize.PointValue
-                            textStyle.fontSizeValue: 18
+                            textStyle.fontSizeValue: 15
                             textStyle.fontWeight: FontWeight.Bold
                             textStyle.color: Color.create(bookManager.uiAccent)
                         }
@@ -412,5 +440,13 @@ Sheet {
 
     onCreationCompleted: {
         wifiDropServer.uploadedFilesChanged.connect(refreshModel);
+    }
+
+    onClosed: {
+        try {
+            if (typeof wifiDropServer !== "undefined" && wifiDropServer) {
+                wifiDropServer.uploadedFilesChanged.disconnect(refreshModel);
+            }
+        } catch (e) {}
     }
 }

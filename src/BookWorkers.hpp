@@ -14,6 +14,8 @@
 #include <QDateTime>
 #include <QCryptographicHash>
 #include <QMetaType>
+#include <QMutex>
+#include <QMutexLocker>
 #include "EpubParser.hpp"
 #include "TxtParser.hpp"
 #include "Fb2Parser.hpp"
@@ -70,6 +72,7 @@ public:
     explicit SearchWorker(const SearchParams &params, QObject *parent = 0);
     ~SearchWorker();
     void cancel();
+    static QString extractSnippet(const QString &text, int matchPos, int matchLen, const QString &query = QString());
 
 signals:
     void searchCompleted(const QVariantList &results);
@@ -80,8 +83,6 @@ protected:
 private:
     SearchParams m_params;
     QAtomicInt m_cancelled;
-
-    static QString extractSnippet(const QString &text, int matchPos, int matchLen, const QString &query = QString());
 };
 
 struct ScanPrefsSnapshot {
@@ -108,6 +109,9 @@ public:
     void setPrefsSnapshot(const ScanPrefsSnapshot &prefs);
     void cancel(bool emitPartial = false);
 
+    static void extractSeriesFromTitleOrFile(const QString &title, const QString &rawFileName, QString &outSeries, int &outSeriesIndex);
+    static QHash<QString, QString> indexCoverCache(const QString &cacheDir);
+
 signals:
     void scanCompleted(const QList<QVariantMap> &allBooks);
 
@@ -115,8 +119,8 @@ protected:
     void run();
 
 private:
-    void scanDir(const QString &dirPath, int depth, QSet<QString> &visitedDirs, QSet<QString> &addedPaths, QList<QVariantMap> &books);
-    void extractSeriesFromTitleOrFile(const QString &title, const QString &rawFileName, QString &outSeries, int &outSeriesIndex);
+    void scanDir(const QString &dirPath, int depth, QSet<QString> &visitedDirs, QSet<QString> &addedPaths,
+                 const QHash<QString, QString> &coverCache, QList<QVariantMap> &books);
 
     QStringList m_searchRoots;
     QString m_cacheDir;
@@ -142,6 +146,53 @@ protected:
 private:
     QStringList m_bookPaths;
     QString m_cacheDir;
+    QAtomicInt m_cancelled;
+};
+
+class ImportMetaWorker : public QThread
+{
+    Q_OBJECT
+public:
+    explicit ImportMetaWorker(const QString &cacheDir, QObject *parent = 0);
+    ~ImportMetaWorker();
+    void enqueue(const QString &filePath);
+    bool hasPending();
+    void cancel();
+
+signals:
+    void bookMetaExtracted(const QVariantMap &bookMap);
+
+protected:
+    void run();
+
+private:
+    QString m_cacheDir;
+    QMutex m_mutex;
+    QStringList m_queue;
+    QAtomicInt m_cancelled;
+};
+
+class PdfOcrWorker : public QThread
+{
+    Q_OBJECT
+public:
+    explicit PdfOcrWorker(const QString &filePath, const QString &password, int pageNumber, int rotDeg, int generation, QObject *parent = 0);
+    ~PdfOcrWorker();
+    void cancel();
+    bool matches(const QString &filePath, int pageNumber) const;
+
+signals:
+    void ocrFinished(int generation, int pageNumber, const QString &filePath, bool success, const QString &text, const QVariantList &words);
+
+protected:
+    void run();
+
+private:
+    QString m_filePath;
+    QString m_password;
+    int m_pageNumber;
+    int m_rotDeg;
+    int m_generation;
     QAtomicInt m_cancelled;
 };
 

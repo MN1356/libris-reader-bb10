@@ -27,9 +27,19 @@ Page {
             scrollRole: ScrollRole.Main
             horizontalAlignment: HorizontalAlignment.Fill
             verticalAlignment: VerticalAlignment.Fill
+            scrollViewProperties.overScrollEffectMode: OverScrollEffectMode.None
+            attachedObjects: [
+                LayoutUpdateHandler {
+                    onLayoutFrameChanged: {
+                        if (layoutFrame.height > 0) scrollContentContainer.minHeight = layoutFrame.height;
+                    }
+                }
+            ]
 
             Container {
+                id: scrollContentContainer
                 horizontalAlignment: HorizontalAlignment.Fill
+                background: Color.create(bookManager.uiBg)
                 bottomPadding: bookManager.dp(32)
 
                 Container {
@@ -41,22 +51,31 @@ Page {
 
                     Container {
                         horizontalAlignment: HorizontalAlignment.Fill
-                        background: Color.create(bookManager.uiCard)
-                        topPadding: bookManager.dp(12)
-                        bottomPadding: bookManager.dp(12)
-                        leftPadding: bookManager.dp(14)
-                        rightPadding: bookManager.dp(14)
+                        background: Color.create(bookManager.uiHairline)
+                        leftPadding: 1
+                        rightPadding: 1
+                        topPadding: 1
+                        bottomPadding: 1
 
-                        Label {
-                            multiline: true
-                            text: qsTr("Gửi báo lỗi hoặc góp ý qua Email BlackBerry Hub tới nhatlm0910@gmail.com. Đính kèm nhật ký kỹ thuật là tùy chọn.") + Retranslate.onLanguageChanged
-                            textStyle.base: SystemDefaults.TextStyles.SmallText
-                            textStyle.color: Color.create(bookManager.uiMuted)
+                        Container {
+                            horizontalAlignment: HorizontalAlignment.Fill
+                            background: Color.create(bookManager.uiCard)
+                            topPadding: bookManager.dp(12)
+                            bottomPadding: bookManager.dp(12)
+                            leftPadding: bookManager.dp(14)
+                            rightPadding: bookManager.dp(14)
+
+                            Label {
+                                multiline: true
+                                text: qsTr("Gửi báo lỗi hoặc góp ý qua Email BlackBerry Hub tới nhatlm0910@gmail.com. Đính kèm nhật ký kỹ thuật là tùy chọn.") + Retranslate.onLanguageChanged
+                                textStyle.base: SystemDefaults.TextStyles.SmallText
+                                textStyle.color: Color.create(bookManager.uiMuted)
+                            }
                         }
                     }
                 }
 
-                Header {
+                SectionHeader {
                     title: qsTr("NỘI DUNG BÁO LỖI") + Retranslate.onLanguageChanged
                 }
 
@@ -101,7 +120,7 @@ Page {
                     }
                 }
 
-                Header {
+                SectionHeader {
                     topMargin: bookManager.dp(6)
                     title: qsTr("TÙY CHỌN KỸ THUẬT") + Retranslate.onLanguageChanged
                 }
@@ -109,7 +128,7 @@ Page {
                 ToggleableListItem {
                     id: includeLogToggle
                     title: qsTr("Đính kèm nhật ký kỹ thuật (Log)") + Retranslate.onLanguageChanged
-                    subtitle: qsTr("Không bắt buộc — gửi kèm ~60 dòng log gần nhất để hỗ trợ sửa lỗi") + Retranslate.onLanguageChanged
+                    subtitle: qsTr("Kèm ~60 dòng nhật ký gần nhất") + Retranslate.onLanguageChanged
                     checked: false
                     onToggled: {
                         includeLogToggle.checked = checked;

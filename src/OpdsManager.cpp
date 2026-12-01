@@ -17,6 +17,7 @@
 #include <QScriptValueIterator>
 #include <QDateTime>
 #include <QStringList>
+#include <QTimer>
 #include <cstring>
 
 OpdsManager::OpdsManager(BookManager *bookManager, QObject *parent)
@@ -40,7 +41,10 @@ OpdsManager::OpdsManager(BookManager *bookManager, QObject *parent)
     , m_currentPassword("")
     , m_feedReply(NULL)
     , m_openSearchReply(NULL)
+    , m_feedTlsWorker(NULL)
+    , m_openSearchTlsWorker(NULL)
     , m_downloadReply(NULL)
+    , m_downloadTlsWorker(NULL)
     , m_downloadFile(NULL)
     , m_feedRedirectCount(0)
     , m_downloadRedirectCount(0)
@@ -59,6 +63,9 @@ OpdsManager::OpdsManager(BookManager *bookManager, QObject *parent)
 
 OpdsManager::~OpdsManager()
 {
+    retireTlsWorker(m_feedTlsWorker, this, true);
+    retireTlsWorker(m_openSearchTlsWorker, this, true);
+    retireTlsWorker(m_downloadTlsWorker, this, true);
     if (m_feedReply) {
         {
             QNetworkReply *_dying = m_feedReply;
@@ -370,9 +377,18 @@ void OpdsManager::prepareRequest(QNetworkRequest &req)
     req.setRawHeader("User-Agent", "Mozilla/5.0 (BlackBerry; U; BlackBerry 10; en-US) AppleWebKit/537.36 (KHTML, like Gecko) Libris/2.0");
     QSslConfiguration sslConfig = QSslConfiguration::defaultConfiguration();
     sslConfig.setProtocol(QSsl::AnyProtocol);
-    sslConfig.setPeerVerifyMode(QSslSocket::defaultCaCertificates().isEmpty() ? QSslSocket::VerifyNone : QSslSocket::VerifyPeer);
+    sslConfig.setPeerVerifyMode(QSslSocket::VerifyPeer);
     sslConfig.setSslOption(QSsl::SslOptionDisableServerNameIndication, false);
     req.setSslConfiguration(sslConfig);
+}
+
+void OpdsManager::onReplyTimeout()
+{
+    QObject *s = sender();
+    QNetworkReply *reply = s ? qobject_cast<QNetworkReply*>(s->parent()) : 0;
+    if (reply) {
+        reply->abort();
+    }
 }
 
 void OpdsManager::setupReply(QNetworkReply *reply)
@@ -380,19 +396,31 @@ void OpdsManager::setupReply(QNetworkReply *reply)
     if (!reply) return;
     QSslConfiguration sslConfig = QSslConfiguration::defaultConfiguration();
     sslConfig.setProtocol(QSsl::AnyProtocol);
-    sslConfig.setPeerVerifyMode(QSslSocket::defaultCaCertificates().isEmpty() ? QSslSocket::VerifyNone : QSslSocket::VerifyPeer);
+    sslConfig.setPeerVerifyMode(QSslSocket::VerifyPeer);
     sslConfig.setSslOption(QSsl::SslOptionDisableServerNameIndication, false);
     reply->setSslConfiguration(sslConfig);
     connect(reply, SIGNAL(sslErrors(QList<QSslError>)), this, SLOT(onSslErrors(QList<QSslError>)));
 
     QTimer *timeoutTimer = new QTimer(reply);
     timeoutTimer->setSingleShot(true);
-    connect(timeoutTimer, SIGNAL(timeout()), reply, SLOT(abort()));
+    connect(timeoutTimer, SIGNAL(timeout()), this, SLOT(onReplyTimeout()));
     timeoutTimer->start(30000);
+}
+
+TlsHttpWorker* OpdsManager::createOpdsTlsWorker(const QString &urlStr, const QString &acceptHeader, const QString &outputFilePath)
+{
+    TlsHttpWorker *worker = new TlsHttpWorker(urlStr, acceptHeader, outputFilePath, this);
+    worker->setUserAgent("Mozilla/5.0 (BlackBerry; U; BlackBerry 10; en-US) AppleWebKit/537.36 (KHTML, like Gecko) Libris/2.0");
+    if (!m_currentUsername.isEmpty()) {
+        QString auth = QString("%1:%2").arg(m_currentUsername, m_currentPassword);
+        worker->addHeader("Authorization", "Basic " + QString::fromLatin1(auth.toUtf8().toBase64()));
+    }
+    return worker;
 }
 
 void OpdsManager::sendFeedRequest(const QString &urlStr)
 {
+    retireTlsWorker(m_feedTlsWorker, this, false);
     if (m_feedReply) {
         {
             QNetworkReply *_dying = m_feedReply;
@@ -409,10 +437,20 @@ void OpdsManager::sendFeedRequest(const QString &urlStr)
     m_statusMessage = tr("Đang tải dữ liệu...");
     emit statusMessageChanged();
 
+    const QString acceptHdr = "application/opds+json, application/opds-publication+json, application/atom+xml;profile=opds-catalog, application/atom+xml, application/xml, text/xml, application/json, */*";
+    if (urlStr.trimmed().startsWith("https://", Qt::CaseInsensitive)) {
+        m_feedTlsWorker = createOpdsTlsWorker(urlStr.trimmed(), acceptHdr);
+        m_feedTlsWorker->setProperty("reqUrl", urlStr.trimmed());
+        connect(m_feedTlsWorker, SIGNAL(requestFinished(bool,int,QByteArray,QString)),
+                this, SLOT(onFeedTlsFinished(bool,int,QByteArray,QString)));
+        m_feedTlsWorker->start();
+        return;
+    }
+
     QUrl url = QUrl::fromEncoded(urlStr.toUtf8());
     QNetworkRequest req(url);
     prepareRequest(req);
-    req.setRawHeader("Accept", "application/opds+json, application/opds-publication+json, application/atom+xml;profile=opds-catalog, application/atom+xml, application/xml, text/xml, application/json, */*");
+    req.setRawHeader("Accept", acceptHdr.toUtf8());
 
     if (!m_currentUsername.isEmpty()) {
         QString auth = QString("%1:%2").arg(m_currentUsername, m_currentPassword);
@@ -423,6 +461,40 @@ void OpdsManager::sendFeedRequest(const QString &urlStr)
     m_feedReply = m_nam->get(req);
     setupReply(m_feedReply);
     connect(m_feedReply, SIGNAL(finished()), this, SLOT(onFeedReplyFinished()));
+}
+
+void OpdsManager::onFeedTlsFinished(bool ok, int httpStatus, const QByteArray &data, const QString &errorString)
+{
+    TlsHttpWorker *worker = qobject_cast<TlsHttpWorker*>(sender());
+    if (worker != m_feedTlsWorker) {
+        if (worker) worker->deleteLater();
+        return;
+    }
+    QString contentType = worker->responseContentType();
+    QString reqUrl = worker->property("reqUrl").toString();
+    m_feedTlsWorker = NULL;
+    worker->deleteLater();
+
+    m_isLoading = false;
+    emit isLoadingChanged();
+
+    if (!ok) {
+        if (httpStatus == 0 && m_currentUsername.isEmpty() && reqUrl.startsWith("https://", Qt::CaseInsensitive) && !m_feedFailedFallbackAttempted) {
+            m_feedFailedFallbackAttempted = true;
+            QString httpUrl = "http://" + reqUrl.mid(8);
+            m_currentUrl = httpUrl;
+            emit currentUrlChanged();
+            m_statusMessage = tr("Đang thử lại kết nối HTTP...");
+            emit statusMessageChanged();
+            sendFeedRequest(m_currentUrl);
+            return;
+        }
+        m_statusMessage = formatNetworkError(httpStatus, QNetworkReply::UnknownNetworkError, errorString, false);
+        emit statusMessageChanged();
+        return;
+    }
+
+    parseFeedResponse(data, contentType);
 }
 
 void OpdsManager::onFeedReplyFinished()
@@ -1308,12 +1380,21 @@ void OpdsManager::parseAtomFeed(const QByteArray &data)
 void OpdsManager::fetchOpenSearchDescription(const QString &url)
 {
     if (url.isEmpty()) return;
+    retireTlsWorker(m_openSearchTlsWorker, this, false);
     if (m_openSearchReply) {
         QNetworkReply *_dying = m_openSearchReply;
         m_openSearchReply = NULL;
         _dying->disconnect(this);
         _dying->abort();
         _dying->deleteLater();
+    }
+
+    if (url.trimmed().startsWith("https://", Qt::CaseInsensitive)) {
+        m_openSearchTlsWorker = createOpdsTlsWorker(url.trimmed(), "application/opensearchdescription+xml, application/xml, text/xml, */*");
+        connect(m_openSearchTlsWorker, SIGNAL(requestFinished(bool,int,QByteArray,QString)),
+                this, SLOT(onOpenSearchTlsFinished(bool,int,QByteArray,QString)));
+        m_openSearchTlsWorker->start();
+        return;
     }
 
     QUrl qUrl = url.contains('%') ? QUrl::fromEncoded(url.toUtf8()) : QUrl::fromUserInput(url);
@@ -1327,6 +1408,21 @@ void OpdsManager::fetchOpenSearchDescription(const QString &url)
     m_openSearchReply = m_nam->get(req);
     setupReply(m_openSearchReply);
     connect(m_openSearchReply, SIGNAL(finished()), this, SLOT(onOpenSearchReplyFinished()));
+}
+
+void OpdsManager::onOpenSearchTlsFinished(bool ok, int httpStatus, const QByteArray &data, const QString &errorString)
+{
+    Q_UNUSED(httpStatus);
+    Q_UNUSED(errorString);
+    TlsHttpWorker *worker = qobject_cast<TlsHttpWorker*>(sender());
+    if (worker != m_openSearchTlsWorker) {
+        if (worker) worker->deleteLater();
+        return;
+    }
+    QString descUrl = worker->effectiveUrl();
+    m_openSearchTlsWorker = NULL;
+    worker->deleteLater();
+    processOpenSearchPayload(ok ? data : QByteArray(), descUrl);
 }
 
 void OpdsManager::onOpenSearchReplyFinished()
@@ -1352,7 +1448,11 @@ void OpdsManager::onOpenSearchReplyFinished()
     QByteArray data = (reply->error() == QNetworkReply::NoError) ? reply->readAll() : QByteArray();
     QString descUrl = QString::fromUtf8(reply->url().toEncoded());
     reply->deleteLater();
+    processOpenSearchPayload(data, descUrl);
+}
 
+void OpdsManager::processOpenSearchPayload(const QByteArray &data, const QString &descUrl)
+{
     if (!data.isEmpty()) {
         pugi::xml_document doc;
         if (doc.load_buffer(data.constData(), data.size(), pugi::parse_default | pugi::parse_ws_pcdata)) {
@@ -1506,6 +1606,8 @@ void OpdsManager::goBack()
 
 void OpdsManager::goHome()
 {
+    retireTlsWorker(m_feedTlsWorker, this, false);
+    retireTlsWorker(m_openSearchTlsWorker, this, false);
     if (m_feedReply) {
         {
             QNetworkReply *_dying = m_feedReply;
@@ -1604,10 +1706,22 @@ void OpdsManager::downloadBook(const QString &title, const QString &author, cons
     m_downloadRedirectCount = 0;
     m_downloadFailedFallbackAttempted = false;
 
+    retireTlsWorker(m_downloadTlsWorker, this, false);
     if (m_downloadFile) {
         if (m_downloadFile->isOpen()) m_downloadFile->close();
         delete m_downloadFile;
         m_downloadFile = NULL;
+    }
+
+    if (downloadUrl.trimmed().startsWith("https://", Qt::CaseInsensitive)) {
+        m_downloadTlsWorker = createOpdsTlsWorker(downloadUrl.trimmed(), "*/*", m_downloadDestPath);
+        m_downloadTlsWorker->setProperty("reqUrl", downloadUrl.trimmed());
+        connect(m_downloadTlsWorker, SIGNAL(progressChanged(qint64,qint64)),
+                this, SLOT(onDownloadProgress(qint64,qint64)));
+        connect(m_downloadTlsWorker, SIGNAL(requestFinished(bool,int,QByteArray,QString)),
+                this, SLOT(onDownloadTlsFinished(bool,int,QByteArray,QString)));
+        m_downloadTlsWorker->start();
+        return;
     }
 
     m_downloadFile = new QFile(m_downloadDestPath);
@@ -1635,6 +1749,110 @@ void OpdsManager::downloadBook(const QString &title, const QString &author, cons
     connect(m_downloadReply, SIGNAL(readyRead()), this, SLOT(onDownloadDataReceived()));
     connect(m_downloadReply, SIGNAL(downloadProgress(qint64, qint64)), this, SLOT(onDownloadProgress(qint64, qint64)));
     connect(m_downloadReply, SIGNAL(finished()), this, SLOT(onDownloadFinished()));
+}
+
+void OpdsManager::finishDownloadSuccess(const QString &destPath, const QString &bookTitle, const QString &coverUrl)
+{
+    m_isDownloading = false;
+    emit isDownloadingChanged();
+
+    // Cache cover image if provided
+    if (!coverUrl.isEmpty() && m_bookManager) {
+        QString hash = QString(QCryptographicHash::hash(destPath.toUtf8(), QCryptographicHash::Md5).toHex());
+        QString cacheCoverPath = QString("%1/%2.jpg").arg(m_bookManager->cacheDir(), hash);
+
+        if (coverUrl.startsWith("https://", Qt::CaseInsensitive)) {
+            TlsHttpWorker *covWorker = createOpdsTlsWorker(coverUrl, "image/*,*/*");
+            covWorker->setProperty("cachePath", cacheCoverPath);
+            covWorker->setProperty("bookPath", destPath);
+            connect(covWorker, SIGNAL(requestFinished(bool,int,QByteArray,QString)),
+                    this, SLOT(onCoverTlsFinished(bool,int,QByteArray,QString)));
+            covWorker->start();
+        } else {
+            QUrl covUrl = QUrl::fromEncoded(coverUrl.toUtf8());
+            QNetworkRequest req(covUrl);
+            prepareRequest(req);
+
+            QNetworkReply *covReply = m_nam->get(req);
+            covReply->setProperty("cachePath", cacheCoverPath);
+            covReply->setProperty("bookPath", destPath);
+            setupReply(covReply);
+            connect(covReply, SIGNAL(finished()), this, SLOT(onCoverReplyFinished()));
+        }
+    }
+
+    if (m_bookManager) {
+        m_bookManager->registerBookFile(destPath);
+    }
+
+    emit bookDownloaded(destPath, bookTitle);
+    startNextQueuedDownload();
+}
+
+void OpdsManager::onDownloadTlsFinished(bool ok, int httpStatus, const QByteArray &data, const QString &errorString)
+{
+    Q_UNUSED(data);
+    TlsHttpWorker *worker = qobject_cast<TlsHttpWorker*>(sender());
+    if (worker != m_downloadTlsWorker) {
+        if (worker) worker->deleteLater();
+        return;
+    }
+    QString reqUrl = worker->property("reqUrl").toString();
+    m_downloadTlsWorker = NULL;
+    worker->deleteLater();
+
+    if (!ok) {
+        if (httpStatus == 0 && m_currentUsername.isEmpty() && reqUrl.startsWith("https://", Qt::CaseInsensitive) && !m_downloadFailedFallbackAttempted) {
+            m_downloadFailedFallbackAttempted = true;
+            QString httpUrl = "http://" + reqUrl.mid(8);
+            m_downloadFile = new QFile(m_downloadDestPath);
+            if (m_downloadFile->open(QIODevice::WriteOnly)) {
+                QNetworkRequest req(QUrl::fromEncoded(httpUrl.toUtf8()));
+                prepareRequest(req);
+                m_downloadReply = m_nam->get(req);
+                setupReply(m_downloadReply);
+                connect(m_downloadReply, SIGNAL(readyRead()), this, SLOT(onDownloadDataReceived()));
+                connect(m_downloadReply, SIGNAL(downloadProgress(qint64, qint64)), this, SLOT(onDownloadProgress(qint64, qint64)));
+                connect(m_downloadReply, SIGNAL(finished()), this, SLOT(onDownloadFinished()));
+                return;
+            }
+            delete m_downloadFile;
+            m_downloadFile = NULL;
+        }
+
+        m_isDownloading = false;
+        emit isDownloadingChanged();
+        if (!m_downloadDestPath.isEmpty() && QFile::exists(m_downloadDestPath)) {
+            QFile::remove(m_downloadDestPath);
+        }
+        emit downloadFailed(formatNetworkError(httpStatus, QNetworkReply::UnknownNetworkError, errorString, true));
+        startNextQueuedDownload();
+        return;
+    }
+
+    finishDownloadSuccess(m_downloadDestPath, m_downloadBookTitle, m_downloadCoverUrl);
+}
+
+void OpdsManager::onCoverTlsFinished(bool ok, int httpStatus, const QByteArray &data, const QString &errorString)
+{
+    Q_UNUSED(httpStatus);
+    Q_UNUSED(errorString);
+    TlsHttpWorker *worker = qobject_cast<TlsHttpWorker*>(sender());
+    if (!worker) return;
+    QString cachePath = worker->property("cachePath").toString();
+    QString bookPath = worker->property("bookPath").toString();
+    worker->deleteLater();
+
+    if (ok && !data.isEmpty() && !cachePath.isEmpty()) {
+        QFile f(cachePath);
+        if (f.open(QIODevice::WriteOnly)) {
+            f.write(data);
+            f.close();
+            if (m_bookManager && !bookPath.isEmpty()) {
+                m_bookManager->updateBookCoverInLibrary(bookPath, cachePath);
+            }
+        }
+    }
 }
 
 void OpdsManager::onDownloadDataReceived()
@@ -1803,32 +2021,7 @@ void OpdsManager::onDownloadFinished()
     m_downloadReply->deleteLater();
     m_downloadReply = NULL;
 
-    m_isDownloading = false;
-    emit isDownloadingChanged();
-
-    // Cache cover image if provided
-    if (!m_downloadCoverUrl.isEmpty() && m_bookManager) {
-        QString hash = QString(QCryptographicHash::hash(m_downloadDestPath.toUtf8(), QCryptographicHash::Md5).toHex());
-        QString cacheCoverPath = QString("%1/%2.jpg").arg(m_bookManager->cacheDir(), hash);
-
-        QUrl covUrl = QUrl::fromEncoded(m_downloadCoverUrl.toUtf8());
-        QNetworkRequest req(covUrl);
-        prepareRequest(req);
-
-        QNetworkReply *covReply = m_nam->get(req);
-        covReply->setProperty("cachePath", cacheCoverPath);
-        covReply->setProperty("bookPath", m_downloadDestPath);
-        setupReply(covReply);
-        connect(covReply, SIGNAL(finished()), this, SLOT(onCoverReplyFinished()));
-    }
-
-    // Register the newly downloaded book directly in library without full disk scan
-    if (m_bookManager) {
-        m_bookManager->registerBookFile(m_downloadDestPath);
-    }
-
-    emit bookDownloaded(m_downloadDestPath, m_downloadBookTitle);
-    startNextQueuedDownload();
+    finishDownloadSuccess(m_downloadDestPath, m_downloadBookTitle, m_downloadCoverUrl);
 }
 
 void OpdsManager::onCoverReplyFinished()
@@ -1890,6 +2083,7 @@ void OpdsManager::onNamSslErrors(QNetworkReply *reply, const QList<QSslError> &e
 
 void OpdsManager::cancelDownload()
 {
+    retireTlsWorker(m_downloadTlsWorker, this, false);
     if (m_downloadReply) {
         {
             QNetworkReply *_dying = m_downloadReply;

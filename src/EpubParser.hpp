@@ -23,7 +23,7 @@ public:
     EpubParser();
     ~EpubParser();
 
-    bool open(const QString &filePath);
+    bool open(const QString &filePath, bool metadataOnly = false);
     void close();
     bool isOpen() const { return m_zipOpen; }
 
@@ -47,6 +47,8 @@ public:
 
     // Extract real human-readable chapter title from chapter content (or anchor point)
     QString extractChapterTitle(int chapterIndex, const QString &anchor = QString());
+    bool hasUnresolvedTitles() const { return !m_fallbackTitlesResolved; }
+    void resolveFallbackChapterTitles();
 
     // Extract cover image to a cache folder for display in QML
     QString extractCover(const QString &cacheDir);
@@ -73,6 +75,7 @@ private:
     // Persistent zip archive in memory while book is open
     mz_zip_archive m_zip;
     bool m_zipOpen;
+    bool m_fallbackTitlesResolved;
     QFile m_zipFile;
     QHash<QString, mz_uint> m_zipIndexMap;     // O(1) filename lookup
     QHash<int, QString> m_chapterContentCache; // In-memory chapter content cache

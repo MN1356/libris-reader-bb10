@@ -89,6 +89,7 @@ void AppTranslator::initTranslations()
     add("Xong", "Done", "Xong");
     add("Hủy", "Cancel", "Hủy");
     add("Thoát", "Exit", "Thoát");
+    add("Đóng ứng dụng Libris", "Close Libris", "Đóng ứng dụng Libris");
     add("Thoát ứng dụng", "Exit application", "Thoát ứng dụng");
     add("Thoát Ứng Dụng", "Exit Application", "Thoát Ứng Dụng");
     add("Thoát Libris", "Exit Libris", "Thoát Libris");
@@ -779,6 +780,7 @@ void AppTranslator::initTranslations()
     add("Bộ lọc và thứ tự sắp xếp được lưu tự động cho các lần mở sau.", "Filter and sort preferences are saved automatically.", "Bộ lọc và thứ tự sắp xếp được lưu tự động cho các lần mở sau.");
     add("Bỏ yêu thích", "Remove from Favorites", "Bỏ yêu thích");
     add("Yêu thích", "Add to Favorites", "Yêu thích");
+    add("Yêu Thích", "Favorite", "Yêu thích");
     add("Bỏ khỏi DS đọc", "Remove from Reading List", "Bỏ khỏi DS đọc");
     add("Thêm vào danh sách đọc", "Add to Reading List", "Thêm vào danh sách đọc");
     add("Đánh dấu chưa đọc", "Mark as Unread", "Đánh dấu chưa đọc");
@@ -860,6 +862,9 @@ void AppTranslator::initTranslations()
     add("Xanh lá", "Green", "Xanh lá");
     add("Xanh dương", "Blue", "Xanh dương");
     add("Hồng", "Pink", "Hồng");
+    add("Cam", "Orange", "Cam");
+    add("Tím", "Purple", "Tím");
+    add("Đỏ", "Red", "Đỏ");
     add("Lưu Ghi Chú", "Save Note", "Lưu Ghi Chú");
     add("Sửa ghi chú", "Edit note", "Sửa ghi chú");
     add("Thêm ghi chú", "Add note", "Thêm ghi chú");
@@ -1260,9 +1265,9 @@ void AppTranslator::initTranslations()
     add("QUÉT DỮ LIỆU", "SCAN DATA", "QUÉT DỮ LIỆU");
     add("Quét lại bộ nhớ & thẻ nhớ", "Rescan all storage", "Quét lại bộ nhớ & thẻ nhớ");
     add("BẢO TOÀN DỮ LIỆU", "DATA BACKUP", "BẢO TOÀN DỮ LIỆU");
-    add("Tự động sao lưu lịch sử, tiến độ và ghi chú vào bộ nhớ chung khi cài lại app.",
-        "Auto-backup history, progress and notes to shared storage across reinstalls.",
-        "Tự động sao lưu lịch sử, tiến độ và ghi chú vào bộ nhớ chung khi cài lại app.");
+    add("Tự động sao lưu tiến độ và ghi chú ra bộ nhớ chung.",
+        "Auto-backup progress and notes to shared storage.",
+        "Tự động sao lưu tiến độ và ghi chú ra bộ nhớ chung.");
 
     // Reading Stats concise
     add("Tháng", "Month", "Tháng");
@@ -1651,12 +1656,16 @@ void AppTranslator::initTranslations()
     add("Vuốt mép viền trái: Mở thanh điều hướng Sidebar trượt trái.\nVuốt mép viền trên: Mở Menu ứng dụng BlackBerry 10.\nChạm giữa màn hình: Bật hoặc tắt thanh tiêu đề và thanh công cụ.\nVuốt mép viền phải: Mở danh sách tác vụ mở rộng.",
         "Swipe from left edge: Open the sliding Sidebar drawer.\nSwipe from top edge: Open BlackBerry 10 Application Menu.\nTap center of screen: Toggle title bar and action toolbar.\nSwipe from right edge: Open extended overflow action menu.",
         "Vuốt mép viền trái: Mở thanh điều hướng Sidebar trượt trái.\nVuốt mép viền trên: Mở Menu ứng dụng BlackBerry 10.\nChạm giữa màn hình: Bật hoặc tắt thanh tiêu đề và thanh công cụ.\nVuốt mép viền phải: Mở danh sách tác vụ mở rộng.");
-    add("Space: Sang trang kế tiếp / Tạm dừng đọc TTS\nN: Sang trang kế tiếp\nP / U: Về trang trước đó\nJ / K: Cuộn trang xuống / lên\nZ / W: Phóng to / Thu nhỏ cỡ chữ\nG / M: Mở mục lục sách\nT / B: Nhảy về đầu sách / cuối sách\nV: Đổi màu nền Ngày / Đêm\nF: Tìm kiếm trong sách\nA: Bật hoặc tắt đọc giọng nói TTS\nD: Tra từ điển ngoại tuyến\nH: Đánh dấu trang hiện tại\nO: Mở tệp sách mới\nS: Mở bảng cài đặt\nQ: Thoát hoàn toàn ứng dụng",
-        "Space: Next page / Pause or Resume TTS\nN: Next page\nP / U: Previous page\nJ / K: Scroll down / up\nZ / W: Increase / Decrease font size\nG / M: Open Table of Contents\nT / B: Jump to start / end of book\nV: Switch Day / Night background\nF: Search inside book\nA: Toggle Text-to-Speech reading\nD: Offline dictionary lookup\nH: Bookmark current page\nO: Open a new book file\nS: Open settings panel\nQ: Quit application completely",
-        "Space: Sang trang kế tiếp / Tạm dừng đọc TTS\nN: Sang trang kế tiếp\nP / U: Về trang trước đó\nJ / K: Cuộn trang xuống / lên\nZ / W: Phóng to / Thu nhỏ cỡ chữ\nG / M: Mở mục lục sách\nT / B: Nhảy về đầu sách / cuối sách\nV: Đổi màu nền Ngày / Đêm\nF: Tìm kiếm trong sách\nA: Bật hoặc tắt đọc giọng nói TTS\nD: Tra từ điển ngoại tuyến\nH: Đánh dấu trang hiện tại\nO: Mở tệp sách mới\nS: Mở bảng cài đặt\nQ: Thoát hoàn toàn ứng dụng");
-    add("BlackBerry Passport: Vuốt trượt trên bàn phím cảm ứng để lật trang hoặc cuộn dòng.\nBlackBerry Classic: Sử dụng bàn rê quang học Trackpad để điều hướng và cuộn trang.",
-        "BlackBerry Passport: Swipe across the touch-enabled keyboard to turn pages or scroll.\nBlackBerry Classic: Use the optical Trackpad to navigate and scroll pages.",
-        "BlackBerry Passport: Vuốt trượt trên bàn phím cảm ứng để lật trang hoặc cuộn dòng.\nBlackBerry Classic: Sử dụng bàn rê quang học Trackpad để điều hướng và cuộn trang.");
+    add("Space / Backspace: Trang sau / trước (hoặc TTS)\nN / P: Chương sau / trước · T / B: Đầu / Cuối\nU: Quay lại vị trí trước · Enter: Toàn màn hình\nZ / X: Tăng / giảm cỡ chữ · D: Đổi màu nền\nG / F / M / H: Mục lục / Tìm / Đánh dấu / Ghi chú\nL / A: Từ điển / Đọc TTS · O: Bảng phím tắt\nNgoài tủ sách: V (Lưới/Danh sách), O (Mở tệp), W (Wi-Fi), K (OPDS), R (Làm mới)",
+        "Space / Backspace: Next / Prev page (or TTS)\nN / P: Next / Prev chapter · T / B: Top / Bottom\nU: Jump back · Enter: Fullscreen\nZ / X: Font size + / - · D: Cycle reading theme\nG / F / M / H: TOC / Search / Bookmark / Notes\nL / A: Dictionary / TTS · O: Shortcuts overlay\nOutside reader: V (Grid/List), O (Open), W (Wi-Fi), K (OPDS), R (Refresh)",
+        "Space / Backspace: Trang sau / trước (hoặc TTS)\nN / P: Chương sau / trước · T / B: Đầu / Cuối\nU: Quay lại vị trí trước · Enter: Toàn màn hình\nZ / X: Tăng / giảm cỡ chữ · D: Đổi màu nền\nG / F / M / H: Mục lục / Tìm / Đánh dấu / Ghi chú\nL / A: Từ điển / Đọc TTS · O: Bảng phím tắt\nNgoài tủ sách: V (Lưới/Danh sách), O (Mở tệp), W (Wi-Fi), K (OPDS), R (Làm mới)");
+    add("Space / Backspace: Trang sau / trước (hoặc TTS)\nN / P: Chương sau / trước · T / B: Đầu / Cuối\nU: Quay lại vị trí trước · Enter: Toàn màn hình\nZ / X: Tăng / giảm cỡ chữ · D: Đổi màu nền\nG / F / M / H: Mục lục / Tìm / Đánh dấu / Ghi chú\nL / A: Từ điển / Đọc TTS · O: Bảng này",
+        "Space / Backspace: Next / Prev page (or TTS)\nN / P: Next / Prev chapter · T / B: Top / Bottom\nU: Jump back · Enter: Fullscreen\nZ / X: Font size + / - · D: Cycle reading theme\nG / F / M / H: TOC / Search / Bookmark / Notes\nL / A: Dictionary / TTS · O: This help",
+        "Space / Backspace: Trang sau / trước (hoặc TTS)\nN / P: Chương sau / trước · T / B: Đầu / Cuối\nU: Quay lại vị trí trước · Enter: Toàn màn hình\nZ / X: Tăng / giảm cỡ chữ · D: Đổi màu nền\nG / F / M / H: Mục lục / Tìm / Đánh dấu / Ghi chú\nL / A: Từ điển / Đọc TTS · O: Bảng này");
+    add("BlackBerry Passport: Vuốt trên bàn phím cảm ứng để lật trang/cuộn dòng; chụm/dang 2 ngón trên bàn phím để phóng to/thu nhỏ.\nBlackBerry Classic: Sử dụng bàn rê quang học Trackpad để điều hướng và cuộn trang.",
+        "BlackBerry Passport: Swipe on the touch keyboard to turn pages/scroll; pinch with two fingers on the keyboard to zoom.\nBlackBerry Classic: Use the optical Trackpad to navigate and scroll pages.",
+        "BlackBerry Passport: Vuốt trên bàn phím cảm ứng để lật trang/cuộn dòng; chụm/dang 2 ngón trên bàn phím để phóng to/thu nhỏ.\nBlackBerry Classic: Sử dụng bàn rê quang học Trackpad để điều hướng và cuộn trang.");
+    add("Thu phóng: %1%", "Zoom: %1%", "Thu phóng: %1%");
     add("Phiên bản 2.0.0 (Build 200):\n- Bảng màu đơn sắc Đen, Trắng và điểm nhấn Emerald theo chuẩn BlackBerry 10.\n- Loại bỏ toàn bộ thẻ xanh đậm và ký tự rườm rà.\n- Nhận diện tên chương thực tế từ nội dung sách EPUB, TXT, FB2.\n- Tối ưu tra từ điển ngoại tuyến và đọc giọng nói TTS.\n- Điều hướng mượt mà với bàn phím và bàn rê quang học Passport, Classic, Q10.\n\nPhiên bản 2.0.0 (Bản dựng trước):\n- Cấu trúc Navigation Drawer 5 tab Native: Đang đọc, Gần đây, Mục lục, Tủ sách, Duyệt tệp.\n- Tự động nhận diện bảng mã tiếng Việt TCVN3, Windows-1258, VNI, UTF-8.\n- Đồng bộ dữ liệu lịch sử đọc và cấu hình vào bộ nhớ lưu trữ an toàn.",
         "Version 2.0.0 (Build 200):\n- Monochrome Black & White palette with Emerald accents following BlackBerry 10 design.\n- Removed cluttered labels and redundant badges.\n- Real chapter title extraction from EPUB, TXT, and FB2 content.\n- Optimized offline dictionary and TTS voice reading.\n- Smooth keyboard & optical trackpad navigation for Passport, Classic, and Q10.\n\nVersion 2.0.0 (Previous Builds):\n- Native 5-tab Navigation Drawer: Reading, Recent, TOC, Library, Files.\n- Automatic Vietnamese charset detection (TCVN3, Windows-1258, VNI, UTF-8).\n- Persistent sync of reading history and settings to safe storage.",
         "Phiên bản 2.0.0 (Build 200):\n- Bảng màu đơn sắc Đen, Trắng và điểm nhấn Emerald theo chuẩn BlackBerry 10.\n- Loại bỏ toàn bộ thẻ xanh đậm và ký tự rườm rà.\n- Nhận diện tên chương thực tế từ nội dung sách EPUB, TXT, FB2.\n- Tối ưu tra từ điển ngoại tuyến và đọc giọng nói TTS.\n- Điều hướng mượt mà với bàn phím và bàn rê quang học Passport, Classic, Q10.\n\nPhiên bản 2.0.0 (Bản dựng trước):\n- Cấu trúc Navigation Drawer 5 tab Native: Đang đọc, Gần đây, Mục lục, Tủ sách, Duyệt tệp.\n- Tự động nhận diện bảng mã tiếng Việt TCVN3, Windows-1258, VNI, UTF-8.\n- Đồng bộ dữ liệu lịch sử đọc và cấu hình vào bộ nhớ lưu trữ an toàn.");
@@ -1688,9 +1697,12 @@ void AppTranslator::initTranslations()
     add("Gọn", "Tight", "Gọn");
     add("Vừa", "Normal", "Vừa");
     add("Thoáng", "Loose", "Thoáng");
-    add("1 cột", "1 Col", "1 cột");
-    add("2 cột", "2 Cols", "2 cột");
+    add("1 cột", "1 column", "1 cột");
+    add("2 cột", "2 column", "2 cột");
     add("Lật trang", "Paged", "Lật trang");
+    add("Liên tục", "Continuous", "Cuộn liên tục");
+    add("CHUYỂN TRANG", "PAGE TURN", "CHUYỂN TRANG");
+    add("BỐ CỤC CỘT", "COLUMN LAYOUT", "BỐ CỤC CỘT");
     add("MÀU NỀN ĐỌC", "READING THEME", "MÀU NỀN ĐỌC");
     add("FONT CHỮ", "FONT FAMILY", "FONT CHỮ");
     add("CỠ CHỮ", "FONT SIZE", "CỠ CHỮ");
@@ -1751,6 +1763,30 @@ void AppTranslator::initTranslations()
     add("MỤC TIÊU & PHÍM CỨNG", "DAILY GOAL & HARDWARE KEYS", "MỤC TIÊU & PHÍM CỨNG");
     add("Mục tiêu đọc hằng ngày", "Daily Reading Goal", "Mục tiêu đọc hằng ngày");
     add("Lật trang bằng phím âm lượng", "Volume Key Page Turn", "Lật trang bằng phím âm lượng");
+    add("Nhập phông chữ", "Import Font", "Nhập phông chữ");
+    add("Nhập phông (.ttf / .otf)", "Import Font (.ttf / .otf)", "Nhập phông (.ttf / .otf)");
+    add("Đã thêm và chọn phông chữ mới", "Imported and applied font", "Đã thêm và chọn phông chữ mới");
+    add("Không thể nhập tệp phông chữ này", "Failed to import this font file", "Không thể nhập tệp phông chữ này");
+    add("Ưu tiên định dạng chuẩn của Libris", "Use Libris clean defaults", "Ưu tiên định dạng chuẩn của Libris");
+    add("In đậm đầu từ giúp đọc nhanh", "Bold word leads for faster reading", "In đậm đầu từ giúp đọc nhanh");
+    add("Lọc ánh sáng ấm", "Warm Amber Filter", "Lọc ánh sáng ấm");
+    add("Giảm ánh sáng xanh ban đêm", "Reduce blue light at night", "Giảm ánh sáng xanh ban đêm");
+    add("Thước đọc tập trung", "Focus Reading Ruler", "Thước đọc tập trung");
+    add("Làm mờ dòng xung quanh", "Dim surrounding lines", "Làm mờ dòng xung quanh");
+    add("Tự động chế độ Đêm", "Auto Night Theme", "Tự động chế độ Đêm");
+    add("Nền tối AMOLED", "AMOLED Dark theme", "Nền tối AMOLED");
+    add("Bắt đầu Tối", "Night Start", "Bắt đầu Tối");
+    add("Kết thúc", "Night End", "Kết thúc");
+    add("Lưu riêng theo từng định dạng", "Saved per book format", "Lưu riêng theo từng định dạng");
+    add("Đảo nền tối cho trang PDF", "Dark background for PDF pages", "Đảo nền tối cho trang PDF");
+    add("Chạm vùng màn hình để lật trang & mở menu", "Tap zones to turn pages & open menu", "Chạm vùng màn hình để lật trang & mở menu");
+    add("Tắt để chỉ vuốt chuyển trang", "Off for swipe-only page turns", "Tắt để chỉ vuốt chuyển trang");
+    add("Đọc từ phải sang trái", "Right-to-left reading order", "Đọc từ phải sang trái");
+    add("Dùng nút Âm lượng để lật trang (tắt khi đọc TTS)", "Use Volume keys to turn pages (paused during TTS)", "Dùng nút Âm lượng để lật trang (tắt khi đọc TTS)");
+    add("Tăng = trang sau, Giảm = trang trước", "Vol Up = next, Vol Down = prev", "Tăng = trang sau, Giảm = trang trước");
+    add("Số trang và phần trăm", "Page number & percentage", "Số trang và phần trăm");
+    add("Vạch 3px phía trên chân trang", "3px progress line above footer", "Vạch 3px phía trên chân trang");
+    add("Số phút hết chương", "Minutes left in chapter", "Số phút hết chương");
     add("Nhấn Giảm âm lượng để sang trang tiếp, Tăng âm lượng để lùi trang (tự nhả khi bật TTS)",
         "Press Volume Down for next page, Volume Up for previous page (auto-releases during TTS)",
         "Nhấn Giảm âm lượng để sang trang tiếp, Tăng âm lượng để lùi trang (tự nhả khi bật TTS)");
@@ -1968,7 +2004,7 @@ void AppTranslator::initTranslations()
     add("Mô tả chi tiết lỗi bạn gặp phải hoặc góp ý tính năng...", "Describe the bug or feature suggestion in detail...", "Mô tả chi tiết lỗi bạn gặp phải hoặc góp ý tính năng...");
     add("TÙY CHỌN KỸ THUẬT", "TECHNICAL OPTIONS", "TÙY CHỌN KỸ THUẬT");
     add("Đính kèm nhật ký kỹ thuật (Log)", "Attach technical log", "Đính kèm file log");
-    add("Không bắt buộc — gửi kèm ~60 dòng log gần nhất để hỗ trợ sửa lỗi", "Optional — attach ~60 recent log lines to help diagnose issues", "Tùy chọn — gửi kèm ~60 dòng log gần nhất để dễ sửa lỗi");
+    add("Kèm ~60 dòng nhật ký gần nhất", "Attach ~60 recent log lines", "Kèm ~60 dòng nhật ký gần nhất");
     add("Gửi Email tới nhatlm0910@gmail.com", "Send Email to nhatlm0910@gmail.com", "Gửi Email tới nhatlm0910@gmail.com");
     add("Vui lòng nhập tiêu đề hoặc mô tả trước khi gửi.", "Please enter a subject or description before sending.", "Vui lòng nhập tiêu đề hoặc mô tả trước khi gửi.");
     add("Đang mở trình soạn Email tới nhatlm0910@gmail.com...", "Opening Email composer to nhatlm0910@gmail.com...", "Đang mở trình soạn Email tới nhatlm0910@gmail.com...");
@@ -2199,6 +2235,49 @@ void AppTranslator::initTranslations()
     add("Đã tải xong! Sẵn sàng đưa vào BarInstaller.", "Download complete! Ready for BarInstaller.", "Đã tải xong! Sẵn sàng đưa vào BarInstaller.");
     add("Đã hủy tải bản cập nhật.", "Update download cancelled.", "Đã hủy tải bản cập nhật.");
     add("Không thể chuyển tệp .bar vào thư mục BarInstaller.", "Failed to move .bar file into BarInstaller folder.", "Không thể chuyển tệp .bar vào thư mục BarInstaller.");
+    add("Đang nhận diện OCR tiếng Việt...", "Recognizing Vietnamese OCR...", "Đang nhận diện OCR tiếng Việt...");
+    add("OCR Tiếng Việt", "Vietnamese OCR", "OCR Tiếng Việt");
+    add("Đã nhận diện xong OCR tiếng Việt", "Vietnamese OCR completed", "Đã nhận diện xong OCR tiếng Việt");
+    add("Không nhận diện được văn bản trên trang này", "No text recognized on this page", "Không nhận diện được văn bản trên trang này");
+    add("VÙNG CHẠM MÀN HÌNH ĐỌC", "READER TAP ZONES", "VÙNG CHẠM MÀN HÌNH ĐỌC");
+    add("Chọn vị trí chạm trên màn hình để lật trang trước, trang sau và mở thanh menu:", "Choose where to tap your screen to go back, advance pages, and open the reading menu:", "Chọn vị trí chạm trên màn hình để lật trang trước, trang sau và mở thanh menu:");
+    add("Trái (Lùi) • Giữa (Menu) • Phải (Tiến)", "Left (Back) • Center (Menu) • Right (Next)", "Trái (Lùi) • Giữa (Menu) • Phải (Tiến)");
+    add("Trái (Lùi) • Phải rộng (Tiến) • Đáy (Menu)", "Left (Back) • Wide Right (Next) • Bottom (Menu)", "Trái (Lùi) • Phải rộng (Tiến) • Đáy (Menu)");
+    add("Trái rộng (Tiến) • Phải (Lùi) • Đáy (Menu)", "Wide Left (Next) • Right (Back) • Bottom (Menu)", "Trái rộng (Tiến) • Phải (Lùi) • Đáy (Menu)");
+    add("Trên (Lùi) • Giữa (Menu) • Dưới (Tiến)", "Top (Back) • Middle (Menu) • Bottom (Next)", "Trên (Lùi) • Giữa (Menu) • Dưới (Tiến)");
+    add("Chạm để lật trang", "Tap to turn pages", "Chạm để lật trang");
+    add("Bật: chạm hoặc vuốt để lật trang • Tắt: chỉ vuốt để lật trang", "On: tap or swipe to turn pages • Off: swipe only", "Bật: chạm hoặc vuốt để lật trang • Tắt: chỉ vuốt để lật trang");
+
+    // --- Bookshelf Multiple Select ---
+    add("Chọn nhiều", "Select Multiple", "Chọn nhiều");
+    add("Chọn nhiều...", "Select More...", "Chọn nhiều...");
+    add("Chưa chọn sách", "None selected", "Chưa chọn sách");
+    add("Đã chọn %1 sách", "%1 selected", "Đã chọn %1 sách");
+    add("Chọn tất cả", "Select All", "Chọn tất cả");
+    add("Bỏ chọn tất cả", "Deselect All", "Bỏ chọn tất cả");
+    add("Chưa chọn sách nào.", "No books selected.", "Chưa chọn sách nào.");
+    add("Đã thêm %1 sách vào yêu thích", "Added %1 books to favorites", "Đã thêm %1 sách vào yêu thích");
+    add("Đã bỏ %1 sách khỏi yêu thích", "Removed %1 books from favorites", "Đã bỏ %1 sách khỏi yêu thích");
+    add("Đã thêm %1 sách vào DS đọc", "Added %1 books to reading list", "Đã thêm %1 sách vào DS đọc");
+    add("Đã bỏ %1 sách khỏi DS đọc", "Removed %1 books from reading list", "Đã bỏ %1 sách khỏi DS đọc");
+    add("Đã đánh dấu xong %1 sách", "Marked %1 books as read", "Đã đánh dấu xong %1 sách");
+    add("Đã đánh dấu chưa đọc %1 sách", "Marked %1 books as unread", "Đã đánh dấu chưa đọc %1 sách");
+    add("Đã xóa %1 sách khỏi thư viện", "Removed %1 books from library", "Đã xóa %1 sách khỏi thư viện");
+    add("Xóa các file đã chọn?", "Delete selected files?", "Xóa các file đã chọn?");
+    add("%1 tệp sách đã chọn sẽ bị xóa vĩnh viễn khỏi bộ nhớ máy. Bạn có chắc chắn?", "%1 selected book files will be permanently deleted from storage. Are you sure?", "%1 tệp sách đã chọn sẽ bị xóa vĩnh viễn khỏi bộ nhớ máy. Bạn có chắc chắn?");
+    add("Đã xóa %1 file khỏi bộ nhớ.", "Deleted %1 files from storage.", "Đã xóa %1 file khỏi bộ nhớ.");
+    add("Đã thêm vào kệ: ", "Added to shelf: ", "Đã thêm vào kệ: ");
+    add("Đã bỏ khỏi kệ: ", "Removed from shelf: ", "Đã bỏ khỏi kệ: ");
+
+    // --- eSpeak-NG Language Accent ---
+    add("Accent", "Accent", "Accent");
+    add("Giọng Mỹ (US)", "American (US)", "Giọng Mỹ (US)");
+    add("Giọng Anh (UK)", "British (UK)", "Giọng Anh (UK)");
+    add("Quốc tế (Standard)", "International (Standard)", "Quốc tế (Standard)");
+
+    // --- Manual Reader Screen Rotation ---
+    add("Xoay màn hình ngang", "Rotate to Landscape", "Xoay màn hình ngang");
+    add("Xoay màn hình dọc", "Rotate to Portrait", "Xoay màn hình dọc");
 }
 
 void AppTranslator::setLanguage(const QString &lang)

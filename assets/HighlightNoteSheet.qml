@@ -55,9 +55,19 @@ Sheet {
                 horizontalAlignment: HorizontalAlignment.Fill
                 verticalAlignment: VerticalAlignment.Fill
                 scrollViewProperties.scrollMode: ScrollMode.Vertical
+                scrollViewProperties.overScrollEffectMode: OverScrollEffectMode.None
+                attachedObjects: [
+                    LayoutUpdateHandler {
+                        onLayoutFrameChanged: {
+                            if (layoutFrame.height > 0) scrollContentContainer.minHeight = layoutFrame.height;
+                        }
+                    }
+                ]
 
                 Container {
+                    id: scrollContentContainer
                     horizontalAlignment: HorizontalAlignment.Fill
+                    background: Color.create(bookManager.uiBg)
                     topPadding: bookManager.dp(16)
                     bottomPadding: bookManager.dp(28)
                     leftPadding: bookManager.dp(16)
@@ -78,9 +88,12 @@ Sheet {
                         Container {
                             preferredWidth: bookManager.dp(4)
                             verticalAlignment: VerticalAlignment.Fill
-                            background: currentColor === "green" ? Color.create("#5FA876") :
-                                        (currentColor === "blue" ? Color.create("#5B9BD5") :
-                                        (currentColor === "pink" ? Color.create("#D6729B") : Color.create("#D9AB60")))
+                            background: currentColor === "green" ? Color.create("#22C55E") :
+                                        (currentColor === "blue" ? Color.create("#38BDF8") :
+                                        (currentColor === "pink" ? Color.create("#F472B6") :
+                                        (currentColor === "orange" ? Color.create("#FB923C") :
+                                        (currentColor === "purple" ? Color.create("#C084FC") :
+                                        (currentColor === "red" ? Color.create("#F87171") : Color.create("#FACC15"))))))
                             rightMargin: bookManager.dp(12)
                         }
 
@@ -243,6 +256,99 @@ Sheet {
                                     textStyle.base: SystemDefaults.TextStyles.SmallText
                                     textStyle.fontWeight: currentColor === "pink" ? FontWeight.Bold : FontWeight.Normal
                                     textStyle.color: currentColor === "pink" ? Color.create(bookManager.uiAccent) : Color.create(bookManager.uiInk)
+                                }
+                            }
+                        }
+
+                        // Row 2: Orange, Purple, Red (High-contrast on Light & Dark)
+                        Container {
+                            topMargin: bookManager.dp(8)
+                            horizontalAlignment: HorizontalAlignment.Fill
+                            layout: StackLayout { orientation: LayoutOrientation.LeftToRight }
+
+                            // Orange Swatch
+                            Container {
+                                accessibility.name: qsTr("Cam") + Retranslate.onLanguageChanged
+                                minHeight: bookManager.dp(48)
+                                layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
+                                background: currentColor === "orange" ? Color.create(bookManager.uiActive) : Color.create(bookManager.uiSurface)
+                                topPadding: bookManager.dp(8)
+                                bottomPadding: bookManager.dp(6)
+                                leftPadding: bookManager.dp(4)
+                                rightPadding: bookManager.dp(4)
+                                layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
+                                gestureHandlers: [ TapHandler { onTapped: { currentColor = "orange"; } } ]
+
+                                Container {
+                                    horizontalAlignment: HorizontalAlignment.Fill
+                                    preferredHeight: bookManager.dp(6)
+                                    background: Color.create("#FB923C")
+                                }
+                                Label {
+                                    topMargin: bookManager.dp(6)
+                                    horizontalAlignment: HorizontalAlignment.Center
+                                    text: qsTr("Cam") + Retranslate.onLanguageChanged
+                                    textStyle.base: SystemDefaults.TextStyles.SmallText
+                                    textStyle.fontWeight: currentColor === "orange" ? FontWeight.Bold : FontWeight.Normal
+                                    textStyle.color: currentColor === "orange" ? Color.create(bookManager.uiAccent) : Color.create(bookManager.uiInk)
+                                }
+                            }
+
+                            // Purple Swatch
+                            Container {
+                                accessibility.name: qsTr("Tím") + Retranslate.onLanguageChanged
+                                minHeight: bookManager.dp(48)
+                                leftMargin: bookManager.dp(8)
+                                layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
+                                background: currentColor === "purple" ? Color.create(bookManager.uiActive) : Color.create(bookManager.uiSurface)
+                                topPadding: bookManager.dp(8)
+                                bottomPadding: bookManager.dp(6)
+                                leftPadding: bookManager.dp(4)
+                                rightPadding: bookManager.dp(4)
+                                layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
+                                gestureHandlers: [ TapHandler { onTapped: { currentColor = "purple"; } } ]
+
+                                Container {
+                                    horizontalAlignment: HorizontalAlignment.Fill
+                                    preferredHeight: bookManager.dp(6)
+                                    background: Color.create("#C084FC")
+                                }
+                                Label {
+                                    topMargin: bookManager.dp(6)
+                                    horizontalAlignment: HorizontalAlignment.Center
+                                    text: qsTr("Tím") + Retranslate.onLanguageChanged
+                                    textStyle.base: SystemDefaults.TextStyles.SmallText
+                                    textStyle.fontWeight: currentColor === "purple" ? FontWeight.Bold : FontWeight.Normal
+                                    textStyle.color: currentColor === "purple" ? Color.create(bookManager.uiAccent) : Color.create(bookManager.uiInk)
+                                }
+                            }
+
+                            // Red Swatch
+                            Container {
+                                accessibility.name: qsTr("Đỏ") + Retranslate.onLanguageChanged
+                                minHeight: bookManager.dp(48)
+                                leftMargin: bookManager.dp(8)
+                                layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
+                                background: currentColor === "red" ? Color.create(bookManager.uiActive) : Color.create(bookManager.uiSurface)
+                                topPadding: bookManager.dp(8)
+                                bottomPadding: bookManager.dp(6)
+                                leftPadding: bookManager.dp(4)
+                                rightPadding: bookManager.dp(4)
+                                layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
+                                gestureHandlers: [ TapHandler { onTapped: { currentColor = "red"; } } ]
+
+                                Container {
+                                    horizontalAlignment: HorizontalAlignment.Fill
+                                    preferredHeight: bookManager.dp(6)
+                                    background: Color.create("#F87171")
+                                }
+                                Label {
+                                    topMargin: bookManager.dp(6)
+                                    horizontalAlignment: HorizontalAlignment.Center
+                                    text: qsTr("Đỏ") + Retranslate.onLanguageChanged
+                                    textStyle.base: SystemDefaults.TextStyles.SmallText
+                                    textStyle.fontWeight: currentColor === "red" ? FontWeight.Bold : FontWeight.Normal
+                                    textStyle.color: currentColor === "red" ? Color.create(bookManager.uiAccent) : Color.create(bookManager.uiInk)
                                 }
                             }
                         }

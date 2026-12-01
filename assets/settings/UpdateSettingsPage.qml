@@ -11,6 +11,15 @@ Page {
         bookManager.updateErrorOccurred.connect(updateSettingsPage.onUpdateError);
     }
 
+    function cleanup() {
+        try {
+            if (typeof bookManager !== "undefined" && bookManager) {
+                bookManager.updateReadyForRestartDialog.disconnect(updateSettingsPage.onReadyForRestartDialog);
+                bookManager.updateErrorOccurred.disconnect(updateSettingsPage.onUpdateError);
+            }
+        } catch (e) {}
+    }
+
     function onReadyForRestartDialog(ver, targetPath) {
         installNoticeDialog.body = qsTr("Đã tải xong bản cập nhật %1 và sẵn sàng đưa vào BarInstaller:\n%2\n\nỨng dụng sẽ tự tắt ngay trước khi cài đặt.\nVui lòng CHỜ KHOẢNG 2 PHÚT trước khi mở lại Libris!").replace("%1", ver).replace("%2", targetPath) + Retranslate.onLanguageChanged;
         installNoticeDialog.show();
@@ -37,12 +46,22 @@ Page {
             scrollRole: ScrollRole.Main
             horizontalAlignment: HorizontalAlignment.Fill
             verticalAlignment: VerticalAlignment.Fill
+            scrollViewProperties.overScrollEffectMode: OverScrollEffectMode.None
+            attachedObjects: [
+                LayoutUpdateHandler {
+                    onLayoutFrameChanged: {
+                        if (layoutFrame.height > 0) scrollContentContainer.minHeight = layoutFrame.height;
+                    }
+                }
+            ]
 
             Container {
+                id: scrollContentContainer
                 horizontalAlignment: HorizontalAlignment.Fill
+                background: Color.create(bookManager.uiBg)
                 bottomPadding: bookManager.dp(32)
 
-                Header {
+                SectionHeader {
                     title: qsTr("PHIÊN BẢN HIỆN TẠI") + Retranslate.onLanguageChanged
                 }
 
@@ -55,12 +74,20 @@ Page {
 
                     Container {
                         horizontalAlignment: HorizontalAlignment.Fill
-                        background: Color.create(bookManager.uiCard)
-                        topPadding: bookManager.dp(14)
-                        bottomPadding: bookManager.dp(14)
-                        leftPadding: bookManager.dp(16)
-                        rightPadding: bookManager.dp(16)
-                        layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
+                        background: Color.create(bookManager.uiHairline)
+                        leftPadding: 1
+                        rightPadding: 1
+                        topPadding: 1
+                        bottomPadding: 1
+
+                        Container {
+                            horizontalAlignment: HorizontalAlignment.Fill
+                            background: Color.create(bookManager.uiCard)
+                            topPadding: bookManager.dp(14)
+                            bottomPadding: bookManager.dp(14)
+                            leftPadding: bookManager.dp(16)
+                            rightPadding: bookManager.dp(16)
+                            layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
 
                         Label {
                             text: "Libris v" + bookManager.appVersion + " (Build " + bookManager.buildNumber + ")"
@@ -118,10 +145,11 @@ Page {
                             multiline: true
                         }
                     }
+                    }
                 }
 
                 // Release Details & Download Card
-                Header {
+                SectionHeader {
                     visible: bookManager.updateAvailable || bookManager.updateDownloading || bookManager.updateReadyToInstall
                     title: qsTr("PHIÊN BẢN MỚI TRÊN GITHUB") + Retranslate.onLanguageChanged
                 }
@@ -136,12 +164,20 @@ Page {
 
                     Container {
                         horizontalAlignment: HorizontalAlignment.Fill
-                        background: Color.create(bookManager.uiCard)
-                        topPadding: bookManager.dp(14)
-                        bottomPadding: bookManager.dp(14)
-                        leftPadding: bookManager.dp(16)
-                        rightPadding: bookManager.dp(16)
-                        layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
+                        background: Color.create(bookManager.uiHairline)
+                        leftPadding: 1
+                        rightPadding: 1
+                        topPadding: 1
+                        bottomPadding: 1
+
+                        Container {
+                            horizontalAlignment: HorizontalAlignment.Fill
+                            background: Color.create(bookManager.uiCard)
+                            topPadding: bookManager.dp(14)
+                            bottomPadding: bookManager.dp(14)
+                            leftPadding: bookManager.dp(16)
+                            rightPadding: bookManager.dp(16)
+                            layout: StackLayout { orientation: LayoutOrientation.TopToBottom }
 
                         Label {
                             text: qsTr("Phiên bản mới: ") + bookManager.updateLatestVersion + Retranslate.onLanguageChanged
@@ -209,6 +245,7 @@ Page {
                                 updateSettingsPage.onReadyForRestartDialog(bookManager.updateLatestVersion, bookManager.updateTargetBarPath);
                             }
                         }
+                    }
                     }
                 }
             }

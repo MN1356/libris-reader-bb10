@@ -5,6 +5,7 @@
 #include <QTimer>
 #include <bb/system/InvokeManager>
 #include <bb/system/InvokeRequest>
+#include <bb/cascades/UIOrientation>
 #include "BookManager.hpp"
 
 namespace bb {
@@ -57,6 +58,7 @@ public slots:
     void onAboutToQuit();
     void onHardExitTimeout();
     void onDebugCaptureTimeout();
+    void onOrientationChanged(bb::cascades::UIOrientation::Type orientation);
 
 private:
     BookManager m_bookManager;

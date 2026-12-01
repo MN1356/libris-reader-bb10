@@ -105,7 +105,7 @@ Container {
                 rightMargin: bookManager.dp(6)
                 verticalAlignment: VerticalAlignment.Center
                 textStyle.base: SystemDefaults.TextStyles.SubtitleText
-                textStyle.fontWeight: FontWeight.Bold
+                textStyle.fontWeight: FontWeight.W300
                 textStyle.color: Color.create(bookManager.uiInk)
                 autoSize.maxLineCount: 1
             }
@@ -225,7 +225,7 @@ Container {
             textStyle.base: SystemDefaults.TextStyles.SmallText
             textStyle.fontWeight: FontWeight.Bold
             textStyle.color: bookSlotItem.isSelected ?
-                             (appTheme === "dark" ? Color.create("#0E0C0A") : Color.create("#FFFFFF")) :
+                             (appTheme === "dark" ? Color.create("#000000") : Color.create("#FFFFFF")) :
                              Color.create(bookManager.uiAccent)
         }
 
