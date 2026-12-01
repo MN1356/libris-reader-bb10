@@ -1,5 +1,9 @@
-Version 2.3.3 (Build 314) - 2026-11-30:
-- Updated to Build 278: stability improvements and build sync.
+Version 2.3.3 (Build 314) - 2026-12-01:
+- Added offline eSpeak-NG TTS with Vietnamese/English regional accents, off-UI-thread synthesis, RAM-cached pronunciation rules, and a streamlined TTS Quick HUD (Prev/Play-Pause/Next beside preview text + quick Settings shortcut).
+- Added Bookshelf Multi-Select mode with batch actions (Assign Shelf, Favorite, Reading List, Completed, Remove, Delete) and set Tap Zones default to Mode 1.
+- Locked app orientation to Portrait and added a manual Rotate to Landscape toggle inside the Reader overflow menu (auto-resets on exit); fixed 9:16 & 1:1 layouts (`LayoutUpdateHandler` across 17 `ScrollView` screens, adaptive 3/4-column Folder Browser grid, compact Q10/Classic Active Frame, enlarged Reading Statistics cards, unified Light/Dark Mode).
+- Enhanced Today's Highlight Recall card/carousel to jump and scroll directly to the exact highlight (paged & scroll modes) and fixed the horizontal Other Recent Books carousel sizing.
+- Improved cold-start speed and package size: lazy-loaded secondary tabs, lazy-opened offline SQLite dictionary, capped PDF LRU memory cache, debounced non-destructive settings sync, `-O2` stripped Release BAR (~9.5 MB), and removed duplicate `onPopTransitionEnded` in `SettingsSheet.qml`.
 
 Version 2.3.2 (Build 277) - 2026-11-28:
 - Updated to Build 277: stability improvements and build sync.

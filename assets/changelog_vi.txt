@@ -1,5 +1,9 @@
-Phiên bản 2.3.3 (Build 314) - 2026-11-30:
-- Cập nhật bản dựng Build 278: tối ưu ổn định và đồng bộ hiển thị.
+Phiên bản 2.3.3 (Build 314) - 2026-12-01:
+- Tích hợp đọc ngoại tuyến eSpeak-NG với lựa chọn giọng vùng Việt/Anh (Accent), tổng hợp âm thanh trên luồng nền, cache luật phát âm trong RAM và gọn hóa TTS Quick HUD (Prev/Play-Pause/Next cạnh câu đang đọc kèm nút mở nhanh Cài đặt TTS).
+- Thêm chế độ chọn nhiều sách (Multiple Select) trên Tủ sách với thao tác hàng loạt (gán kệ, yêu thích, danh sách đọc, hoàn thành, ẩn, xóa) và đặt vùng chạm mặc định là Chế độ 1.
+- Khóa hướng dọc toàn ứng dụng và thêm nút xoay ngang thủ công ngay trong menu vuốt phải của trình đọc (tự trả về dọc khi thoát); sửa bố cục 9:16 & 1:1 (`LayoutUpdateHandler` cho 17 màn hình `ScrollView`, lưới 3/4 cột trong Thư mục, Active Frame gọn cho Q10/Classic, phóng to thẻ Thống kê đọc sách, đồng bộ Light/Dark Mode).
+- Nâng cấp Trích dẫn hôm nay (Today's Highlight Recall) mở và cuộn thẳng tới đúng đoạn highlight (`paged` & `scroll`), đồng thời sửa dải Sách khác gần đây cuộn ngang đầy đủ theo thứ tự mới đọc nhất.
+- Tối ưu tốc độ khởi động & dung lượng: lazy-load 3 tab phụ, mở SQLite từ điển theo nhu cầu, giới hạn LRU RAM cache PDF, gom ghi cấu hình qua timer, đóng gói Release `-O2` strip còn ~9.5 MB và vá lỗi trùng `onPopTransitionEnded` trong `SettingsSheet.qml`.
 
 Phiên bản 2.3.2 (Build 277) - 2026-11-28:
 - Cập nhật bản dựng Build 277: tối ưu ổn định và đồng bộ hiển thị.
