@@ -24,6 +24,7 @@ static QString escapeWifiJson(const QString &s)
 WiFiDropServer::WiFiDropServer(QObject *parent)
     : QObject(parent)
     , m_server(NULL)
+    , m_idleTimer(NULL)
     , m_port(8080)
     , m_running(false)
     , m_failedPinAttempts(0)
@@ -185,6 +186,12 @@ bool WiFiDropServer::start()
     m_accessPin = QString("%1").arg(100000 + (randVal % 900000));
     m_failedPinAttempts = 0;
     m_pinLockedUntilMs = 0;
+    if (!m_idleTimer) {
+        m_idleTimer = new QTimer(this);
+        m_idleTimer->setInterval(15000);
+        connect(m_idleTimer, SIGNAL(timeout()), this, SLOT(onIdleCheckTimeout()));
+    }
+    m_idleTimer->start();
     m_running = true;
     qDebug() << "[WiFiDropServer] Listening on" << serverUrl() << "(ip=" << m_ipAddress << "port=" << m_port << ")";
     emit accessPinChanged();
@@ -195,6 +202,9 @@ bool WiFiDropServer::start()
 
 void WiFiDropServer::stop()
 {
+    if (m_idleTimer && m_idleTimer->isActive()) {
+        m_idleTimer->stop();
+    }
     if (m_server && m_server->isListening()) {
         m_server->close();
     }
@@ -245,6 +255,7 @@ void WiFiDropServer::onClientReadyRead()
         socket->readAll();
         return;
     }
+    ctx->lastActivityMs = QDateTime::currentMSecsSinceEpoch();
     QByteArray incoming = socket->readAll();
     ctx->buffer.append(incoming);
 
@@ -259,7 +270,24 @@ void WiFiDropServer::onClientBytesWritten(qint64 bytes)
 
     ClientContext *ctx = m_clients.value(socket);
     if (!ctx || ctx->state != ClientContext::STATE_SENDING_FILE) return;
+    ctx->lastActivityMs = QDateTime::currentMSecsSinceEpoch();
     pumpAsyncFileChunk(socket, ctx);
+}
+
+void WiFiDropServer::onIdleCheckTimeout()
+{
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const qint64 idleLimitMs = 90000;
+    QList<QTcpSocket*> sockets = m_clients.keys();
+    for (int i = 0; i < sockets.size(); ++i) {
+        QTcpSocket *sock = sockets.at(i);
+        ClientContext *ctx = m_clients.value(sock);
+        if (!ctx) continue;
+        if (now - ctx->lastActivityMs > idleLimitMs) {
+            bool keep = !ctx->deleteFileOnAbort;
+            finishClient(sock, ctx, keep);
+        }
+    }
 }
 
 void WiFiDropServer::onClientDisconnected()
@@ -676,8 +704,15 @@ void WiFiDropServer::processClient(QTcpSocket *socket, ClientContext *ctx)
     }
 
     if (ctx->state == ClientContext::STATE_STREAMING_BODY) {
+        static const qint64 MAX_UPLOAD_BYTES = 512LL * 1024 * 1024;
         int delimPos = ctx->buffer.indexOf(ctx->endDelimiter);
         if (delimPos != -1) {
+            if (delimPos > 0 && (ctx->bytesWritten + delimPos > MAX_UPLOAD_BYTES)) {
+                sendResponse(socket, 413, "Payload Too Large", "application/json; charset=utf-8",
+                             "{\"success\":false,\"error\":\"Upload exceeds 512 MB limit\"}");
+                finishClient(socket, ctx, false);
+                return;
+            }
             if (delimPos > 0 && ctx->file) {
                 qint64 written = ctx->file->write(ctx->buffer.constData(), delimPos);
                 if (written != delimPos) {
@@ -735,6 +770,12 @@ void WiFiDropServer::processClient(QTcpSocket *socket, ClientContext *ctx)
             int keepLen = ctx->endDelimiter.size() + 8;
             if (ctx->buffer.size() > keepLen) {
                 int writeLen = ctx->buffer.size() - keepLen;
+                if (ctx->bytesWritten + writeLen > MAX_UPLOAD_BYTES) {
+                    sendResponse(socket, 413, "Payload Too Large", "application/json; charset=utf-8",
+                                 "{\"success\":false,\"error\":\"Upload exceeds 512 MB limit\"}");
+                    finishClient(socket, ctx, false);
+                    return;
+                }
                 if (ctx->file) {
                     qint64 written = ctx->file->write(ctx->buffer.constData(), writeLen);
                     if (written != writeLen) {

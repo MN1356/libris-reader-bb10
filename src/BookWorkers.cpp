@@ -872,3 +872,53 @@ void PdfOcrWorker::run()
         emit ocrFinished(m_generation, m_pageNumber, m_filePath, ok, text, words);
     }
 }
+
+EpubTocResolveWorker::EpubTocResolveWorker(const QString &filePath, int generation, QObject *parent)
+    : QThread(parent)
+    , m_filePath(filePath)
+    , m_generation(generation)
+    , m_cancelled(0)
+{
+}
+
+EpubTocResolveWorker::~EpubTocResolveWorker()
+{
+    cancel();
+    wait();
+}
+
+void EpubTocResolveWorker::cancel()
+{
+    m_cancelled.fetchAndStoreOrdered(1);
+}
+
+void EpubTocResolveWorker::run()
+{
+    if (m_cancelled || m_filePath.isEmpty()) return;
+    EpubParser parser;
+    if (!parser.open(m_filePath)) {
+        if (!m_cancelled) {
+            emit tocResolved(m_filePath, m_generation, QStringList(), QStringList());
+        }
+        return;
+    }
+    if (m_cancelled) return;
+    parser.resolveFallbackChapterTitles(&m_cancelled);
+    if (m_cancelled) return;
+
+    const QList<EpubChapter> chapters = parser.chapters();
+    const QList<EpubTocEntry> toc = parser.tocEntries();
+    QStringList chapterTitles;
+    chapterTitles.reserve(chapters.size());
+    for (int i = 0; i < chapters.size(); ++i) {
+        chapterTitles.append(chapters.at(i).title);
+    }
+    QStringList tocTitles;
+    tocTitles.reserve(toc.size());
+    for (int i = 0; i < toc.size(); ++i) {
+        tocTitles.append(toc.at(i).title);
+    }
+    if (!m_cancelled) {
+        emit tocResolved(m_filePath, m_generation, chapterTitles, tocTitles);
+    }
+}

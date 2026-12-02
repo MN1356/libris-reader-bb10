@@ -196,6 +196,26 @@ private:
     QAtomicInt m_cancelled;
 };
 
+class EpubTocResolveWorker : public QThread
+{
+    Q_OBJECT
+public:
+    explicit EpubTocResolveWorker(const QString &filePath, int generation, QObject *parent = 0);
+    ~EpubTocResolveWorker();
+    void cancel();
+
+signals:
+    void tocResolved(const QString &filePath, int generation, const QStringList &chapterTitles, const QStringList &tocTitles);
+
+protected:
+    void run();
+
+private:
+    QString m_filePath;
+    int m_generation;
+    QAtomicInt m_cancelled;
+};
+
 Q_DECLARE_METATYPE(QList<QVariantMap>)
 
 #endif // BOOKWORKERS_HPP

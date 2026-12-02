@@ -41,6 +41,7 @@ class ScanWorker;
 class CoverExtractWorker;
 class ImportMetaWorker;
 class PdfOcrWorker;
+class EpubTocResolveWorker;
 class TlsHttpWorker;
 class OpdsManager;
 class QSettings;
@@ -224,7 +225,6 @@ class BookManager : public QObject {
     Q_PROPERTY(bool isPdfInverted READ isPdfInverted NOTIFY pdfInvertedChanged)
     Q_PROPERTY(bool isPdfAutoCrop READ isPdfAutoCrop WRITE setIsPdfAutoCrop NOTIFY pdfAutoCropChanged)
     Q_PROPERTY(bb::cascades::DataModel* pdfPagesModel READ pdfPagesModel CONSTANT)
-    Q_PROPERTY(bool pdfZoomMode READ pdfZoomMode WRITE setPdfZoomMode NOTIFY pdfZoomModeChanged)
 
     // Last read book (Hero Card)
     Q_PROPERTY(bool hasLastBook READ hasLastBook NOTIFY lastBookChanged)
@@ -583,14 +583,8 @@ public Q_SLOTS:
     // PDF specific actions
     Q_INVOKABLE void rotatePdf();
     Q_INVOKABLE void togglePdfInvert();
-    Q_INVOKABLE void zoomPdfIn();
-    Q_INVOKABLE void zoomPdfOut();
-    Q_INVOKABLE void zoomPdfFit();
     bb::cascades::DataModel* pdfPagesModel() const { return m_pdfPagesModel; }
-    bool pdfZoomMode() const { return m_pdfZoomMode; }
-    Q_INVOKABLE void setPdfZoomMode(bool enabled);
-    Q_INVOKABLE void enterPdfZoomMode(int pageNumber);
-    Q_INVOKABLE void exitPdfZoomMode();
+    Q_INVOKABLE void prepareCloseReader();
     Q_INVOKABLE void releaseReaderMemory();
     Q_INVOKABLE void requestPdfStreamPage(int pageNumber);
     Q_INVOKABLE void setPdfVisiblePage(int pageNumber);
@@ -802,7 +796,6 @@ signals:
     void pdfInvertedChanged();
     void pdfAutoCropChanged();
     void pdfOpenError(const QString &errorMsg);
-    void pdfZoomModeChanged();
     void pdfJumpToPageRequested(int pageNumber);
     void pageRenderTimeout();
     void pdfOcrBusyChanged();
@@ -866,6 +859,7 @@ private slots:
     void onBackgroundCoversFinished();
     void onBookMetaExtracted(const QVariantMap &bookMap);
     void onPdfOcrFinished(int generation, int pageNumber, const QString &filePath, bool success, const QString &text, const QVariantList &words);
+    void onTocResolved(const QString &filePath, int generation, const QStringList &chapterTitles, const QStringList &tocTitles);
     void onImportWorkerFinished();
     void onImportFlushTimeout();
     void onScanWatchdogTimeout();
@@ -903,6 +897,8 @@ private:
     QList<QVariantMap> m_allBookmarks;
 
     void updateTocList(bool resolveFallback = false);
+    bool loadCachedEpubToc(const QString &filePath, qint64 fileSize, qint64 fileMtime, QStringList &chapterTitles, QStringList &tocTitles) const;
+    void saveCachedEpubToc(const QString &filePath, const QStringList &chapterTitles, const QStringList &tocTitles) const;
     void scheduleDeferredBookOpenTasks(const QString &filePath);
     void updatePdfReflowContent();
     void saveHighlights();
@@ -1044,8 +1040,10 @@ private:
     CoverExtractWorker *m_coverWorker;
     ImportMetaWorker *m_importWorker;
     PdfOcrWorker *m_ocrWorker;
+    EpubTocResolveWorker *m_tocResolveWorker;
     bool m_pdfOcrBusy;
     int m_ocrGeneration;
+    int m_tocResolveGeneration;
     QTimer m_importFlushTimer;
     QList<QVariantMap> m_pendingImportedBooks;
     QTimer m_coverFlushTimer;
@@ -1129,7 +1127,6 @@ private:
     bb::cascades::ArrayDataModel *m_pdfPagesModel;
     QList<int> m_pdfLiveLru;
     int m_visiblePdfPage;
-    bool m_pdfZoomMode;
 
     void rebuildPdfPagesModel(int totalPages);
     void resetPdfPagesModelImages();

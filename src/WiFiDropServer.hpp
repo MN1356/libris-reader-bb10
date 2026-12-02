@@ -14,6 +14,7 @@
 #include <QVariantList>
 #include <QVariantMap>
 #include <QMap>
+#include <QTimer>
 
 class WiFiDropServer : public QObject
 {
@@ -59,6 +60,7 @@ private slots:
     void onClientReadyRead();
     void onClientBytesWritten(qint64 bytes);
     void onClientDisconnected();
+    void onIdleCheckTimeout();
 
 private:
     struct ClientContext {
@@ -83,6 +85,7 @@ private:
         QString fileName;
         QString filePath;
         qint64 bytesWritten;
+        qint64 lastActivityMs;
         bool deleteFileOnAbort;
         bool sendCompletedFileClose;
 
@@ -91,6 +94,7 @@ private:
             , contentLength(0)
             , file(NULL)
             , bytesWritten(0)
+            , lastActivityMs(QDateTime::currentMSecsSinceEpoch())
             , deleteFileOnAbort(false)
             , sendCompletedFileClose(false)
         {
@@ -123,6 +127,7 @@ private:
     QString getHtmlPage() const;
 
     QTcpServer *m_server;
+    QTimer *m_idleTimer;
     int m_port;
     bool m_running;
     QString m_ipAddress;

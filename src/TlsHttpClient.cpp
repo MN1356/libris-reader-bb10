@@ -720,8 +720,10 @@ void TlsHttpWorker::run()
                 bool okHex = false;
                 qint64 chunkSize = sizeLine.trimmed().toLongLong(&okHex, 16);
                 chunkBuf.remove(0, lineEnd + 2);
-                if (!okHex || chunkSize < 0) {
-                    errMsg = "Malformed HTTP chunk header";
+                const qint64 maxChunkBytes = 16LL * 1024 * 1024;
+                if (!okHex || chunkSize < 0 || chunkSize > maxChunkBytes ||
+                    (!writeToFile && (memoryBody.size() + chunkSize > maxMemBytes))) {
+                    errMsg = (!okHex || chunkSize < 0) ? "Malformed HTTP chunk header" : "Response too large";
                     transferOk = false;
                     break;
                 }
@@ -730,42 +732,58 @@ void TlsHttpWorker::run()
                     break;
                 }
 
-                while (chunkBuf.size() < chunkSize + 2) {
-                    int n = sslReadChunk(ssl, fd, ioBuf, sizeof(ioBuf), &m_cancelRequested, errMsg);
-                    if (n < 0) { transferOk = false; break; }
-                    if (n == 0) { errMsg = "Unexpected EOF reading HTTP chunk"; transferOk = false; break; }
-                    chunkBuf.append(ioBuf, n);
+                qint64 remaining = chunkSize;
+                while (remaining > 0 && !m_cancelRequested) {
+                    if (chunkBuf.isEmpty()) {
+                        int n = sslReadChunk(ssl, fd, ioBuf, sizeof(ioBuf), &m_cancelRequested, errMsg);
+                        if (n < 0) { transferOk = false; break; }
+                        if (n == 0) { errMsg = "Unexpected EOF reading HTTP chunk"; transferOk = false; break; }
+                        chunkBuf.append(ioBuf, n);
+                    }
+                    int take = (int)qMin(remaining, (qint64)chunkBuf.size());
+                    if (writeToFile) {
+                        if (outFile.write(chunkBuf.constData(), take) != take) {
+                            errMsg = "Disk write failed";
+                            transferOk = false;
+                            break;
+                        }
+                    } else {
+                        if (memoryBody.size() + take > maxMemBytes) {
+                            errMsg = "Response too large";
+                            transferOk = false;
+                            break;
+                        }
+                        memoryBody.append(chunkBuf.constData(), take);
+                    }
+                    chunkBuf.remove(0, take);
+                    remaining -= take;
+                    bytesReceived += take;
+                    if (contentLength > 0) {
+                        int pct = qBound(0, (int)((bytesReceived * 100) / contentLength), 100);
+                        if (pct != lastEmittedPct) {
+                            lastEmittedPct = pct;
+                            emit progressChanged(bytesReceived, contentLength);
+                        }
+                    } else if (bytesReceived - lastEmittedBytes >= 65536) {
+                        lastEmittedBytes = bytesReceived;
+                        emit progressChanged(bytesReceived, -1);
+                    }
                 }
                 if (!transferOk || m_cancelRequested) break;
 
-                QByteArray piece = chunkBuf.left((int)chunkSize);
-                chunkBuf.remove(0, (int)chunkSize + 2);
-
-                if (writeToFile) {
-                    if (outFile.write(piece) != piece.size()) {
-                        errMsg = "Disk write failed";
-                        transferOk = false;
-                        break;
-                    }
-                } else {
-                    if (memoryBody.size() + piece.size() > maxMemBytes) {
-                        errMsg = "Response too large";
-                        transferOk = false;
-                        break;
-                    }
-                    memoryBody.append(piece);
+                while (chunkBuf.size() < 2 && !m_cancelRequested) {
+                    int n = sslReadChunk(ssl, fd, ioBuf, sizeof(ioBuf), &m_cancelRequested, errMsg);
+                    if (n < 0) { transferOk = false; break; }
+                    if (n == 0) { errMsg = "Unexpected EOF reading chunk terminator"; transferOk = false; break; }
+                    chunkBuf.append(ioBuf, n);
                 }
-                bytesReceived += piece.size();
-                if (contentLength > 0) {
-                    int pct = qBound(0, (int)((bytesReceived * 100) / contentLength), 100);
-                    if (pct != lastEmittedPct) {
-                        lastEmittedPct = pct;
-                        emit progressChanged(bytesReceived, contentLength);
-                    }
-                } else if (bytesReceived - lastEmittedBytes >= 65536) {
-                    lastEmittedBytes = bytesReceived;
-                    emit progressChanged(bytesReceived, -1);
+                if (!transferOk || m_cancelRequested) break;
+                if (chunkBuf.at(0) != '\r' || chunkBuf.at(1) != '\n') {
+                    errMsg = "Malformed HTTP chunk terminator";
+                    transferOk = false;
+                    break;
                 }
+                chunkBuf.remove(0, 2);
             }
         } else {
             if (!bodyLeftover.isEmpty()) {

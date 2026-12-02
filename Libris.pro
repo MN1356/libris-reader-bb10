@@ -7,6 +7,7 @@ QT += declarative xml network sql gui script
 SOURCES += src/main.cpp \
            src/ApplicationUI.cpp \
            src/BookManager.cpp \
+           src/BookManagerData.cpp \
            src/BookWorkers.cpp \
            src/TlsHttpClient.cpp \
            src/TtsManager.cpp \

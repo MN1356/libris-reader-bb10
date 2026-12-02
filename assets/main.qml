@@ -61,6 +61,7 @@ TabbedPane {
     property alias browserTab: browserTab
 
     property string pendingExternalPath: ""
+    property variant _warmReader: null
 
     function openSettings() {
         if (!activeSettingsSheet) {
@@ -194,6 +195,7 @@ TabbedPane {
     function openBookWithLoading(filePath) {
         console.log("[main.qml] openBookWithLoading called with:", filePath);
         if (!filePath) return;
+        warmReaderTimer.stop();
 
         rootTabbedPane.activeTab = recentTab;
         rootTabbedPane.resetSidebarState();
@@ -217,9 +219,16 @@ TabbedPane {
         var tOpen0 = Date.now();
 
         if (bookManager.openBook(filePath)) {
-            var reader = readerDefinition.createObject(navPane);
+            var reader = rootTabbedPane._warmReader;
+            rootTabbedPane._warmReader = null;
+            if (!reader) {
+                reader = readerDefinition.createObject(navPane);
+            }
             if (reader) {
                 reader.navPane = navPane;
+                if (typeof reader.activateForBook === "function") {
+                    reader.activateForBook();
+                }
                 navPane.push(reader);
                 if (typeof reader.initFocus === "function") {
                     reader.initFocus();
@@ -262,6 +271,7 @@ TabbedPane {
         app.openOpdsRequested.connect(rootTabbedPane.openOpds);
         app.promptExitRequested.connect(rootTabbedPane.promptExit);
         bookManager.promptExitRequested.connect(rootTabbedPane.promptExit);
+        warmReaderTimer.start();
     }
 
     function openBookExternal(filePath) {
@@ -356,6 +366,9 @@ TabbedPane {
                     var nextPath = pendingExternalPath;
                     pendingExternalPath = "";
                     rootTabbedPane.openBookWithLoading(nextPath);
+                } else {
+                    warmReaderTimer.interval = 2500;
+                    warmReaderTimer.start();
                 }
             }
         }
@@ -411,6 +424,16 @@ TabbedPane {
                     rootTabbedPane.activeTab = rootTabbedPane.lastContentTab;
                 } else {
                     rootTabbedPane.activeTab = rootTabbedPane.recentTab;
+                }
+            }
+        },
+        Timer {
+            id: warmReaderTimer
+            interval: 1200
+            repeat: false
+            onTriggered: {
+                if (!rootTabbedPane._warmReader && navPane.count() <= 1) {
+                    rootTabbedPane._warmReader = readerDefinition.createObject(navPane);
                 }
             }
         },

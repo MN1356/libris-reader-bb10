@@ -88,6 +88,8 @@ Page {
     property variant _highlightSheet: null
     property variant _highlightNoteSheet: null
     property bool _isClosing: false
+    property bool _activated: false
+    property double _htmlLoadT0: 0
 
     function getBookDetailSheet() {
         if (!_bookDetailSheet) {
@@ -132,7 +134,7 @@ Page {
             _highlightSheet.closed.connect(function() { readerRootContainer.requestFocus(); });
             _highlightSheet.highlightJumpRequested.connect(function(highlightId) {
                 readerPage.pushJumpHistory();
-                webView.evaluateJavaScript("if (typeof scrollToHighlight === 'function') scrollToHighlight('" + highlightId + "');");
+                webView.evaluateJavaScript("if (typeof scrollToHighlight === 'function') scrollToHighlight(" + JSON.stringify(highlightId) + ");");
             });
         }
         return _highlightSheet;
@@ -146,11 +148,12 @@ Page {
                 if (bookManager.isPdf && !bookManager.isPdfReflow) {
                     pdfScrollView.refreshPdfHighlights();
                 } else {
-                    webView.evaluateJavaScript("(function(){ var els = document.querySelectorAll('mark[data-hl-id=\"" + highlightId + "\"]'); for (var i = 0; i < els.length; i++) { els[i].className = 'libris-highlight libris-hl-' + " + JSON.stringify(color) + "; els[i].setAttribute('data-hl-note', " + JSON.stringify(note) + "); } if (typeof savedChapterHighlights !== 'undefined' && savedChapterHighlights) { for (var j = 0; j < savedChapterHighlights.length; j++) { if (savedChapterHighlights[j] && savedChapterHighlights[j].id === " + JSON.stringify(highlightId) + ") { savedChapterHighlights[j].color = " + JSON.stringify(color) + "; savedChapterHighlights[j].note = " + JSON.stringify(note) + "; } } } })();");
+                    var hlJson = JSON.stringify(highlightId);
+                    webView.evaluateJavaScript("(function(){ var hlId = " + hlJson + "; var els = document.querySelectorAll('mark[data-hl-id]'); for (var i = 0; i < els.length; i++) { if (els[i].getAttribute('data-hl-id') === hlId) { els[i].className = 'libris-highlight libris-hl-' + " + JSON.stringify(color) + "; els[i].setAttribute('data-hl-note', " + JSON.stringify(note) + "); } } if (typeof savedChapterHighlights !== 'undefined' && savedChapterHighlights) { for (var j = 0; j < savedChapterHighlights.length; j++) { if (savedChapterHighlights[j] && savedChapterHighlights[j].id === hlId) { savedChapterHighlights[j].color = " + JSON.stringify(color) + "; savedChapterHighlights[j].note = " + JSON.stringify(note) + "; } } } })();");
                 }
             });
             _highlightNoteSheet.deletedCallback.connect(function(highlightId) {
-                webView.evaluateJavaScript("if (typeof removeHighlightFromDom === 'function') removeHighlightFromDom('" + highlightId + "');");
+                webView.evaluateJavaScript("if (typeof removeHighlightFromDom === 'function') removeHighlightFromDom(" + JSON.stringify(highlightId) + ");");
             });
         }
         return _highlightNoteSheet;
@@ -318,6 +321,7 @@ Page {
         readerPage.isRendering = false;
         bookManager.setIsLoadingBook(false);
         bookManager.stopWatchdog();
+        bookManager.prepareCloseReader();
         cleanup();
         if (ttsManager.active) {
             ttsManager.stop();
@@ -349,29 +353,38 @@ Page {
                 }
                 horizontalAlignment: HorizontalAlignment.Fill
                 verticalAlignment: VerticalAlignment.Fill
-                minHeight: bookManager.dp(56)
-                preferredHeight: bookManager.dp(60)
+                minHeight: bookManager.dp(64)
+                preferredHeight: bookManager.dp(68)
                 leftPadding: 0
                 rightPadding: 0
                 topPadding: 0
                 bottomPadding: 0
                 background: bookManager.appTheme === "dark" ? Color.create("#121212") : Color.create(bookManager.uiCard)
 
-                // 1. Back Button to exit reader (compact icon, generous touch area)
+                // 1. Back Button to exit reader (compact icon, generous touch area + instant visual press)
                 Container {
                     id: backButtonContainer
-                    preferredWidth: bookManager.dp(70)
-                    minWidth: bookManager.dp(60)
+                    property bool _pressed: false
+                    preferredWidth: bookManager.dp(96)
+                    minWidth: bookManager.dp(88)
                     verticalAlignment: VerticalAlignment.Fill
                     focusPolicy: FocusPolicy.Touch
+                    background: _pressed ? Color.create(bookManager.uiActive) : Color.Transparent
                     layout: DockLayout {}
-                    gestureHandlers: [
-                        TapHandler {
-                            onTapped: {
+                    onTouch: {
+                        if (event.isDown()) {
+                            _pressed = true;
+                        } else if (event.isCancel()) {
+                            _pressed = false;
+                        } else if (event.isUp()) {
+                            var wasPressed = _pressed;
+                            _pressed = false;
+                            if (wasPressed && event.localX >= -24 && event.localX <= backButtonContainer.preferredWidth + 24 &&
+                                event.localY >= -24 && event.localY <= 120) {
                                 dismissOpeningBook();
                             }
                         }
-                    ]
+                    }
 
                     ImageView {
                         accessibility.name: qsTr("Quay lại") + Retranslate.onLanguageChanged
@@ -558,19 +571,21 @@ Page {
                             -readerRootContainer.kbdVelocityX * 16,
                             -readerRootContainer.kbdVelocityY * 16
                         );
-                        readerRootContainer.kbdVelocityX *= 0.86;
-                        readerRootContainer.kbdVelocityY *= 0.86;
+                        readerRootContainer.kbdVelocityX *= 0.92;
+                        readerRootContainer.kbdVelocityY *= 0.92;
                         return;
                     }
-                    if (Math.abs(readerRootContainer.kbdVelocityY) < 0.04) {
+                    var pdfScrollMode = (bookManager.isPdf && !bookManager.isPdfReflow);
+                    if (Math.abs(readerRootContainer.kbdVelocityY) < (pdfScrollMode ? 0.03 : 0.04)) {
                         inertiaTimer.stop();
                         readerRootContainer.kbdVelocityX = 0;
                         readerRootContainer.kbdVelocityY = 0;
                         return;
                     }
-                    var step = readerRootContainer.kbdVelocityY * 16 * 0.35;
+                    var mult = pdfScrollMode ? 1.15 : 0.35;
+                    var step = readerRootContainer.kbdVelocityY * 16 * mult;
                     readerPage.scrollByDelta(step);
-                    readerRootContainer.kbdVelocityY *= 0.86;
+                    readerRootContainer.kbdVelocityY *= (pdfScrollMode ? 0.93 : 0.86);
                 }
             },
             Timer {
@@ -579,6 +594,17 @@ Page {
                 repeat: false
                 onTriggered: {
                     readerRootContainer.requestFocus();
+                }
+            },
+            Timer {
+                id: initialHtmlLoadTimer
+                interval: 1
+                repeat: false
+                onTriggered: {
+                    if (!readerPage._isClosing && (!bookManager.isPdf || bookManager.isPdfReflow)) {
+                        readerPage._htmlLoadT0 = Date.now();
+                        webView.html = bookManager.currentContent;
+                    }
                 }
             },
             Timer {
@@ -693,10 +719,12 @@ Page {
                         if (loadRequest.status === WebLoadStatus.Started) {
                             readerPage.cbzZoomScale = 1.0;
                         } else if (loadRequest.status === WebLoadStatus.Failed) {
+                            readerPage._htmlLoadT0 = 0;
                             readerPage.isRendering = false;
                             bookManager.setIsLoadingBook(false);
                             bookManager.stopWatchdog();
                         } else if (loadRequest.status === WebLoadStatus.Succeeded) {
+                            readerPage._htmlLoadT0 = 0;
                             readerPage.isRendering = false;
                             bookManager.setIsLoadingBook(false);
                             bookManager.stopWatchdog();
@@ -852,17 +880,94 @@ Page {
             }
 
             // View 2: Unified PDF & DJVU Continuous Stream + Inline Pinch/Pan Zoom
-            ScrollView {
-                id: pdfScrollView
+            Container {
+                id: pdfZoomStage
                 visible: bookManager.isPdf && !bookManager.isPdfReflow
                 horizontalAlignment: HorizontalAlignment.Fill
                 verticalAlignment: VerticalAlignment.Fill
-                scrollViewProperties.scrollMode: readerPage.pdfLockHorizontal ? ScrollMode.Vertical : ScrollMode.Both
-                scrollViewProperties.pinchToZoomEnabled: true
-                scrollViewProperties.minContentScale: 1.0
-                scrollViewProperties.maxContentScale: 5.0
-                focusPolicy: FocusPolicy.Touch
-                scrollRole: ScrollRole.Main
+                clipContentToBounds: true
+                layout: DockLayout {}
+
+                onTouch: {
+                    if (pdfScrollView.gpuZoomScale > 1.01 && !pdfScrollView.pinchActive && !pdfScrollView.selectModeActive) {
+                        if (event.isDown()) {
+                            pdfScrollView.gpuPanDragging = true;
+                            pdfScrollView.gpuPanLastX = event.localX;
+                            pdfScrollView.gpuPanLastY = event.localY;
+                        } else if (event.isMove() && pdfScrollView.gpuPanDragging) {
+                            var dx = event.localX - pdfScrollView.gpuPanLastX;
+                            var dy = event.localY - pdfScrollView.gpuPanLastY;
+                            pdfScrollView.gpuPanLastX = event.localX;
+                            pdfScrollView.gpuPanLastY = event.localY;
+                            pdfScrollView.panGpuBy(dx, dy);
+                        } else if (event.isUp() || event.isCancel()) {
+                            pdfScrollView.gpuPanDragging = false;
+                        }
+                    }
+                }
+
+                gestureHandlers: [
+                    PinchHandler {
+                        onPinchStarted: {
+                            pdfScrollView.lastPinchTime = new Date().getTime();
+                            pdfScrollView.pinchActive = true;
+                            pdfScrollView.gpuPanDragging = false;
+                            pdfTapTimer.stop();
+                            pdfScrollView.lastPdfTapTime = 0;
+                            pdfScrollView.pinchStartScale = pdfScrollView.gpuZoomScale;
+                            pdfScrollView.pinchStartTx = pdfScrollView.gpuTx;
+                            pdfScrollView.pinchStartTy = pdfScrollView.gpuTy;
+                            pdfScrollView.pinchStartMidX = event.midPointX;
+                            pdfScrollView.pinchStartMidY = event.midPointY;
+                        }
+                        onPinchUpdated: {
+                            pdfScrollView.lastPinchTime = new Date().getTime();
+                            var s0 = Math.max(1.0, pdfScrollView.pinchStartScale);
+                            var s = Math.max(1.0, Math.min(5.0, s0 * event.pinchRatio));
+                            var r = s / s0;
+                            var vp = pdfScrollView.viewportSize();
+                            var halfW = vp.w * 0.5;
+                            var halfH = vp.h * 0.5;
+                            var maxTx = halfW * (s - 1.0);
+                            var maxTy = halfH * (s - 1.0);
+                            var tx = Math.max(-maxTx, Math.min(maxTx, event.midPointX - halfW - (pdfScrollView.pinchStartMidX - halfW - pdfScrollView.pinchStartTx) * r));
+                            var ty = Math.max(-maxTy, Math.min(maxTy, event.midPointY - halfH - (pdfScrollView.pinchStartMidY - halfH - pdfScrollView.pinchStartTy) * r));
+                            pdfScrollView.gpuZoomScale = s;
+                            pdfScrollView.gpuTx = tx;
+                            pdfScrollView.gpuTy = ty;
+                            pdfScrollView.scaleX = s;
+                            pdfScrollView.scaleY = s;
+                            pdfScrollView.translationX = tx;
+                            pdfScrollView.translationY = ty;
+                        }
+                        onPinchEnded: {
+                            pdfScrollView.lastPinchTime = new Date().getTime();
+                            pdfScrollView.pinchActive = false;
+                            if (pdfScrollView.gpuZoomScale < 1.04) {
+                                pdfScrollView.setGpuZoom(1.0);
+                            }
+                        }
+                        onPinchCancelled: {
+                            pdfScrollView.lastPinchTime = new Date().getTime();
+                            pdfScrollView.pinchActive = false;
+                            if (pdfScrollView.gpuZoomScale < 1.04) {
+                                pdfScrollView.setGpuZoom(1.0);
+                            }
+                        }
+                    }
+                ]
+
+                ScrollView {
+                    id: pdfScrollView
+                    visible: bookManager.isPdf && !bookManager.isPdfReflow
+                    horizontalAlignment: HorizontalAlignment.Fill
+                    verticalAlignment: VerticalAlignment.Fill
+                    scrollViewProperties.scrollMode: (pdfScrollView.gpuZoomScale > 1.01 || pdfScrollView.pinchActive) ? ScrollMode.None : ScrollMode.Vertical
+                    scrollViewProperties.pinchToZoomEnabled: false
+                    scrollViewProperties.minContentScale: 1.0
+                    scrollViewProperties.maxContentScale: 1.0
+                    focusPolicy: FocusPolicy.Touch
+                    scrollRole: ScrollRole.Main
 
                 property real pdfTouchStartX: 0
                 property real pdfTouchStartY: 0
@@ -877,6 +982,24 @@ Page {
                 property int currentCenterPage: 1
                 property int pendingJumpPage: 0
                 property real jumpTargetY: -1
+                property real lastPinchTime: 0
+                property bool pinchActive: false
+                property real gpuZoomScale: 1.0
+                property real gpuTx: 0
+                property real gpuTy: 0
+                property real pinchStartScale: 1.0
+                property real pinchStartTx: 0
+                property real pinchStartTy: 0
+                property real pinchStartMidX: 0
+                property real pinchStartMidY: 0
+                property bool gpuPanDragging: false
+                property real gpuPanLastX: 0
+                property real gpuPanLastY: 0
+                property real kbdScrollTargetY: -1
+                property real kbdScrollLastTime: 0
+                property real kbdScrollLastSend: 0
+                property int lastSyncedCenterPage: -1
+                property real calibratedAspectRatio: 0
                 property variant pageHeights: [0]
                 property variant pageYOffsets: [0, 0]
                 property variant pageSlots: []
@@ -929,8 +1052,80 @@ Page {
                     }
                 }
 
+                function effectivePdfScale(va) {
+                    if (va && va.width > 10 && pageWidth > 10) {
+                        return Math.max(1.0, pageWidth / va.width);
+                    }
+                    return Math.max(1.0, pdfScrollView.contentScale);
+                }
+
+                function viewportSize() {
+                    var va = pdfScrollView.viewableArea;
+                    return {
+                        w: (va.width > 10) ? va.width : pageWidth,
+                        h: (va.height > 10) ? va.height : (bookManager.screenHeight > 0 ? bookManager.screenHeight : 720)
+                    };
+                }
+
+                function setGpuZoom(targetScale, focusX, focusY) {
+                    var s = Math.max(1.0, Math.min(5.0, targetScale));
+                    if (s < 1.04) s = 1.0;
+                    var vp = viewportSize();
+                    var halfW = vp.w * 0.5;
+                    var halfH = vp.h * 0.5;
+                    var tx = 0;
+                    var ty = 0;
+                    if (s > 1.0) {
+                        var fx = (focusX !== undefined) ? focusX : halfW;
+                        var fy = (focusY !== undefined) ? focusY : halfH;
+                        var r = s / Math.max(1.0, gpuZoomScale);
+                        var maxTx = halfW * (s - 1.0);
+                        var maxTy = halfH * (s - 1.0);
+                        tx = Math.max(-maxTx, Math.min(maxTx, fx - halfW - (fx - halfW - gpuTx) * r));
+                        ty = Math.max(-maxTy, Math.min(maxTy, fy - halfH - (fy - halfH - gpuTy) * r));
+                    }
+                    gpuZoomScale = s;
+                    gpuTx = tx;
+                    gpuTy = ty;
+                    scaleX = s;
+                    scaleY = s;
+                    translationX = tx;
+                    translationY = ty;
+                }
+
+                function panGpuBy(dx, dy) {
+                    if (gpuZoomScale <= 1.01) return;
+                    var vp = viewportSize();
+                    var halfW = vp.w * 0.5;
+                    var halfH = vp.h * 0.5;
+                    var maxTx = halfW * (gpuZoomScale - 1.0);
+                    var maxTy = halfH * (gpuZoomScale - 1.0);
+                    gpuTx = Math.max(-maxTx, Math.min(maxTx, gpuTx + dx));
+                    var wantTy = gpuTy + dy;
+                    if (wantTy > maxTy) {
+                        var overUp = wantTy - maxTy;
+                        gpuTy = maxTy;
+                        readerPage.scrollByDelta(-overUp / gpuZoomScale);
+                    } else if (wantTy < -maxTy) {
+                        var overDn = -maxTy - wantTy;
+                        gpuTy = -maxTy;
+                        readerPage.scrollByDelta(overDn / gpuZoomScale);
+                    } else {
+                        gpuTy = wantTy;
+                    }
+                    translationX = gpuTx;
+                    translationY = gpuTy;
+                }
+
+                onContentScaleChanged: {
+                    pdfTapTimer.stop();
+                    lastPdfTapTime = 0;
+                    lastPinchTime = new Date().getTime();
+                }
+
                 onViewableAreaChanged: {
                     if (!visible || pageSlots.length === 0) return;
+                    if (pinchActive) return;
                     if (pendingJumpPage > 0 && pdfScrollView.viewableArea.height > 10) {
                         var jp = pendingJumpPage;
                         pendingJumpPage = 0;
@@ -938,7 +1133,9 @@ Page {
                         return;
                     }
                     if (suppressVisibleSync && jumpTargetY >= 0) {
-                        if (Math.abs(pdfScrollView.viewableArea.y - jumpTargetY) > Math.max(80, pdfScrollView.viewableArea.height * 0.5)) {
+                        var vaSync = pdfScrollView.viewableArea;
+                        var docY = vaSync.y / effectivePdfScale(vaSync);
+                        if (Math.abs(docY - jumpTargetY) > Math.max(80, vaSync.height * 0.5)) {
                             return;
                         }
                         jumpTargetY = -1;
@@ -1011,21 +1208,8 @@ Page {
                         interval: 230
                         repeat: false
                         onTriggered: {
-                            if (!pdfScrollView.selectModeActive && pdfScrollView.contentScale <= 1.05) {
-                                var va = pdfScrollView.viewableArea;
-                                var vw = va.width > 10 ? va.width : pdfScrollView.pageWidth;
-                                var vh = va.height > 10 ? va.height : (bookManager.screenHeight > 0 ? bookManager.screenHeight : 720);
-                                var zone = bookManager.classifyTapZone(pdfScrollView.lastPdfTapX / vw, pdfScrollView.lastPdfTapY / vh);
-                                if (zone === "prev") {
-                                    readerPage.turnPrev();
-                                    return;
-                                }
-                                if (zone === "next") {
-                                    readerPage.turnNext();
-                                    return;
-                                }
-                            }
-                            if (!readerPage.fullscreenMode || pdfScrollView.contentScale <= 1.05) {
+                            if ((new Date().getTime() - pdfScrollView.lastPinchTime) < 450) return;
+                            if (!pdfScrollView.selectModeActive) {
                                 readerPage.toggleFullscreen();
                             }
                         }
@@ -1048,6 +1232,17 @@ Page {
                         onTriggered: {
                             pdfScrollView.jumpTargetY = -1;
                             pdfScrollView.suppressVisibleSync = false;
+                        }
+                    },
+                    Timer {
+                        id: pdfKbdScrollFlushTimer
+                        interval: 12
+                        repeat: false
+                        onTriggered: {
+                            if (pdfScrollView.kbdScrollTargetY >= 0) {
+                                pdfScrollView.kbdScrollLastSend = new Date().getTime();
+                                pdfScrollView.scrollToPoint(0, pdfScrollView.kbdScrollTargetY, ScrollAnimation.None);
+                            }
                         }
                     },
                     LayoutUpdateHandler {
@@ -1290,13 +1485,19 @@ Page {
 
                 function positionSelectionBubble() {
                     var va = pdfScrollView.viewableArea;
-                    var s = Math.max(1.0, pdfScrollView.contentScale);
-                    var viewW = (va.width > 10) ? (va.width * s) : (bookManager.screenWidth > 0 ? bookManager.screenWidth : 720);
-                    var viewH = (va.height > 10) ? (va.height * s) : (bookManager.screenHeight > 0 ? bookManager.screenHeight : 720);
-                    var scrLeft = (selDocLeft - va.x) * s;
-                    var scrRight = (selDocRight - va.x) * s;
-                    var scrTop = (selDocTop - va.y) * s;
-                    var scrBottom = (selDocBottom - va.y) * s;
+                    var s = effectivePdfScale(va);
+                    var docX = va.x / s;
+                    var docY = va.y / s;
+                    var vp = viewportSize();
+                    var viewW = vp.w;
+                    var viewH = vp.h;
+                    var halfW = viewW * 0.5;
+                    var halfH = viewH * 0.5;
+                    var g = Math.max(1.0, gpuZoomScale);
+                    var scrLeft = halfW + ((selDocLeft - docX) - halfW) * g + gpuTx;
+                    var scrRight = halfW + ((selDocRight - docX) - halfW) * g + gpuTx;
+                    var scrTop = halfH + ((selDocTop - docY) - halfH) * g + gpuTy;
+                    var scrBottom = halfH + ((selDocBottom - docY) - halfH) * g + gpuTy;
                     var bW = Math.max(200, bubbleWidth);
                     var bH = Math.max(36, bubbleHeight);
                     var margin = bookManager.dp(8);
@@ -1423,8 +1624,8 @@ Page {
                     if (!selectModeActive) return;
                     var va = pdfScrollView.viewableArea;
                     var s = Math.max(1.0, pdfScrollView.contentScale);
-                    var docX = va.x + event.localX / s;
-                    var docY = va.y + event.localY / s;
+                    var docX = va.x / s + event.localX / s;
+                    var docY = va.y / s + event.localY / s;
 
                     var pg = selectPage;
                     var totalCount = pageHeights.length - 1;
@@ -1488,22 +1689,20 @@ Page {
                             var vhEdge = va.height > 100 ? va.height : 720;
                             var edgeMargin = bookManager.dp(46);
                             var nowEdge = new Date().getTime();
+                            var curDocX = va.x / s;
+                            var curDocY = va.y / s;
                             if ((nowEdge - lastSelEdgeScrollTime) > 550) {
                                 if (event.localY <= edgeMargin) {
                                     lastSelEdgeScrollTime = nowEdge;
-                                    if (va.y > pageYOffsets[pg] + 10) {
-                                        pdfScrollView.scrollToPoint(va.x, Math.max(0, va.y - Math.round(vhEdge * 0.35)), ScrollAnimation.None);
-                                    } else if (pg > 1) {
-                                        readerPage.turnPrev();
+                                    if (curDocY > pageYOffsets[pg] + 10) {
+                                        pdfScrollView.scrollToPoint(curDocX, Math.max(0, curDocY - Math.round(vhEdge * 0.35)), ScrollAnimation.None);
                                     }
                                     return;
                                 } else if (event.localY >= vhEdge - edgeMargin) {
                                     lastSelEdgeScrollTime = nowEdge;
-                                    if (va.y + vhEdge < pageYOffsets[pg] + pageHeights[pg] - 10) {
+                                    if (curDocY + vhEdge < pageYOffsets[pg] + pageHeights[pg] - 10) {
                                         var maxDocY = Math.max(0, totalDocHeight - vhEdge);
-                                        pdfScrollView.scrollToPoint(va.x, Math.min(maxDocY, va.y + Math.round(vhEdge * 0.35)), ScrollAnimation.None);
-                                    } else if (pg < totalCount) {
-                                        readerPage.turnNext();
+                                        pdfScrollView.scrollToPoint(curDocX, Math.min(maxDocY, curDocY + Math.round(vhEdge * 0.35)), ScrollAnimation.None);
                                     }
                                     return;
                                 }
@@ -1634,15 +1833,12 @@ Page {
                     return totalDocHeight;
                 }
 
-                function zoomToCenter(targetScale, anim) {
-                    var va = pdfScrollView.viewableArea;
-                    if (va.width <= 10 || va.height <= 10) return;
-                    var cx = va.x + va.width * 0.5;
-                    var cy = va.y + va.height * 0.5;
-                    pdfScrollView.zoomToPoint(cx, cy, targetScale, anim);
-                }
-
                 function rebuildLayout() {
+                    pdfKbdScrollFlushTimer.stop();
+                    setGpuZoom(1.0);
+                    kbdScrollTargetY = -1;
+                    lastSyncedCenterPage = -1;
+                    calibratedAspectRatio = 0;
                     var model = bookManager.pdfPagesModel;
                     var count = model ? model.size() : 0;
                     var w = (bookManager.screenWidth > 0) ? bookManager.screenWidth : 720;
@@ -1692,10 +1888,51 @@ Page {
                     var newH = Math.round(pageWidth * ar) + pageGap;
                     var oldH = pageHeights[pg];
                     var deltaH = newH - oldH;
+                    var didCalibrate = false;
 
-                    if (Math.abs(deltaH) >= 1) {
+                    if (item.isLoaded && item.aspectRatio > 0 && calibratedAspectRatio <= 0) {
+                        calibratedAspectRatio = item.aspectRatio;
+                        if (Math.abs(deltaH) >= 1) {
+                            didCalibrate = true;
+                            var anchorPg = Math.max(1, Math.min(count, currentCenterPage));
+                            var vaCal = pdfScrollView.viewableArea;
+                            var relY = vaCal.y - pageYOffsets[anchorPg];
+                            var defH = Math.round(pageWidth * 1.414) + pageGap;
+                            var hArrC = pageHeights.slice(0);
+                            var oArrC = pageYOffsets.slice(0);
+                            var curYC = 0;
+                            for (var kC = 1; kC <= count; ++kC) {
+                                if (kC === pg || Math.abs(hArrC[kC] - defH) < 1) {
+                                    hArrC[kC] = newH;
+                                }
+                                oArrC[kC] = curYC;
+                                curYC += hArrC[kC];
+                            }
+                            oArrC[count + 1] = Math.max(1, curYC);
+                            pageHeights = hArrC;
+                            pageYOffsets = oArrC;
+                            totalDocHeight = Math.max(1, curYC);
+
+                            for (var sC = 0; sC < pageSlots.length; ++sC) {
+                                var slC = pageSlots[sC];
+                                if (slC.boundPage >= 1 && slC.boundPage <= count) {
+                                    slC.pageHeight = hArrC[slC.boundPage];
+                                    slC.setPosY(oArrC[slC.boundPage]);
+                                }
+                            }
+                            if (pendingJumpPage <= 0 && vaCal.height > 10) {
+                                var anchoredY = Math.max(0, Math.min(Math.max(0, totalDocHeight - vaCal.height), oArrC[anchorPg] + relY));
+                                kbdScrollTargetY = -1;
+                                pdfScrollView.scrollToPoint(0, anchoredY, ScrollAnimation.None);
+                            }
+                        }
+                    }
+
+                    if (!didCalibrate && Math.abs(deltaH) >= 1) {
                         var va = pdfScrollView.viewableArea;
-                        var wasAbove = (pageYOffsets[pg] + oldH) <= (va.y + 10);
+                        var sc = effectivePdfScale(va);
+                        var docY = va.y / sc;
+                        var wasAbove = (pageYOffsets[pg] + oldH) <= (docY + 10);
                         var hArr = pageHeights.slice(0);
                         var oArr = pageYOffsets.slice(0);
                         hArr[pg] = newH;
@@ -1716,7 +1953,8 @@ Page {
                             }
                         }
                         if (wasAbove && pendingJumpPage <= 0 && va.height > 10) {
-                            pdfScrollView.scrollToPoint(va.x, Math.max(0, va.y + deltaH), ScrollAnimation.None);
+                            pdfScrollView.scrollToPoint(0, Math.max(0, docY + deltaH), ScrollAnimation.None);
+                            if (kbdScrollTargetY >= 0) kbdScrollTargetY = Math.max(0, kbdScrollTargetY + deltaH);
                         }
                     }
 
@@ -1736,9 +1974,11 @@ Page {
                     var totalCount = pageHeights.length - 1;
                     if (totalCount <= 0 || pageSlots.length === 0) return;
                     var va = pdfScrollView.viewableArea;
+                    var sc = effectivePdfScale(va);
+                    var docY = va.y / sc;
                     var centerY = (overrideCenterY !== undefined)
                         ? Math.max(0, overrideCenterY)
-                        : Math.max(0, va.y + (va.height > 0 ? va.height * 0.5 : pageHeights[1] * 0.5));
+                        : Math.max(0, docY + (va.height > 0 ? va.height * 0.5 : pageHeights[1] * 0.5));
 
                     var lo = 1;
                     var hi = totalCount;
@@ -1765,6 +2005,10 @@ Page {
                         }
                         refreshPdfHighlights();
                     }
+                    if (overrideCenterY === undefined && cPg === lastSyncedCenterPage && cPg === currentCenterPage) {
+                        return;
+                    }
+                    lastSyncedCenterPage = cPg;
 
                     var halfWin = Math.floor((pageSlots.length - 1) / 2);
                     var startPg = Math.max(1, cPg - halfWin);
@@ -1790,7 +2034,7 @@ Page {
                         }
                     }
 
-                    var prioOffsets = [0, 1, -1, 2, -2, 3, 4];
+                    var prioOffsets = [0, 1, -1, 2, -2];
                     var targetFullW = bookManager.screenWidth > 0 ? bookManager.screenWidth : 720;
                     for (var p = 0; p < prioOffsets.length; ++p) {
                         var reqPg = cPg + prioOffsets[p];
@@ -1823,10 +2067,14 @@ Page {
                     var maxY = Math.max(0, totalDocHeight - va.height);
                     var targetY = Math.max(0, Math.min(maxY, pageYOffsets[pg]));
                     console.log("[ReaderPage] jumpToPage pg=" + pg + " targetY=" + targetY + " vaH=" + va.height);
+                    pdfKbdScrollFlushTimer.stop();
+                    kbdScrollTargetY = -1;
+                    lastSyncedCenterPage = -1;
+                    var sc = effectivePdfScale(va);
                     jumpTargetY = targetY;
                     suppressVisibleSync = true;
                     pdfJumpSyncGuardTimer.restart();
-                    pdfScrollView.scrollToPoint(va.x, targetY, ScrollAnimation.None);
+                    pdfScrollView.scrollToPoint(va.x / sc, targetY, ScrollAnimation.None);
                     currentCenterPage = pg;
                     bookManager.setPdfVisiblePage(pg);
                     syncVisibleWindow(targetY + va.height * 0.5);
@@ -1841,6 +2089,7 @@ Page {
                         pdfTouchStartY = event.windowY;
                         pdfTouchStartTime = new Date().getTime();
                     } else if (event.isUp()) {
+                        if ((new Date().getTime() - lastPinchTime) < 450) return;
                         var dx = event.windowX - pdfTouchStartX;
                         var dy = event.windowY - pdfTouchStartY;
                         var dt = new Date().getTime() - pdfTouchStartTime;
@@ -1850,14 +2099,10 @@ Page {
                             if (now - lastPdfTapTime < 350) {
                                 pdfTapTimer.stop();
                                 lastPdfTapTime = 0;
-                                if (pdfScrollView.contentScale > 1.05) {
-                                    pdfScrollView.zoomToCenter(1.0, ScrollAnimation.Smooth);
+                                if (pdfScrollView.gpuZoomScale > 1.05) {
+                                    pdfScrollView.setGpuZoom(1.0);
                                 } else {
-                                    var va = pdfScrollView.viewableArea;
-                                    var s = Math.max(1.0, pdfScrollView.contentScale);
-                                    var tx = va.x + event.localX / s;
-                                    var ty = va.y + event.localY / s;
-                                    pdfScrollView.zoomToPoint(tx, ty, 2.0, ScrollAnimation.Smooth);
+                                    pdfScrollView.setGpuZoom(2.0, event.localX, event.localY);
                                 }
                             } else {
                                 lastPdfTapTime = now;
@@ -1952,6 +2197,7 @@ Page {
                             }
                         }
                     }
+                }
                 }
             }
 
@@ -2616,8 +2862,8 @@ Page {
                 ]
                 horizontalAlignment: HorizontalAlignment.Fill
                 verticalAlignment: VerticalAlignment.Fill
-                background: bookManager.theme === "dark" ? Color.create("#D0000000") :
-                            (bookManager.theme === "sepia" ? Color.create("#D0F4ECD8") : Color.create("#D0FFFFFF"))
+                background: bookManager.theme === "dark" ? Color.create("#FF000000") :
+                            (bookManager.theme === "sepia" ? Color.create("#FFF4ECD8") : Color.create("#FFFFFFFF"))
                 layout: DockLayout {}
 
                 Container {
@@ -2626,8 +2872,8 @@ Page {
 
                     ActivityIndicator {
                         horizontalAlignment: HorizontalAlignment.Center
-                        visible: readerRenderOverlay.visible
-                        running: readerRenderOverlay.visible
+                        visible: readerRenderOverlay.visible && readerPage._activated
+                        running: readerRenderOverlay.visible && readerPage._activated
                         preferredWidth: 60
                         preferredHeight: 60
                         onCreationCompleted: { if (visible) start(); }
@@ -4113,7 +4359,7 @@ Page {
                 );
                 readerRootContainer.kbdPinchStartFontSize = bookManager.fontSize;
                 if (bookManager.isPdf && !bookManager.isPdfReflow) {
-                    readerRootContainer.kbdPinchStartScale = pdfScrollView.contentScale;
+                    readerRootContainer.kbdPinchStartScale = pdfScrollView.gpuZoomScale;
                 } else if (bookManager.currentFormat === "cbz") {
                     readerRootContainer.kbdPinchStartScale = readerPage.cbzZoomScale;
                 } else {
@@ -4196,9 +4442,10 @@ Page {
                             readerRootContainer.kbdPageTurnedInGesture = true;
                             if (bookManager.isPdf && !bookManager.isPdfReflow) {
                                 var initVa = pdfScrollView.viewableArea;
+                                var initS = Math.max(1.0, pdfScrollView.contentScale);
                                 if (initVa.width > 10 && initVa.height > 10) {
-                                    readerRootContainer.kbdPinchCenterX = initVa.x + initVa.width * 0.5;
-                                    readerRootContainer.kbdPinchCenterY = initVa.y + initVa.height * 0.5;
+                                    readerRootContainer.kbdPinchCenterX = initVa.x / initS + initVa.width * 0.5;
+                                    readerRootContainer.kbdPinchCenterY = initVa.y / initS + initVa.height * 0.5;
                                 } else {
                                     readerRootContainer.kbdPinchCenterX = 0;
                                     readerRootContainer.kbdPinchCenterY = 0;
@@ -4220,16 +4467,9 @@ Page {
                         if (Math.abs(targetPdfScale - readerRootContainer.kbdPinchLastScale) >= 0.04 ||
                             (targetPdfScale === 1.0 && readerRootContainer.kbdPinchLastScale > 1.0)) {
                             readerRootContainer.kbdPinchLastScale = targetPdfScale;
-                            var va = pdfScrollView.viewableArea;
-                            if (va.width > 10 && va.height > 10) {
-                                if (readerRootContainer.kbdPinchCenterX <= 0 && readerRootContainer.kbdPinchCenterY <= 0) {
-                                    readerRootContainer.kbdPinchCenterX = va.x + va.width * 0.5;
-                                    readerRootContainer.kbdPinchCenterY = va.y + va.height * 0.5;
-                                }
-                                pdfScrollView.zoomToPoint(readerRootContainer.kbdPinchCenterX, readerRootContainer.kbdPinchCenterY, targetPdfScale, ScrollAnimation.None);
-                                readerToast.body = qsTr("Thu phóng: %1%").arg(Math.round(targetPdfScale * 100)) + Retranslate.onLanguageChanged;
-                                readerToast.show();
-                            }
+                            pdfScrollView.setGpuZoom(targetPdfScale);
+                            readerToast.body = qsTr("Thu phóng: %1%").arg(Math.round(targetPdfScale * 100)) + Retranslate.onLanguageChanged;
+                            readerToast.show();
                         }
                     } else if (bookManager.currentFormat === "cbz") {
                         var targetCbz = Math.max(1.0, Math.min(3.5, readerRootContainer.kbdPinchStartScale * ratio));
@@ -4264,7 +4504,7 @@ Page {
             }
 
             var dt = now - readerRootContainer.kbdLastMoveTime;
-            if (dt <= 0) dt = 16;
+            dt = Math.max(8, Math.min(60, dt));
             readerRootContainer.kbdLastMoveTime = now;
 
             if (readerRootContainer.kbdTouchLastY <= 0) {
@@ -4278,16 +4518,20 @@ Page {
             readerRootContainer.kbdTouchLastY = curY;
             readerRootContainer.kbdTouchLastX = curX;
 
-            if (stepY > 80) stepY = 80;
-            else if (stepY < -80) stepY = -80;
-            if (stepX > 80) stepX = 80;
-            else if (stepX < -80) stepX = -80;
+            if (stepY > 160) stepY = 160;
+            else if (stepY < -160) stepY = -160;
+            if (stepX > 120) stepX = 120;
+            else if (stepX < -120) stepX = -120;
 
             // Velocity tracking for kinetic momentum coasting
-            var instVelocityY = -stepY / dt;
-            var instVelocityX = -stepX / dt;
-            readerRootContainer.kbdVelocityY = 0.60 * instVelocityY + 0.40 * readerRootContainer.kbdVelocityY;
-            readerRootContainer.kbdVelocityX = 0.60 * instVelocityX + 0.40 * readerRootContainer.kbdVelocityX;
+            if (Math.abs(stepY) >= 1) {
+                var instVelocityY = Math.max(-4.0, Math.min(4.0, -stepY / dt));
+                readerRootContainer.kbdVelocityY = 0.60 * instVelocityY + 0.40 * readerRootContainer.kbdVelocityY;
+            }
+            if (Math.abs(stepX) >= 1) {
+                var instVelocityX = Math.max(-4.0, Math.min(4.0, -stepX / dt));
+                readerRootContainer.kbdVelocityX = 0.60 * instVelocityX + 0.40 * readerRootContainer.kbdVelocityX;
+            }
 
             if (readerPage.isZoomedPanActive()) {
                 // Single-finger 2D pan across zoomed PDF/CBZ page without flipping chapters
@@ -4297,8 +4541,8 @@ Page {
             } else if (bookManager.readingMode === "scroll" || (bookManager.isPdf && !bookManager.isPdfReflow)) {
                 // Swiping UP (stepY < 0) advances DOWN into content (scrollDelta > 0)
                 // Swiping DOWN (stepY > 0) scrolls UP into earlier content (scrollDelta < 0)
-                // Passport touchkeyboard: giảm nhạy theo phương dọc
-                var scrollDelta = -stepY * 0.35;
+                var mult = (bookManager.isPdf && !bookManager.isPdfReflow) ? 1.15 : 0.35;
+                var scrollDelta = -stepY * mult;
                 if (Math.abs(scrollDelta) >= 0.5) {
                     scrollByDelta(scrollDelta);
                 }
@@ -4395,7 +4639,8 @@ Page {
                     inertiaTimer.start();
                 }
             } else if (bookManager.readingMode === "scroll" || (bookManager.isPdf && !bookManager.isPdfReflow)) {
-                if (Math.abs(readerRootContainer.kbdVelocityY) > 0.25) {
+                var minVel = (bookManager.isPdf && !bookManager.isPdfReflow) ? 0.15 : 0.25;
+                if (Math.abs(readerRootContainer.kbdVelocityY) > minVel) {
                     inertiaTimer.start();
                 }
             }
@@ -4803,12 +5048,14 @@ Page {
     }
 
     function handleCurrentChapterChanged() {
+        initialHtmlLoadTimer.stop();
         if (footnoteOverlayContainer.visible) {
             footnoteOverlayContainer.visible = false;
         }
         if (!bookManager.isPdf || bookManager.isPdfReflow) {
             readerPage.isRendering = true;
             bookManager.startWatchdog(1200);
+            readerPage._htmlLoadT0 = Date.now();
             webView.html = bookManager.currentContent;
         }
     }
@@ -4821,6 +5068,7 @@ Page {
         if (!bookManager.isPdf || bookManager.isPdfReflow) {
             readerPage.isRendering = true;
             bookManager.startWatchdog(1200);
+            readerPage._htmlLoadT0 = Date.now();
             webView.html = bookManager.currentContent;
         }
     }
@@ -5038,6 +5286,9 @@ Page {
         if (initialFocusTimer) {
             initialFocusTimer.stop();
         }
+        if (initialHtmlLoadTimer) {
+            initialHtmlLoadTimer.stop();
+        }
         readerPage.autoScrollActive = false;
         if (autoScrollTimer) {
             autoScrollTimer.stop();
@@ -5045,53 +5296,66 @@ Page {
         if (footnoteOverlayContainer.visible) {
             footnoteOverlayContainer.visible = false;
         }
-        try {
-            if (typeof bookManager !== "undefined" && bookManager) {
-                bookManager.themeChanged.disconnect(readerPage.handleThemeChanged);
-                bookManager.focusModeChanged.disconnect(readerPage.handleFocusModeChanged);
-                bookManager.fontSizeChanged.disconnect(readerPage.handleFontSizeChanged);
-                bookManager.fontFamilyChanged.disconnect(readerPage.handleFontFamilyChanged);
-                bookManager.marginsChanged.disconnect(readerPage.handleMarginsChanged);
-                bookManager.lineSpacingChanged.disconnect(readerPage.handleLineSpacingChanged);
-                bookManager.textAlignChanged.disconnect(readerPage.handleLineSpacingChanged);
-                bookManager.typographyChanged.disconnect(readerPage.handleLineSpacingChanged);
-                bookManager.eyeRestReminder.disconnect(readerPage.handleEyeRestReminder);
-                bookManager.overridePublisherCssChanged.disconnect(readerPage.handleCurrentChapterChanged);
-                bookManager.pageRenderTimeout.disconnect(readerPage.handlePageRenderTimeout);
-                bookManager.requestScrollToAnchor.disconnect(readerPage.handleRequestScrollToAnchor);
-                bookManager.requestScrollToHighlight.disconnect(readerPage.handleRequestScrollToHighlight);
-                bookManager.showFootnotePopup.disconnect(readerPage.handleShowFootnotePopup);
-                bookManager.currentChapterChanged.disconnect(readerPage.handleCurrentChapterChanged);
-                bookManager.readingModeChanged.disconnect(readerPage.handleReadingModeChanged);
-                bookManager.columnLayoutChanged.disconnect(readerPage.handleReadingModeChanged);
-                bookManager.tapZoneModeChanged.disconnect(readerPage.handleTapZoneChanged);
-                bookManager.tapToTurnEnabledChanged.disconnect(readerPage.handleTapZoneChanged);
-                bookManager.currentPdfImageChanged.disconnect(readerPage.handleCurrentPdfImageChanged);
-                bookManager.pdfJumpToPageRequested.disconnect(readerPage.handlePdfJumpToPageRequested);
-                bookManager.pdfOpenError.disconnect(readerPage.handlePdfOpenError);
-                bookManager.isPdfReflowChanged.disconnect(readerPage.rebuildOverflowActions);
-                bookManager.hasPdfTextChanged.disconnect(readerPage.rebuildOverflowActions);
-                bookManager.currentBookChanged.disconnect(readerPage.rebuildOverflowActions);
-                bookManager.currentBookChanged.disconnect(pdfScrollView.handleBookReloaded);
-                if (bookManager.pdfPagesModel) {
-                    bookManager.pdfPagesModel.itemUpdated.disconnect(pdfScrollView.handleModelItemUpdated);
+        if (readerPage._activated) {
+            readerPage._activated = false;
+            try {
+                if (typeof bookManager !== "undefined" && bookManager) {
+                    bookManager.themeChanged.disconnect(readerPage.handleThemeChanged);
+                    bookManager.focusModeChanged.disconnect(readerPage.handleFocusModeChanged);
+                    bookManager.fontSizeChanged.disconnect(readerPage.handleFontSizeChanged);
+                    bookManager.fontFamilyChanged.disconnect(readerPage.handleFontFamilyChanged);
+                    bookManager.marginsChanged.disconnect(readerPage.handleMarginsChanged);
+                    bookManager.lineSpacingChanged.disconnect(readerPage.handleLineSpacingChanged);
+                    bookManager.textAlignChanged.disconnect(readerPage.handleLineSpacingChanged);
+                    bookManager.typographyChanged.disconnect(readerPage.handleLineSpacingChanged);
+                    bookManager.eyeRestReminder.disconnect(readerPage.handleEyeRestReminder);
+                    bookManager.overridePublisherCssChanged.disconnect(readerPage.handleCurrentChapterChanged);
+                    bookManager.pageRenderTimeout.disconnect(readerPage.handlePageRenderTimeout);
+                    bookManager.requestScrollToAnchor.disconnect(readerPage.handleRequestScrollToAnchor);
+                    bookManager.requestScrollToHighlight.disconnect(readerPage.handleRequestScrollToHighlight);
+                    bookManager.showFootnotePopup.disconnect(readerPage.handleShowFootnotePopup);
+                    bookManager.currentChapterChanged.disconnect(readerPage.handleCurrentChapterChanged);
+                    bookManager.readingModeChanged.disconnect(readerPage.handleReadingModeChanged);
+                    bookManager.columnLayoutChanged.disconnect(readerPage.handleReadingModeChanged);
+                    bookManager.tapZoneModeChanged.disconnect(readerPage.handleTapZoneChanged);
+                    bookManager.tapToTurnEnabledChanged.disconnect(readerPage.handleTapZoneChanged);
+                    bookManager.currentPdfImageChanged.disconnect(readerPage.handleCurrentPdfImageChanged);
+                    bookManager.pdfJumpToPageRequested.disconnect(readerPage.handlePdfJumpToPageRequested);
+                    bookManager.pdfOpenError.disconnect(readerPage.handlePdfOpenError);
+                    bookManager.isPdfReflowChanged.disconnect(readerPage.rebuildOverflowActions);
+                    bookManager.hasPdfTextChanged.disconnect(readerPage.rebuildOverflowActions);
+                    bookManager.currentBookChanged.disconnect(readerPage.rebuildOverflowActions);
+                    bookManager.currentBookChanged.disconnect(pdfScrollView.handleBookReloaded);
+                    if (bookManager.pdfPagesModel) {
+                        bookManager.pdfPagesModel.itemUpdated.disconnect(pdfScrollView.handleModelItemUpdated);
+                    }
+                    bookManager.readingModeChanged.disconnect(readerPage.rebuildOverflowActions);
+                    bookManager.pagePositionChanged.disconnect(readerPage.syncScrubberFromBookManager);
+                    bookManager.volumePageNextRequested.disconnect(readerPage.turnNext);
+                    bookManager.volumePagePrevRequested.disconnect(readerPage.turnPrev);
+                    bookManager.searchResultsChanged.disconnect(readerPage.handleSearchResultsUpdated);
+                    bookManager.highlightsChanged.disconnect(pdfScrollView.refreshPdfHighlights);
+                    bookManager.pdfOcrCompleted.disconnect(pdfScrollView.handlePdfOcrCompleted);
                 }
-                bookManager.readingModeChanged.disconnect(readerPage.rebuildOverflowActions);
-                bookManager.pagePositionChanged.disconnect(readerPage.syncScrubberFromBookManager);
-                bookManager.volumePageNextRequested.disconnect(readerPage.turnNext);
-                bookManager.volumePagePrevRequested.disconnect(readerPage.turnPrev);
-                bookManager.searchResultsChanged.disconnect(readerPage.handleSearchResultsUpdated);
-                bookManager.highlightsChanged.disconnect(pdfScrollView.refreshPdfHighlights);
-                bookManager.pdfOcrCompleted.disconnect(pdfScrollView.handlePdfOcrCompleted);
-            }
-        } catch (e) {}
-        try {
-            if (typeof ttsManager !== "undefined" && ttsManager) {
-                ttsManager.currentSentenceChanged.disconnect(readerPage.handleTtsCurrentSentenceChanged);
-                ttsManager.activeChanged.disconnect(readerPage.handleTtsActiveChanged);
-                ttsManager.errorOccurred.disconnect(readerPage.handleTtsErrorOccurred);
-            }
-        } catch (e) {}
+            } catch (e) {}
+            try {
+                if (typeof ttsManager !== "undefined" && ttsManager) {
+                    ttsManager.currentSentenceChanged.disconnect(readerPage.handleTtsCurrentSentenceChanged);
+                    ttsManager.activeChanged.disconnect(readerPage.handleTtsActiveChanged);
+                    ttsManager.errorOccurred.disconnect(readerPage.handleTtsErrorOccurred);
+                }
+            } catch (e) {}
+            try {
+                if (typeof bookManager !== "undefined" && bookManager) {
+                    bookManager.customFontsChanged.disconnect(readerPage.markFontListDirty);
+                    bookManager.languageChanged.disconnect(readerPage.markFontListDirty);
+                    bookManager.screenSizeChanged.disconnect(readerPage.handleScreenSizeChanged);
+                    if (bookManager.isLandscape) {
+                        bookManager.setReaderLandscape(false);
+                    }
+                }
+            } catch (e) {}
+        }
         try {
             if (readerPage._dictSheet && typeof readerPage._dictSheet.cleanup === "function") {
                 readerPage._dictSheet.cleanup();
@@ -5114,16 +5378,6 @@ Page {
                 }
                 readerPage.activeSettingsSheet.destroy();
                 readerPage.activeSettingsSheet = null;
-            }
-        } catch (e) {}
-        try {
-            if (typeof bookManager !== "undefined" && bookManager) {
-                bookManager.customFontsChanged.disconnect(readerPage.markFontListDirty);
-                bookManager.languageChanged.disconnect(readerPage.markFontListDirty);
-                bookManager.screenSizeChanged.disconnect(readerPage.handleScreenSizeChanged);
-                if (bookManager.isLandscape) {
-                    bookManager.setReaderLandscape(false);
-                }
             }
         } catch (e) {}
     }
@@ -5151,7 +5405,9 @@ Page {
         }
     }
 
-    onCreationCompleted: {
+    function activateForBook() {
+        if (readerPage._activated) return;
+        readerPage._activated = true;
         bookManager.setIsReaderActive(true);
         initFocus();
         bookManager.setIsLoadingBook(false);
@@ -5162,8 +5418,9 @@ Page {
                 bookManager.startWatchdog(1200);
             }
         } else {
-            readerPage.isRendering = false;
-            webView.html = bookManager.currentContent;
+            readerPage.isRendering = true;
+            bookManager.startWatchdog(1500);
+            initialHtmlLoadTimer.start();
         }
 
         var bm = bookManager;
@@ -5324,7 +5581,7 @@ Page {
 
     function isZoomedPanActive() {
         if (bookManager.isPdf && !bookManager.isPdfReflow) {
-            return pdfScrollView.contentScale > 1.05;
+            return pdfScrollView.gpuZoomScale > 1.05;
         }
         if (bookManager.currentFormat === "cbz") {
             return readerPage.cbzZoomScale > 1.02;
@@ -5359,16 +5616,7 @@ Page {
 
     function panZoomedByKeyboardDelta(stepX, stepY) {
         if (bookManager.isPdf && !bookManager.isPdfReflow) {
-            var va = pdfScrollView.viewableArea;
-            if (va.width <= 10 || va.height <= 10) return;
-            var scale = Math.max(1.0, pdfScrollView.contentScale);
-            var dx = (-stepX * 0.38) / scale;
-            var dy = (-stepY * 0.38) / scale;
-            var maxX = Math.max(0, pdfScrollView.getPdfContentWidth() - va.width);
-            var maxY = Math.max(0, pdfScrollView.getPdfContentHeight() - va.height);
-            var targetX = Math.max(0, Math.min(maxX, va.x + dx));
-            var targetY = Math.max(0, Math.min(maxY, va.y + dy));
-            pdfScrollView.scrollToPoint(targetX, targetY, ScrollAnimation.None);
+            pdfScrollView.panGpuBy(stepX * 1.15, stepY * 1.15);
         } else if (bookManager.currentFormat === "cbz" && readerPage.cbzZoomScale > 1.02) {
             var kbdW = (typeof bookManager !== "undefined" && bookManager.screenWidth > 0) ? bookManager.screenWidth : 1440;
             var dxFrac = (stepX * 0.65) / kbdW;
@@ -5384,10 +5632,21 @@ Page {
 
     function scrollByDelta(deltaY) {
         if (bookManager.isPdf && !bookManager.isPdfReflow) {
-            var curY = pdfScrollView.viewableArea.y;
-            var maxScrollY = Math.max(0, pdfScrollView.getPdfContentHeight() - pdfScrollView.viewableArea.height);
-            var targetY = Math.max(0, Math.min(maxScrollY, curY + deltaY));
-            pdfScrollView.scrollToPoint(pdfScrollView.viewableArea.x, targetY, ScrollAnimation.None);
+            var now = new Date().getTime();
+            var va = pdfScrollView.viewableArea;
+            if (pdfScrollView.kbdScrollTargetY < 0 || (now - pdfScrollView.kbdScrollLastTime) > 220) {
+                pdfScrollView.kbdScrollTargetY = va.y;
+            }
+            var maxScrollY = Math.max(0, pdfScrollView.getPdfContentHeight() - va.height);
+            pdfScrollView.kbdScrollTargetY = Math.max(0, Math.min(maxScrollY, pdfScrollView.kbdScrollTargetY + deltaY));
+            pdfScrollView.kbdScrollLastTime = now;
+            if ((now - pdfScrollView.kbdScrollLastSend) >= 12) {
+                pdfKbdScrollFlushTimer.stop();
+                pdfScrollView.kbdScrollLastSend = now;
+                pdfScrollView.scrollToPoint(0, pdfScrollView.kbdScrollTargetY, ScrollAnimation.None);
+            } else if (!pdfKbdScrollFlushTimer.running) {
+                pdfKbdScrollFlushTimer.start();
+            }
         } else {
             // EPUB / TXT / FB2 / PDF Reflow (WebView)
             if (bookManager.readingMode === "scroll") {
@@ -5529,13 +5788,13 @@ Page {
         },
         ActionItem {
             id: pdfZoomToggleAction
-            title: (pdfScrollView.contentScale > 1.05 ? qsTr("Cuộn liên tục") : qsTr("Phóng to trang")) + Retranslate.onLanguageChanged
+            title: (pdfScrollView.gpuZoomScale > 1.05 ? qsTr("Cuộn liên tục") : qsTr("Phóng to trang")) + Retranslate.onLanguageChanged
             imageSource: "asset:///icons/ic_zoom_in.png"
             onTriggered: {
-                if (pdfScrollView.contentScale > 1.05) {
-                    pdfScrollView.zoomToCenter(1.0, ScrollAnimation.Smooth);
+                if (pdfScrollView.gpuZoomScale > 1.05) {
+                    pdfScrollView.setGpuZoom(1.0);
                 } else {
-                    pdfScrollView.zoomToCenter(2.0, ScrollAnimation.Smooth);
+                    pdfScrollView.setGpuZoom(2.0);
                 }
             }
         },

@@ -12,6 +12,9 @@
 #include <QRegExp>
 #include <QSet>
 #include <QCryptographicHash>
+#include <QThreadStorage>
+#include <QBuffer>
+#include <QTime>
 
 EpubParser::EpubParser()
     : m_seriesIndex(0)
@@ -24,6 +27,12 @@ EpubParser::EpubParser()
 EpubParser::~EpubParser()
 {
     close();
+}
+
+void EpubParser::clearChapterCache()
+{
+    m_chapterContentCache.clear();
+    m_chapterCacheLru.clear();
 }
 
 void EpubParser::close()
@@ -149,36 +158,65 @@ static QString extractAllNodeText(const pugi::xml_node &node)
     return cleanHtmlEntities(result);
 }
 
+static inline QString fastBaseNameLower(const QString &path)
+{
+    int slash = path.lastIndexOf(QLatin1Char('/'));
+    return (slash >= 0 ? path.mid(slash + 1) : path).toLower();
+}
+
+struct EpubRegexCache {
+    QRegExp partFileRe;
+    QRegExp chCodeRe;
+    QRegExp justNumRe;
+    QRegExp genericRe;
+    QRegExp dupRe;
+    QRegExp singleWordRe;
+    QRegExp dupPrefixRe;
+    QRegExp fullChapterRe;
+    QRegExp anyChapterPrefixRe;
+    QRegExp justNumExactRe;
+
+    EpubRegexCache()
+        : partFileRe("^(?:text\\/)?part[0-9]+")
+        , chCodeRe("^(?:ch|chap|chapter|sec|section|part)[_-]?[0-9]+$")
+        , justNumRe("^#?\\s*([0-9]+|[ivxlcdm]+)\\s*[:.-]?\\s*$")
+        , genericRe("^\\s*(?:chương|chuong|chapter|phần|phan|part|hồi|hoi|quyển|quyen|tập|tap|mục|muc|tiết|tiet|bài|bai|book|section)\\s+(?:[0-9]+|[ivxlcdm]+)\\s*[:.-]?\\s*$")
+        , dupRe("^\\s*(?:chương|chuong|chapter)\\s+([0-9]+|[ivxlcdm]+)\\s*[:\\-–—]\\s*(?:(?:chương|chuong|chapter)\\s+)?\\1\\s*$")
+        , singleWordRe("^(?:chương|chuong|chapter|phần|phan|part|hồi|hoi|quyển|quyen|tập|tap|mục|muc|tiết|tiet|bài|bai|book|section|untitled|page|trang)\\s*$")
+        , dupPrefixRe("^((?:chương|chuong|chapter|chap|hồi|hoi|phần|phan|quyển|quyen|tập|tap|mục|muc|tiết|tiet|bài|bai|book|section|part)\\s+[0-9ivxlcdm]+)\\s*[:\\-–—.]?\\s*\\1(?:\\s*[:\\-–—.]\\s*|\\s+|$)")
+        , fullChapterRe("^((?:chương|chuong|chapter|chap|hồi|hoi|phần|phan|quyển|quyen|tập|tap|mục|muc|tiết|tiet|bài|bai|book|section|part)\\s+[0-9ivxlcdm]+)\\s*[:\\-–—.]\\s*(.+)$")
+        , anyChapterPrefixRe("^(?:chương|chuong|chapter|chap|hồi|hoi|phần|phan|quyển|quyen|tập|tap|mục|muc|tiết|tiet|bài|bai|book|section|part)(?:\\s|$|[:\\-–—.(])")
+        , justNumExactRe("^#?\\s*([0-9]+|[ivxlcdm]+)$")
+    {}
+};
+
+static EpubRegexCache &epubRegexCache()
+{
+    static QThreadStorage<EpubRegexCache*> storage;
+    if (!storage.hasLocalData()) {
+        storage.setLocalData(new EpubRegexCache());
+    }
+    return *storage.localData();
+}
+
 static bool isGenericTitle(const QString &title)
 {
     QString t = title.trimmed();
     if (t.isEmpty()) return true;
+    QString tl = t.toLower();
+    EpubRegexCache &rx = epubRegexCache();
 
     // Matches file names like "chap1.xhtml", "chapter_01.html", "split_002.html", "text/part001.html"
-    if (t.endsWith(".xhtml", Qt::CaseInsensitive) || t.endsWith(".html", Qt::CaseInsensitive) ||
-        t.endsWith(".htm", Qt::CaseInsensitive) || t.contains(QRegExp("^(?:text\\/)?part[0-9]+", Qt::CaseInsensitive))) {
+    if (tl.endsWith(".xhtml") || tl.endsWith(".html") ||
+        tl.endsWith(".htm") || tl.contains(rx.partFileRe)) {
         return true;
     }
 
-    // Matches code-like IDs: ch01, chap_01, sec-1, part2
-    QRegExp chCodeRe("^(?:ch|chap|chapter|sec|section|part)[_-]?[0-9]+$", Qt::CaseInsensitive);
-    if (chCodeRe.exactMatch(t)) return true;
-
-    // Matches just numbers, hashes, or roman numerals: "1", "01", "1.", "1: ", "#1", "#01", "IV."
-    QRegExp justNumRe("^#?\\s*([0-9]+|[IVXLCDM]+)\\s*[:.-]?\\s*$", Qt::CaseInsensitive);
-    if (justNumRe.exactMatch(t)) return true;
-
-    // Matches generic "Chương 1", "Chương 01", "Chương 1.", "Chương 1:", "Chương I", "Chapter 1", "Hồi 1", "Phần 1", "Tập 1", "Quyển 1", "Mục 1", "Tiết 1", "Bài 1", "Book 1", "Section 1"
-    QRegExp genericRe("^\\s*(Chương|Chapter|Phần|Part|Hồi|Quyển|Tập|Mục|Tiết|Bài|Book|Section)\\s+([0-9]+|[IVXLCDM]+)\\s*[:.-]?\\s*$", Qt::CaseInsensitive);
-    if (genericRe.exactMatch(t)) return true;
-
-    // Matches redundant patterns like "Chương 1 - Chương 1", "Chương 1 : Chương 1", "Chương 1 - 1"
-    QRegExp dupRe("^\\s*(?:Chương|Chapter)\\s+([0-9]+|[IVXLCDM]+)\\s*[:\\-–—]\\s*(?:(?:Chương|Chapter)\\s+)?\\1\\s*$", Qt::CaseInsensitive);
-    if (dupRe.exactMatch(t)) return true;
-
-    // Matches just the single keyword by itself
-    QRegExp singleWordRe("^(Chương|Chapter|Phần|Part|Hồi|Quyển|Tập|Mục|Tiết|Bài|Book|Section|Untitled|Page|Trang)\\s*$", Qt::CaseInsensitive);
-    if (singleWordRe.exactMatch(t)) return true;
+    if (rx.chCodeRe.exactMatch(tl)) return true;
+    if (rx.justNumRe.exactMatch(tl)) return true;
+    if (rx.genericRe.exactMatch(tl)) return true;
+    if (rx.dupRe.exactMatch(tl)) return true;
+    if (rx.singleWordRe.exactMatch(tl)) return true;
 
     return false;
 }
@@ -222,10 +260,27 @@ static QString combineChapterTitle(const QString &baseTitle, const QString &subT
     }
     if (s.isEmpty()) return b;
 
-    // Check if subTitle already has a chapter prefix: e.g. "Chương 1: ..." or "Chapter 2 - ..."
-    QRegExp fullChapterRe("^\\s*((?:Chương|Chapter|Hồi|Phần|Quyển|Tập|Mục|Tiết|Bài|Book|Section)\\s+[0-9IVXLCDM]+)\\s*[:\\-–—.]\\s*(.+)$", Qt::CaseInsensitive);
-    if (fullChapterRe.indexIn(s) != -1) {
-        return QString("%1: %2").arg(fullChapterRe.cap(1).trimmed(), fullChapterRe.cap(2).trimmed());
+    QString sLower = s.toLower();
+    EpubRegexCache &rx = epubRegexCache();
+
+    // Collapse duplicated leading prefix already inside s (e.g. "Chương 1: Chương 1: ABC" -> "Chương 1: ABC")
+    if (rx.dupPrefixRe.indexIn(sLower) == 0) {
+        QString firstPrefix = s.left(rx.dupPrefixRe.cap(1).length()).trimmed();
+        QString rest = s.mid(rx.dupPrefixRe.matchedLength()).trimmed();
+        s = rest.isEmpty() ? firstPrefix : QString("%1: %2").arg(firstPrefix, rest);
+        sLower = s.toLower();
+    }
+
+    // Check if subTitle already has a chapter prefix with delimiter (preserve original casing)
+    if (rx.fullChapterRe.indexIn(sLower) != -1) {
+        int cap1Len = rx.fullChapterRe.cap(1).length();
+        int cap2Pos = rx.fullChapterRe.pos(2);
+        return QString("%1: %2").arg(s.left(cap1Len).trimmed(), s.mid(cap2Pos).trimmed());
+    }
+
+    // If subTitle itself already starts with a chapter keyword (e.g. "Chương 1 Tên...", "CHƯƠNG 1", "Chương một..."), return it directly without prepending b
+    if (rx.anyChapterPrefixRe.indexIn(sLower) == 0) {
+        return s;
     }
 
     // If subTitle is itself generic, do not combine
@@ -235,8 +290,9 @@ static QString combineChapterTitle(const QString &baseTitle, const QString &subT
     }
 
     // Check if b is a file name like chap01.xhtml or part001.html
-    bool bIsFileName = (b.endsWith(".xhtml", Qt::CaseInsensitive) || b.endsWith(".html", Qt::CaseInsensitive) ||
-                        b.endsWith(".htm", Qt::CaseInsensitive) || b.contains(QRegExp("^(?:text\\/)?part[0-9]+", Qt::CaseInsensitive)));
+    QString bLower = b.toLower();
+    bool bIsFileName = (bLower.endsWith(".xhtml") || bLower.endsWith(".html") ||
+                        bLower.endsWith(".htm") || bLower.contains(rx.partFileRe));
 
     if (b.isEmpty() || bIsFileName) {
         if (chapterNumber > 0) {
@@ -251,19 +307,23 @@ static QString combineChapterTitle(const QString &baseTitle, const QString &subT
     }
 
     // b is generic (e.g. "Chương 1" or "1"):
-    while (!b.isEmpty() && (b.endsWith(':') || b.endsWith('-') || b.endsWith(QChar(0x2014)) || 
-           b.endsWith(QChar(0x2013)) || b.endsWith('.') || b.endsWith(' '))) {
-        b = b.left(b.length() - 1).trimmed();
+    QString bClean = b;
+    while (!bClean.isEmpty() && (bClean.endsWith(':') || bClean.endsWith('-') || bClean.endsWith(QChar(0x2014)) || 
+           bClean.endsWith(QChar(0x2013)) || bClean.endsWith('.') || bClean.endsWith(' '))) {
+        bClean = bClean.left(bClean.length() - 1).trimmed();
+    }
+
+    if (!bClean.isEmpty() && sLower.startsWith(bClean.toLower())) {
+        return s;
     }
 
     // If b is just a number
-    QRegExp justNumRe("^#?\\s*([0-9]+|[IVXLCDM]+)$", Qt::CaseInsensitive);
-    if (justNumRe.exactMatch(b)) {
-        return QString("Chương %1: %2").arg(b, s);
+    if (rx.justNumExactRe.exactMatch(bClean.toLower())) {
+        return QString("Chương %1: %2").arg(bClean, s);
     }
 
     // If b starts with a chapter keyword (e.g. "Chương 1")
-    return QString("%1: %2").arg(b, s);
+    return QString("%1: %2").arg(bClean, s);
 }
 
 static QString extractTitleFromHtml(const QString &rawHtml, const QString &bookTitle = QString(), const QString &anchor = QString())
@@ -284,8 +344,97 @@ static QString extractTitleFromHtml(const QString &rawHtml, const QString &bookT
     workHtml.remove(minimalRx("<!--[\\s\\S]*-->"));
 
     QString detectedChapterPrefix;
+    QString headHtml = workHtml.left(16384);
 
-    // Prepare line extraction: replace line-breaking tags with newline
+    // Regex to match chapter headings at line start (matched against lowercased line)
+    QRegExp chapterRe("^\\s*(?:chương\\s+[0-9ivxlcdm]+|chuong\\s+[0-9ivxlcdm]+|chapter\\s+[0-9ivxlcdm]+|hồi\\s+[0-9ivxlcdm]+|hoi\\s+[0-9ivxlcdm]+|phần\\s+[0-9ivxlcdm]+|phan\\s+[0-9ivxlcdm]+|quyển\\s+[0-9ivxlcdm]+|quyen\\s+[0-9ivxlcdm]+|tập\\s+[0-9ivxlcdm]+|tap\\s+[0-9ivxlcdm]+|mục\\s+[0-9ivxlcdm]+|muc\\s+[0-9ivxlcdm]+|bài\\s+[0-9ivxlcdm]+|bai\\s+[0-9ivxlcdm]+|tiết\\s+[0-9ivxlcdm]+|tiet\\s+[0-9ivxlcdm]+|book\\s+[0-9ivxlcdm]+|section\\s+[0-9ivxlcdm]+|lời\\s+nói\\s+đầu|lời\\s+mở\\s+đầu|mở\\s+đầu|vĩ\\s+thanh|ngoại\\s+truyện|kết\\s+thúc|prologue|epilogue|[0-9]+\\.|[ivxlcdm]+\\.)");
+
+    // Pass 1: Semantic <h1-h4> tags
+    QRegExp hTagRe = minimalRx("<(h[1-4])[^>]*>([\\s\\S]*)<\\/\\1>", Qt::CaseInsensitive);
+    int hPos = 0;
+    QString firstHGeneric;
+    while ((hPos = hTagRe.indexIn(headHtml, hPos)) != -1) {
+        QString hContent = hTagRe.cap(2);
+        hContent.replace(QRegExp("<br\\s*\\/?>", Qt::CaseInsensitive), " : ");
+        hContent.remove(QRegExp("<[^>]*>"));
+        hContent = cleanHtmlEntities(hContent);
+        hPos += hTagRe.matchedLength();
+
+        if (hContent.isEmpty() || (!bookTitle.isEmpty() && hContent.compare(bookTitle, Qt::CaseInsensitive) == 0)) {
+            continue;
+        }
+
+        if (!isGenericTitle(hContent) && hContent.length() < 120 && !isSeparatorOrCreditLine(hContent)) {
+            if (!firstHGeneric.isEmpty()) {
+                return combineChapterTitle(firstHGeneric, hContent);
+            }
+            if (!detectedChapterPrefix.isEmpty()) {
+                return combineChapterTitle(detectedChapterPrefix, hContent);
+            }
+            return hContent;
+        } else if (firstHGeneric.isEmpty() && (chapterRe.indexIn(hContent.toLower()) != -1 || isGenericTitle(hContent))) {
+            firstHGeneric = hContent;
+            if (detectedChapterPrefix.isEmpty()) {
+                detectedChapterPrefix = hContent;
+            }
+        }
+    }
+
+    // Pass 2: class="...title..." elements
+    QRegExp classTitleRe = minimalRx("<(?:div|p|span|h[1-6])[^>]*class=[\"'][^\"']*(?:chapter-title|chap-title|chapter-name|chap_title|book-title|c-title|title)[^\"']*[\"'][^>]*>([\\s\\S]*)<\\/(?:div|p|span|h[1-6])>", Qt::CaseInsensitive);
+    if (classTitleRe.indexIn(headHtml) != -1) {
+        QString ct = classTitleRe.cap(1);
+        ct.replace(QRegExp("<br\\s*\\/?>", Qt::CaseInsensitive), " : ");
+        ct.remove(QRegExp("<[^>]*>"));
+        ct = cleanHtmlEntities(ct);
+        if (!ct.isEmpty() && ct.length() >= 2 && ct.length() < 120 && !isSeparatorOrCreditLine(ct) &&
+            (!bookTitle.isEmpty() ? ct.compare(bookTitle, Qt::CaseInsensitive) != 0 : true)) {
+            if (!isGenericTitle(ct)) {
+                if (!detectedChapterPrefix.isEmpty()) {
+                    return combineChapterTitle(detectedChapterPrefix, ct);
+                }
+                return ct;
+            } else if (detectedChapterPrefix.isEmpty()) {
+                detectedChapterPrefix = ct;
+            }
+        }
+    }
+
+    // Pass 3: Strictly bold/strong <p> headings (never match plain <p> body paragraphs)
+    QString bodyHeadHtml = workHtml.left(4096);
+    QRegExp boldPRe = minimalRx("<p[^>]*>\\s*(?:<b[^>]*>|<strong[^>]*>)([\\s\\S]*)(?:<\\/b>|<\\/strong>)\\s*<\\/p>", Qt::CaseInsensitive);
+    int bPos = 0;
+    QString firstBoldGeneric;
+    while ((bPos = boldPRe.indexIn(bodyHeadHtml, bPos)) != -1) {
+        QString bp = boldPRe.cap(1);
+        bp.replace(QRegExp("<br\\s*\\/?>", Qt::CaseInsensitive), " : ");
+        bp.remove(QRegExp("<[^>]*>"));
+        bp = cleanHtmlEntities(bp);
+        bPos += boldPRe.matchedLength();
+
+        if (bp.isEmpty() || bp.length() < 2 || (!bookTitle.isEmpty() && bp.compare(bookTitle, Qt::CaseInsensitive) == 0)) {
+            continue;
+        }
+        if (isSeparatorOrCreditLine(bp)) {
+            continue;
+        }
+        if (!isGenericTitle(bp) && bp.length() < 120) {
+            if (!firstBoldGeneric.isEmpty()) {
+                return combineChapterTitle(firstBoldGeneric, bp);
+            }
+            if (!detectedChapterPrefix.isEmpty()) {
+                return combineChapterTitle(detectedChapterPrefix, bp);
+            }
+            return bp;
+        } else if (firstBoldGeneric.isEmpty() && (chapterRe.indexIn(bp.toLower()) != -1 || isGenericTitle(bp))) {
+            firstBoldGeneric = bp;
+            if (detectedChapterPrefix.isEmpty()) {
+                detectedChapterPrefix = bp;
+            }
+        }
+    }
+
+    // Pass 4: Single-line plain-text heading (only when the heading line itself already contains a descriptive subtitle)
     QString lineHtml = workHtml;
     lineHtml.replace(QRegExp("<br\\s*\\/?>", Qt::CaseInsensitive), "\n");
     lineHtml.replace(QRegExp("<\\/(?:p|div|h[1-6]|li|tr|blockquote|section|header)>", Qt::CaseInsensitive), "\n");
@@ -299,134 +448,19 @@ static QString extractTitleFromHtml(const QString &rawHtml, const QString &bookT
         QString l = lines[i].trimmed();
         if (!l.isEmpty()) {
             cleanLines.append(l);
-            if (cleanLines.size() >= 30) break;
+            if (cleanLines.size() >= 10) break;
         }
     }
 
-    // Regex to match chapter headings at line start
-    QRegExp chapterRe("^\\s*(Chương\\s+[0-9IVXLCDM]+|Chapter\\s+[0-9IVXLCDM]+|Hồi\\s+[0-9IVXLCDM]+|Phần\\s+[0-9IVXLCDM]+|Quyển\\s+[0-9IVXLCDM]+|Tập\\s+[0-9IVXLCDM]+|Mục\\s+[0-9IVXLCDM]+|Bài\\s+[0-9IVXLCDM]+|Tiết\\s+[0-9IVXLCDM]+|Book\\s+[0-9IVXLCDM]+|Section\\s+[0-9IVXLCDM]+|Lời\\s+nói\\s+đầu|Lời\\s+mở\\s+đầu|Mở\\s+đầu|Vĩ\\s+thanh|Ngoại\\s+truyện|Kết\\s+thúc|Prologue|Epilogue|[0-9]+\\.|[IVXLCDM]+\\.)", Qt::CaseInsensitive);
-
-    // Pass 1: Scan cleanLines for chapter heading and subtitle
-    for (int i = 0; i < cleanLines.size() && i < 15; ++i) {
+    for (int i = 0; i < cleanLines.size(); ++i) {
         QString line = cleanLines[i];
         if (!bookTitle.isEmpty() && line.compare(bookTitle, Qt::CaseInsensitive) == 0) continue;
-
-        if (chapterRe.indexIn(line) != -1) {
-            // Found a chapter line!
-            // Check if this line already contains a descriptive subtitle on the same line
-            if (!isGenericTitle(line)) {
-                line.replace(QRegExp("^\\s*((?:Chương|Chapter|Hồi|Phần|Quyển|Tập|Mục|Tiết|Bài|Book|Section)\\s+[0-9IVXLCDM]+)\\s*[:\\-–—.]\\s*(.+)$", Qt::CaseInsensitive), "\\1: \\2");
-                return line;
-            }
-
-            // Line is generic (e.g. "Chương 1"). Remember as prefix.
-            detectedChapterPrefix = line;
-
-            // Look for subtitle in subsequent lines (up to 6 lines ahead)
-            for (int next = i + 1; next < cleanLines.size() && next <= i + 6; ++next) {
-                QString nextLine = cleanLines[next];
-                if (chapterRe.indexIn(nextLine) != -1) break;
-                if (!bookTitle.isEmpty() && nextLine.compare(bookTitle, Qt::CaseInsensitive) == 0) continue;
-
-                if (isSeparatorOrCreditLine(nextLine)) continue;
-
-                // Clean leading hyphens, dashes, colons from subtitle
-                QString sub = nextLine;
-                while (!sub.isEmpty() && (sub.startsWith('-') || sub.startsWith(QChar(0x2014)) || 
-                       sub.startsWith(QChar(0x2013)) || sub.startsWith(':') || sub.startsWith(' ') ||
-                       sub.startsWith(QChar(0x2022)) || sub.startsWith('*'))) {
-                    sub = sub.mid(1).trimmed();
-                }
-                while (sub.endsWith('.')) {
-                    sub = sub.left(sub.length() - 1).trimmed();
-                }
-
-                if (sub.startsWith('"') || sub.startsWith(QChar(0x201C)) || sub.startsWith(QChar(0x00AB))) {
-                    continue;
-                }
-
-                if (!sub.isEmpty() && sub.length() >= 2 && sub.length() < 120 && !isGenericTitle(sub)) {
-                    while (line.endsWith(':') || line.endsWith('-') || line.endsWith('.') || line.endsWith(' ')) {
-                        line = line.left(line.length() - 1).trimmed();
-                    }
-                    return line + ": " + sub;
-                }
-            }
-            break;
+        if (chapterRe.indexIn(line.toLower()) != -1 && !isGenericTitle(line) && line.length() < 120) {
+            return combineChapterTitle(QString(), line);
         }
     }
 
-    // Secondary pass: Check explicit <h1-h4> tags
-    QRegExp hTagRe = minimalRx("<(h[1-4])[^>]*>([\\s\\S]*)<\\/\\1>", Qt::CaseInsensitive);
-    int hPos = 0;
-    QString firstHGeneric;
-    while ((hPos = hTagRe.indexIn(workHtml, hPos)) != -1) {
-        QString hContent = hTagRe.cap(2);
-        hContent.replace(QRegExp("<br\\s*\\/?>", Qt::CaseInsensitive), " : ");
-        hContent.remove(QRegExp("<[^>]*>"));
-        hContent = cleanHtmlEntities(hContent);
-        hPos += hTagRe.matchedLength();
-
-        if (hContent.isEmpty() || (!bookTitle.isEmpty() && hContent.compare(bookTitle, Qt::CaseInsensitive) == 0)) {
-            continue;
-        }
-
-        if (!isGenericTitle(hContent) && hContent.length() < 120) {
-            if (!firstHGeneric.isEmpty()) {
-                return combineChapterTitle(firstHGeneric, hContent);
-            }
-            if (!detectedChapterPrefix.isEmpty()) {
-                return combineChapterTitle(detectedChapterPrefix, hContent);
-            }
-            return hContent;
-        } else if (firstHGeneric.isEmpty() && (chapterRe.indexIn(hContent) != -1 || isGenericTitle(hContent))) {
-            firstHGeneric = hContent;
-            if (detectedChapterPrefix.isEmpty()) {
-                detectedChapterPrefix = hContent;
-            }
-        }
-    }
-
-    // Tertiary pass: Check class="...title..."
-    QRegExp classTitleRe = minimalRx("<(?:div|p|span|h[1-6])[^>]*class=[\"'][^\"']*(?:chapter-title|chap-title|chapter-name|chap_title|book-title|c-title|title)[^\"']*[\"'][^>]*>([\\s\\S]*)<\\/(?:div|p|span|h[1-6])>", Qt::CaseInsensitive);
-    if (classTitleRe.indexIn(workHtml) != -1) {
-        QString ct = classTitleRe.cap(1);
-        ct.replace(QRegExp("<br\\s*\\/?>", Qt::CaseInsensitive), " : ");
-        ct.remove(QRegExp("<[^>]*>"));
-        ct = cleanHtmlEntities(ct);
-        if (!ct.isEmpty() && ct.length() >= 2 && ct.length() < 120 &&
-            (!bookTitle.isEmpty() ? ct.compare(bookTitle, Qt::CaseInsensitive) != 0 : true)) {
-            if (!isGenericTitle(ct)) {
-                if (!detectedChapterPrefix.isEmpty()) {
-                    return combineChapterTitle(detectedChapterPrefix, ct);
-                }
-                return ct;
-            } else if (detectedChapterPrefix.isEmpty()) {
-                detectedChapterPrefix = ct;
-            }
-        }
-    }
-
-    // Quaternary pass: Check bold/strong paragraph
-    QRegExp boldPRe = minimalRx("<p[^>]*>\\s*(?:<b[^>]*>|<strong[^>]*>|)(?:<span[^>]*class=[\"'][^\"']*(?:bold|title)[^\"']*[\"'][^>]*>)?([\\s\\S]*)(?:<\\/span>)?(?:<\\/b>|<\\/strong>|)\\s*<\\/p>", Qt::CaseInsensitive);
-    if (boldPRe.indexIn(workHtml) != -1) {
-        QString bp = boldPRe.cap(1);
-        bp.remove(QRegExp("<[^>]*>"));
-        bp = cleanHtmlEntities(bp);
-        if (!bp.isEmpty() && bp.length() >= 2 && bp.length() < 120 &&
-            (!bookTitle.isEmpty() ? bp.compare(bookTitle, Qt::CaseInsensitive) != 0 : true)) {
-            if (!isGenericTitle(bp)) {
-                if (!detectedChapterPrefix.isEmpty()) {
-                    return combineChapterTitle(detectedChapterPrefix, bp);
-                }
-                return bp;
-            } else if (detectedChapterPrefix.isEmpty()) {
-                detectedChapterPrefix = bp;
-            }
-        }
-    }
-
-    // Quinary pass: Check <title>...</title> in HTML head
+    // Pass 5: <title>...</title> in HTML head
     QRegExp titleRe = minimalRx("<title[^>]*>([\\s\\S]*)<\\/title>", Qt::CaseInsensitive);
     if (titleRe.indexIn(workHtml) != -1) {
         QString rawT = titleRe.cap(1);
@@ -450,7 +484,7 @@ static QString extractTitleFromHtml(const QString &rawHtml, const QString &bookT
                     return combineChapterTitle(detectedChapterPrefix, part);
                 }
                 return part;
-            } else if (chapterRe.indexIn(part) != -1 && detectedChapterPrefix.isEmpty()) {
+            } else if (chapterRe.indexIn(part.toLower()) != -1 && detectedChapterPrefix.isEmpty()) {
                 detectedChapterPrefix = part;
             }
         }
@@ -503,7 +537,9 @@ static void parseNcxNavPoint(const pugi::xml_node &nav, int level, const QString
     QString cleanPath;
 
     if (!rawSrc.isEmpty()) {
-        QString decodedSrc = QString::fromUtf8(QUrl::fromPercentEncoding(rawSrc.toUtf8()).toUtf8());
+        QString decodedSrc = rawSrc.contains(QLatin1Char('%'))
+            ? QString::fromUtf8(QUrl::fromPercentEncoding(rawSrc.toUtf8()).toUtf8())
+            : rawSrc;
         decodedSrc.replace('\\', '/');
         int hashIdx = decodedSrc.indexOf('#');
         if (hashIdx >= 0) {
@@ -516,7 +552,7 @@ static void parseNcxNavPoint(const pugi::xml_node &nav, int level, const QString
         while (cleanPath.startsWith("./")) cleanPath.remove(0, 2);
         QString fullSrc = QDir::cleanPath(ncxDir + cleanPath);
         while (fullSrc.startsWith('/')) fullSrc.remove(0, 1);
-        QString navBase = QFileInfo(cleanPath).fileName().toLower();
+        QString navBase = fastBaseNameLower(cleanPath);
 
         targetIdx = hrefMap.value(fullSrc, -1);
         if (targetIdx == -1) targetIdx = hrefMap.value(fullSrc.toLower(), -1);
@@ -574,7 +610,9 @@ static void parseNavList(const pugi::xml_node &listNode, int level, const QStrin
             QString cleanPath;
 
             if (!aHref.isEmpty()) {
-                QString decodedHref = QString::fromUtf8(QUrl::fromPercentEncoding(aHref.toUtf8()).toUtf8());
+                QString decodedHref = aHref.contains(QLatin1Char('%'))
+                    ? QString::fromUtf8(QUrl::fromPercentEncoding(aHref.toUtf8()).toUtf8())
+                    : aHref;
                 decodedHref.replace('\\', '/');
                 int hashIdx = decodedHref.indexOf('#');
                 if (hashIdx >= 0) {
@@ -587,7 +625,7 @@ static void parseNavList(const pugi::xml_node &listNode, int level, const QStrin
                 while (cleanPath.startsWith("./")) cleanPath.remove(0, 2);
                 QString fullHref = QDir::cleanPath(navDir + cleanPath);
                 while (fullHref.startsWith('/')) fullHref.remove(0, 1);
-                QString aBase = QFileInfo(cleanPath).fileName().toLower();
+                QString aBase = fastBaseNameLower(cleanPath);
 
                 targetIdx = hrefMap.value(fullHref, -1);
                 if (targetIdx == -1) targetIdx = hrefMap.value(fullHref.toLower(), -1);
@@ -664,7 +702,7 @@ bool EpubParser::open(const QString &filePath, bool metadataOnly)
             m_zipIndexMap.insert(fn, i);
             m_zipIndexMap.insert(fn.toLower(), i);
 
-            QString base = QFileInfo(fn).fileName().toLower();
+            QString base = fastBaseNameLower(fn);
             if (!m_zipIndexMap.contains(base)) {
                 m_zipIndexMap.insert(base, i);
             }
@@ -717,23 +755,152 @@ bool EpubParser::open(const QString &filePath, bool metadataOnly)
         return false;
     }
 
-    // Metadata
-    pugi::xml_node titleNode = docOpf.select_node("//dc:title").node();
-    if (titleNode) {
-        m_title = QString::fromUtf8(titleNode.child_value());
+    // Metadata (single-pass traversal on <package>/<metadata>, XPath fallback only if missing)
+    m_title.clear();
+    m_author.clear();
+    m_description.clear();
+    m_genre.clear();
+    m_series.clear();
+    m_seriesIndex = 0;
+
+    pugi::xml_node pkgNode = docOpf.child("package");
+    pugi::xml_node metaNode = pkgNode.child("metadata");
+    pugi::xml_node descNode;
+    QStringList subjects;
+    QString metaCoverId;
+    QString calibreSeries;
+    int calibreSeriesIdx = 0;
+    QString collSeries;
+    int collSeriesIdx = 0;
+    QString plainSeries;
+    int plainSeriesIdx = 0;
+
+    if (metaNode) {
+        for (pugi::xml_node n = metaNode.first_child(); n; n = n.next_sibling()) {
+            const char *rawName = n.name();
+            const char *colon = strchr(rawName, ':');
+            const char *local = colon ? (colon + 1) : rawName;
+
+            if (strcmp(local, "title") == 0) {
+                if (m_title.isEmpty()) {
+                    m_title = QString::fromUtf8(n.child_value());
+                }
+            } else if (strcmp(local, "creator") == 0) {
+                if (m_author.isEmpty()) {
+                    m_author = QString::fromUtf8(n.child_value());
+                }
+            } else if (strcmp(local, "description") == 0) {
+                if (!descNode) {
+                    descNode = n;
+                }
+            } else if (strcmp(local, "subject") == 0) {
+                QString sub = QString::fromUtf8(n.child_value()).trimmed();
+                if (sub.isEmpty()) sub = QString::fromUtf8(n.text().get()).trimmed();
+                if (!sub.isEmpty()) {
+                    QString subLower = sub.toLower();
+                    if (!subLower.contains("http://") && !subLower.contains("https://") &&
+                        !subLower.contains("www.") && !subLower.contains(".com") &&
+                        !subLower.contains(".net") && !subLower.contains(".org") &&
+                        !subLower.contains("converter") && !subLower.contains("converted") &&
+                        !subLower.contains("neevia") && !subLower.contains("calibre") &&
+                        !subLower.contains("batch") && !subLower.contains("batches") &&
+                        !subLower.contains("adobe") && !subLower.contains("watermark")) {
+                        if (!subjects.contains(sub, Qt::CaseInsensitive)) {
+                            subjects.append(sub);
+                        }
+                    }
+                }
+            } else if (strcmp(local, "meta") == 0) {
+                const char *mName = n.attribute("name").value();
+                const char *mProp = n.attribute("property").value();
+                if (strcmp(mName, "cover") == 0) {
+                    if (metaCoverId.isEmpty()) {
+                        metaCoverId = QString::fromUtf8(n.attribute("content").value());
+                    }
+                } else if (strcmp(mName, "calibre:series") == 0) {
+                    calibreSeries = QString::fromUtf8(n.attribute("content").value()).trimmed();
+                } else if (strcmp(mName, "calibre:series_index") == 0) {
+                    calibreSeriesIdx = qRound(QString::fromUtf8(n.attribute("content").value()).toDouble());
+                } else if (strcmp(mName, "series") == 0) {
+                    plainSeries = QString::fromUtf8(n.attribute("content").value()).trimmed();
+                } else if (strcmp(mName, "series_index") == 0) {
+                    plainSeriesIdx = qRound(QString::fromUtf8(n.attribute("content").value()).toDouble());
+                } else if (strcmp(mProp, "belongs-to-collection") == 0) {
+                    collSeries = QString::fromUtf8(n.child_value()).trimmed();
+                } else if (strcmp(mProp, "group-position") == 0) {
+                    collSeriesIdx = qRound(QString::fromUtf8(n.child_value()).toDouble());
+                }
+            }
+        }
     } else {
-        m_title = opfInfo.baseName();
+        pugi::xml_node titleNode = docOpf.select_node("//dc:title").node();
+        if (titleNode) m_title = QString::fromUtf8(titleNode.child_value());
+
+        pugi::xml_node creatorNode = docOpf.select_node("//dc:creator").node();
+        if (creatorNode) m_author = QString::fromUtf8(creatorNode.child_value());
+
+        descNode = docOpf.select_node("//dc:description").node();
+        if (!descNode) descNode = docOpf.select_node("//description").node();
+
+        pugi::xpath_node_set subjectNodes = docOpf.select_nodes("//dc:subject");
+        if (subjectNodes.empty()) subjectNodes = docOpf.select_nodes("//subject");
+        for (size_t i = 0; i < subjectNodes.size(); ++i) {
+            QString sub = QString::fromUtf8(subjectNodes[i].node().child_value()).trimmed();
+            if (sub.isEmpty()) sub = QString::fromUtf8(subjectNodes[i].node().text().get()).trimmed();
+            if (sub.isEmpty()) continue;
+            QString subLower = sub.toLower();
+            if (subLower.contains("http://") || subLower.contains("https://") ||
+                subLower.contains("www.") || subLower.contains(".com") ||
+                subLower.contains(".net") || subLower.contains(".org") ||
+                subLower.contains("converter") || subLower.contains("converted") ||
+                subLower.contains("neevia") || subLower.contains("calibre") ||
+                subLower.contains("batch") || subLower.contains("batches") ||
+                subLower.contains("adobe") || subLower.contains("watermark")) {
+                continue;
+            }
+            if (!subjects.contains(sub, Qt::CaseInsensitive)) {
+                subjects.append(sub);
+            }
+        }
+
+        pugi::xml_node seriesNode = docOpf.select_node("//meta[@name='calibre:series']").node();
+        if (seriesNode) {
+            calibreSeries = QString::fromUtf8(seriesNode.attribute("content").value()).trimmed();
+            pugi::xml_node idxNode = docOpf.select_node("//meta[@name='calibre:series_index']").node();
+            if (idxNode) calibreSeriesIdx = qRound(QString::fromUtf8(idxNode.attribute("content").value()).toDouble());
+        }
+        pugi::xml_node collNode = docOpf.select_node("//meta[@property='belongs-to-collection']").node();
+        if (collNode) {
+            collSeries = QString::fromUtf8(collNode.child_value()).trimmed();
+            pugi::xml_node posNode = docOpf.select_node("//meta[@property='group-position']").node();
+            if (posNode) collSeriesIdx = qRound(QString::fromUtf8(posNode.child_value()).toDouble());
+        }
+        pugi::xml_node sNode = docOpf.select_node("//meta[@name='series']").node();
+        if (sNode) {
+            plainSeries = QString::fromUtf8(sNode.attribute("content").value()).trimmed();
+            pugi::xml_node idxNode = docOpf.select_node("//meta[@name='series_index']").node();
+            if (idxNode) plainSeriesIdx = qRound(QString::fromUtf8(idxNode.attribute("content").value()).toDouble());
+        }
+        pugi::xml_node coverMeta = docOpf.select_node("//meta[@name='cover']").node();
+        if (coverMeta) {
+            metaCoverId = QString::fromUtf8(coverMeta.attribute("content").value());
+        }
     }
 
-    pugi::xml_node creatorNode = docOpf.select_node("//dc:creator").node();
-    if (creatorNode) {
-        m_author = QString::fromUtf8(creatorNode.child_value());
-    } else {
-        m_author = "Unknown Author";
+    if (m_title.isEmpty()) m_title = opfInfo.baseName();
+    if (m_author.isEmpty()) m_author = "Unknown Author";
+    m_genre = subjects.join(", ");
+    if (!calibreSeries.isEmpty()) {
+        m_series = calibreSeries;
+        m_seriesIndex = calibreSeriesIdx;
+    } else if (!collSeries.isEmpty()) {
+        m_series = collSeries;
+        m_seriesIndex = collSeriesIdx;
+    } else if (!plainSeries.isEmpty()) {
+        m_series = plainSeries;
+        m_seriesIndex = plainSeriesIdx;
     }
 
-    pugi::xml_node descNode = docOpf.select_node("//dc:description").node();
-    if (!descNode) descNode = docOpf.select_node("//description").node();
     if (descNode) {
         QString rawDesc;
         if (descNode.first_child()) {
@@ -771,72 +938,33 @@ bool EpubParser::open(const QString &filePath, bool metadataOnly)
         m_description = rawDesc.trimmed();
     }
 
-    pugi::xpath_node_set subjectNodes = docOpf.select_nodes("//dc:subject");
-    if (subjectNodes.empty()) subjectNodes = docOpf.select_nodes("//subject");
-    QStringList subjects;
-    for (size_t i = 0; i < subjectNodes.size(); ++i) {
-        QString sub = QString::fromUtf8(subjectNodes[i].node().child_value()).trimmed();
-        if (sub.isEmpty()) sub = QString::fromUtf8(subjectNodes[i].node().text().get()).trimmed();
-        if (sub.isEmpty()) continue;
-        QString subLower = sub.toLower();
-        // Filter out URLs, converter watermarks, software names, and advertising spam
-        if (subLower.contains("http://") || subLower.contains("https://") ||
-            subLower.contains("www.") || subLower.contains(".com") ||
-            subLower.contains(".net") || subLower.contains(".org") ||
-            subLower.contains("converter") || subLower.contains("converted") ||
-            subLower.contains("neevia") || subLower.contains("calibre") ||
-            subLower.contains("batch") || subLower.contains("batches") ||
-            subLower.contains("adobe") || subLower.contains("watermark")) {
-            continue;
-        }
-        if (!subjects.contains(sub, Qt::CaseInsensitive)) {
-            subjects.append(sub);
-        }
-    }
-    m_genre = subjects.join(", ");
-
-    // Series metadata (Calibre, EPUB 3, or generic meta tags)
-    m_series.clear();
-    m_seriesIndex = 0;
-    pugi::xml_node seriesNode = docOpf.select_node("//meta[@name='calibre:series']").node();
-    if (seriesNode) {
-        m_series = QString::fromUtf8(seriesNode.attribute("content").value()).trimmed();
-        pugi::xml_node idxNode = docOpf.select_node("//meta[@name='calibre:series_index']").node();
-        if (idxNode) {
-            m_seriesIndex = qRound(QString::fromUtf8(idxNode.attribute("content").value()).toDouble());
-        }
-    }
-    if (m_series.isEmpty()) {
-        pugi::xml_node collNode = docOpf.select_node("//meta[@property='belongs-to-collection']").node();
-        if (collNode) {
-            m_series = QString::fromUtf8(collNode.child_value()).trimmed();
-            pugi::xml_node posNode = docOpf.select_node("//meta[@property='group-position']").node();
-            if (posNode) {
-                m_seriesIndex = qRound(QString::fromUtf8(posNode.child_value()).toDouble());
-            }
-        }
-    }
-    if (m_series.isEmpty()) {
-        pugi::xml_node sNode = docOpf.select_node("//meta[@name='series']").node();
-        if (sNode) {
-            m_series = QString::fromUtf8(sNode.attribute("content").value()).trimmed();
-            pugi::xml_node idxNode = docOpf.select_node("//meta[@name='series_index']").node();
-            if (idxNode) {
-                m_seriesIndex = qRound(QString::fromUtf8(idxNode.attribute("content").value()).toDouble());
-            }
-        }
-    }
-
     // Manifest: map id -> href
     QMap<QString, QString> manifestHref;
     QString coverId;
+    bool hasExplicitNavProp = false;
 
-    pugi::xpath_node_set items = docOpf.select_nodes("//manifest/item");
-    for (size_t i = 0; i < items.size(); ++i) {
-        pugi::xml_node item = items[i].node();
+    pugi::xml_node manifestNode = pkgNode.child("manifest");
+    QList<pugi::xml_node> itemNodes;
+    if (manifestNode) {
+        for (pugi::xml_node item = manifestNode.child("item"); item; item = item.next_sibling("item")) {
+            itemNodes.append(item);
+        }
+    }
+    if (itemNodes.isEmpty()) {
+        pugi::xpath_node_set items = docOpf.select_nodes("//manifest/item");
+        for (size_t i = 0; i < items.size(); ++i) {
+            itemNodes.append(items[i].node());
+        }
+    }
+
+    for (int i = 0; i < itemNodes.size(); ++i) {
+        pugi::xml_node item = itemNodes[i];
         QString id = QString::fromUtf8(item.attribute("id").value());
         QString href = QString::fromUtf8(item.attribute("href").value());
         QString properties = QString::fromUtf8(item.attribute("properties").value());
+        if (properties.contains("nav", Qt::CaseInsensitive)) {
+            hasExplicitNavProp = true;
+        }
 
         manifestHref[id] = href;
 
@@ -856,15 +984,14 @@ bool EpubParser::open(const QString &filePath, bool metadataOnly)
     }
 
     // Check meta name="cover"
-    pugi::xml_node coverMeta = docOpf.select_node("//meta[@name='cover']").node();
-    if (coverMeta && coverId.isEmpty()) {
-        coverId = QString::fromUtf8(coverMeta.attribute("content").value());
+    if (coverId.isEmpty() && !metaCoverId.isEmpty()) {
+        coverId = metaCoverId;
     }
 
     // Fallback 1: Search for any item with image media-type whose id or href has "cover"
     if (coverId.isEmpty() || !manifestHref.contains(coverId)) {
-        for (size_t i = 0; i < items.size(); ++i) {
-            pugi::xml_node item = items[i].node();
+        for (int i = 0; i < itemNodes.size(); ++i) {
+            pugi::xml_node item = itemNodes[i];
             QString mediaType = QString::fromUtf8(item.attribute("media-type").value());
             QString id = QString::fromUtf8(item.attribute("id").value());
             QString href = QString::fromUtf8(item.attribute("href").value());
@@ -877,8 +1004,8 @@ bool EpubParser::open(const QString &filePath, bool metadataOnly)
 
     // Fallback 2: First image in manifest
     if (coverId.isEmpty() || !manifestHref.contains(coverId)) {
-        for (size_t i = 0; i < items.size(); ++i) {
-            pugi::xml_node item = items[i].node();
+        for (int i = 0; i < itemNodes.size(); ++i) {
+            pugi::xml_node item = itemNodes[i];
             QString mediaType = QString::fromUtf8(item.attribute("media-type").value());
             QString id = QString::fromUtf8(item.attribute("id").value());
             if (mediaType.startsWith("image/")) {
@@ -899,13 +1026,30 @@ bool EpubParser::open(const QString &filePath, bool metadataOnly)
     }
 
     // Spine: order of chapter IDs
-    pugi::xpath_node_set spineItems = docOpf.select_nodes("//spine/itemref");
-    for (size_t i = 0; i < spineItems.size(); ++i) {
-        pugi::xml_node itemref = spineItems[i].node();
+    pugi::xml_node spineNode = pkgNode.child("spine");
+    QList<pugi::xml_node> spineItemNodes;
+    if (spineNode) {
+        for (pugi::xml_node itemref = spineNode.child("itemref"); itemref; itemref = itemref.next_sibling("itemref")) {
+            spineItemNodes.append(itemref);
+        }
+    }
+    if (spineItemNodes.isEmpty()) {
+        pugi::xpath_node_set spineItems = docOpf.select_nodes("//spine/itemref");
+        for (size_t i = 0; i < spineItems.size(); ++i) {
+            spineItemNodes.append(spineItems[i].node());
+        }
+        if (!spineNode) {
+            spineNode = docOpf.select_node("//spine").node();
+        }
+    }
+    for (int i = 0; i < spineItemNodes.size(); ++i) {
+        pugi::xml_node itemref = spineItemNodes[i];
         QString idref = QString::fromUtf8(itemref.attribute("idref").value());
         if (manifestHref.contains(idref)) {
             QString rawHref = manifestHref[idref];
-            rawHref = QString::fromUtf8(QUrl::fromPercentEncoding(rawHref.toUtf8()).toUtf8());
+            if (rawHref.contains(QLatin1Char('%'))) {
+                rawHref = QString::fromUtf8(QUrl::fromPercentEncoding(rawHref.toUtf8()).toUtf8());
+            }
             rawHref.replace('\\', '/');
             while (rawHref.startsWith('/')) rawHref.remove(0, 1);
             while (rawHref.startsWith("./")) rawHref.remove(0, 2);
@@ -948,7 +1092,6 @@ bool EpubParser::open(const QString &filePath, bool metadataOnly)
 
     // 1. Try finding NCX file for human-readable chapter titles & TOC
     QString ncxHref;
-    pugi::xml_node spineNode = docOpf.select_node("//spine").node();
     QString tocId = QString::fromUtf8(spineNode.attribute("toc").value());
     if (!tocId.isEmpty() && manifestHref.contains(tocId)) {
         QString cleanTocHref = QString::fromUtf8(QUrl::fromPercentEncoding(manifestHref[tocId].toUtf8()).toUtf8());
@@ -966,8 +1109,8 @@ bool EpubParser::open(const QString &filePath, bool metadataOnly)
         while (ncxHref.startsWith('/')) ncxHref.remove(0, 1);
     } else {
         // Fallback: search manifest for NCX mime type or extension
-        for (size_t i = 0; i < items.size(); ++i) {
-            pugi::xml_node it = items[i].node();
+        for (int i = 0; i < itemNodes.size(); ++i) {
+            pugi::xml_node it = itemNodes[i];
             QString mt = QString::fromUtf8(it.attribute("media-type").value()).toLower();
             QString hr = QString::fromUtf8(it.attribute("href").value());
             QString id = QString::fromUtf8(it.attribute("id").value()).toLower();
@@ -995,7 +1138,7 @@ bool EpubParser::open(const QString &filePath, bool metadataOnly)
             hrefMap.insert(rel, j);
             hrefMap.insert(rel.toLower(), j);
         }
-        QString b = QFileInfo(m_chapters[j].href).fileName().toLower();
+        QString b = fastBaseNameLower(m_chapters[j].href);
         if (!baseMap.contains(b)) {
             baseMap.insert(b, j);
         }
@@ -1005,10 +1148,9 @@ bool EpubParser::open(const QString &filePath, bool metadataOnly)
     QList<EpubTocEntry> ncxToc;
     QList<EpubTocEntry> navToc;
 
-    if (!ncxHref.isEmpty() && readZipEntry(ncxHref).isEmpty()) {
+    QByteArray ncxData = !ncxHref.isEmpty() ? readZipEntry(ncxHref) : QByteArray();
+    if (ncxData.isEmpty()) {
         ncxHref.clear();
-    }
-    if (ncxHref.isEmpty()) {
         // Fallback: search zip index directly for any .ncx file
         foreach (const QString &key, m_zipIndexMap.keys()) {
             if (key.endsWith(".ncx", Qt::CaseInsensitive)) {
@@ -1016,57 +1158,73 @@ bool EpubParser::open(const QString &filePath, bool metadataOnly)
                 break;
             }
         }
+        if (!ncxHref.isEmpty()) {
+            ncxData = readZipEntry(ncxHref);
+        }
     }
 
-    if (!ncxHref.isEmpty()) {
-        QByteArray ncxData = readZipEntry(ncxHref);
-        if (!ncxData.isEmpty()) {
-            pugi::xml_document docNcx;
-            if (docNcx.load_buffer(ncxData.constData(), ncxData.size())) {
-                QString ncxDir = QFileInfo(ncxHref).path();
-                if (ncxDir == ".") ncxDir = "";
-                else if (!ncxDir.endsWith('/')) ncxDir += "/";
+    if (!ncxData.isEmpty()) {
+        pugi::xml_document docNcx;
+        if (docNcx.load_buffer(ncxData.constData(), ncxData.size())) {
+            QString ncxDir = QFileInfo(ncxHref).path();
+            if (ncxDir == ".") ncxDir = "";
+            else if (!ncxDir.endsWith('/')) ncxDir += "/";
 
+            pugi::xml_node navMapNode = docNcx.child("ncx").child("navMap");
+            QList<pugi::xml_node> rootNavNodes;
+            if (navMapNode) {
+                for (pugi::xml_node np = navMapNode.child("navPoint"); np; np = np.next_sibling("navPoint")) {
+                    rootNavNodes.append(np);
+                }
+            }
+            if (rootNavNodes.isEmpty()) {
                 pugi::xpath_node_set rootNavPoints = docNcx.select_nodes("//navMap/navPoint | //ncx/navPoint");
                 if (rootNavPoints.empty()) {
                     rootNavPoints = docNcx.select_nodes("//navPoint[not(parent::navPoint)]");
                 }
                 for (size_t i = 0; i < rootNavPoints.size(); ++i) {
-                    parseNcxNavPoint(rootNavPoints[i].node(), 0, ncxDir, hrefMap, baseMap, ncxToc, titledChapters, m_chapters);
+                    rootNavNodes.append(rootNavPoints[i].node());
                 }
+            }
+            for (int i = 0; i < rootNavNodes.size(); ++i) {
+                parseNcxNavPoint(rootNavNodes[i], 0, ncxDir, hrefMap, baseMap, ncxToc, titledChapters, m_chapters);
             }
         }
     }
 
-    // 2. EPUB 3 Navigation Document (nav) support
-    QString navHref;
-    for (size_t i = 0; i < items.size(); ++i) {
-        pugi::xml_node it = items[i].node();
-        QString props = QString::fromUtf8(it.attribute("properties").value()).toLower();
-        QString hr = QString::fromUtf8(it.attribute("href").value());
-        QString id = QString::fromUtf8(it.attribute("id").value()).toLower();
-        if (props.contains("nav") || id == "nav" || id == "toc" || hr.endsWith("nav.xhtml", Qt::CaseInsensitive) || hr.endsWith("toc.xhtml", Qt::CaseInsensitive)) {
-            QString cleanHr = QString::fromUtf8(QUrl::fromPercentEncoding(hr.toUtf8()).toUtf8());
-            cleanHr.replace('\\', '/');
-            while (cleanHr.startsWith('/')) cleanHr.remove(0, 1);
-            while (cleanHr.startsWith("./")) cleanHr.remove(0, 2);
-            navHref = QDir::cleanPath(m_opfDir + cleanHr);
-            while (navHref.startsWith('/')) navHref.remove(0, 1);
-            break;
-        }
-    }
-
-    if (navHref.isEmpty() || readZipEntry(navHref).isEmpty()) {
-        foreach (const QString &key, m_zipIndexMap.keys()) {
-            if (key.endsWith("nav.xhtml", Qt::CaseInsensitive) || key.endsWith("toc.xhtml", Qt::CaseInsensitive) || key.endsWith("nav.html", Qt::CaseInsensitive)) {
-                navHref = key;
+    // 2. EPUB 3 Navigation Document (nav) support (skip on EPUB 2 books with full NCX unless manifest declares properties="nav")
+    if (ncxToc.isEmpty() || hasExplicitNavProp) {
+        QString navHref;
+        for (int i = 0; i < itemNodes.size(); ++i) {
+            pugi::xml_node it = itemNodes[i];
+            QString props = QString::fromUtf8(it.attribute("properties").value()).toLower();
+            QString hr = QString::fromUtf8(it.attribute("href").value());
+            QString id = QString::fromUtf8(it.attribute("id").value()).toLower();
+            if (props.contains("nav") || id == "nav" || id == "toc" || hr.endsWith("nav.xhtml", Qt::CaseInsensitive) || hr.endsWith("toc.xhtml", Qt::CaseInsensitive)) {
+                QString cleanHr = QString::fromUtf8(QUrl::fromPercentEncoding(hr.toUtf8()).toUtf8());
+                cleanHr.replace('\\', '/');
+                while (cleanHr.startsWith('/')) cleanHr.remove(0, 1);
+                while (cleanHr.startsWith("./")) cleanHr.remove(0, 2);
+                navHref = QDir::cleanPath(m_opfDir + cleanHr);
+                while (navHref.startsWith('/')) navHref.remove(0, 1);
                 break;
             }
         }
-    }
 
-    if (!navHref.isEmpty()) {
-        QByteArray navData = readZipEntry(navHref);
+        QByteArray navData = !navHref.isEmpty() ? readZipEntry(navHref) : QByteArray();
+        if (navData.isEmpty()) {
+            navHref.clear();
+            foreach (const QString &key, m_zipIndexMap.keys()) {
+                if (key.endsWith("nav.xhtml", Qt::CaseInsensitive) || key.endsWith("toc.xhtml", Qt::CaseInsensitive) || key.endsWith("nav.html", Qt::CaseInsensitive)) {
+                    navHref = key;
+                    break;
+                }
+            }
+            if (!navHref.isEmpty()) {
+                navData = readZipEntry(navHref);
+            }
+        }
+
         if (!navData.isEmpty()) {
             pugi::xml_document docNav;
             if (docNav.load_buffer(navData.constData(), navData.size())) {
@@ -1163,14 +1321,16 @@ bool EpubParser::open(const QString &filePath, bool metadataOnly)
     return !m_chapters.isEmpty();
 }
 
-void EpubParser::resolveFallbackChapterTitles()
+void EpubParser::resolveFallbackChapterTitles(const QAtomicInt *cancelFlag)
 {
     if (m_fallbackTitlesResolved || !m_zipOpen) {
         return;
     }
-    m_fallbackTitlesResolved = true;
 
     for (int i = 0; i < m_chapters.size(); ++i) {
+        if (cancelFlag && cancelFlag->operator int() != 0) {
+            return;
+        }
         if (m_chapters[i].id == "libris_cover_page") continue;
 
         bool needsTitle = isGenericTitle(m_chapters[i].title);
@@ -1200,12 +1360,15 @@ void EpubParser::resolveFallbackChapterTitles()
     }
 
     for (int k = 0; k < m_tocEntries.size(); ++k) {
+        if (cancelFlag && cancelFlag->operator int() != 0) {
+            return;
+        }
         if (isGenericTitle(m_tocEntries[k].title)) {
             int cIdx = m_tocEntries[k].chapterIndex;
             if (cIdx >= 0 && cIdx < m_chapters.size()) {
                 if (!isGenericTitle(m_chapters[cIdx].title) && m_tocEntries[k].anchor.isEmpty()) {
                     m_tocEntries[k].title = combineChapterTitle(m_tocEntries[k].title, m_chapters[cIdx].title, cIdx + 1);
-                } else {
+                } else if (!m_tocEntries[k].anchor.isEmpty()) {
                     QString extracted = extractChapterTitle(cIdx, m_tocEntries[k].anchor);
                     if (!extracted.isEmpty()) {
                         QString combined = combineChapterTitle(m_tocEntries[k].title, extracted, cIdx + 1);
@@ -1218,10 +1381,29 @@ void EpubParser::resolveFallbackChapterTitles()
                     } else if (!isGenericTitle(m_chapters[cIdx].title)) {
                         m_tocEntries[k].title = combineChapterTitle(m_tocEntries[k].title, m_chapters[cIdx].title, cIdx + 1);
                     }
+                } else if (!isGenericTitle(m_chapters[cIdx].title)) {
+                    m_tocEntries[k].title = combineChapterTitle(m_tocEntries[k].title, m_chapters[cIdx].title, cIdx + 1);
                 }
             }
         }
     }
+
+    m_fallbackTitlesResolved = true;
+}
+
+void EpubParser::applyResolvedTitles(const QStringList &chapterTitles, const QStringList &tocTitles)
+{
+    if (chapterTitles.size() == m_chapters.size()) {
+        for (int i = 0; i < m_chapters.size(); ++i) {
+            m_chapters[i].title = chapterTitles.at(i);
+        }
+    }
+    if (tocTitles.size() == m_tocEntries.size()) {
+        for (int k = 0; k < m_tocEntries.size(); ++k) {
+            m_tocEntries[k].title = tocTitles.at(k);
+        }
+    }
+    m_fallbackTitlesResolved = true;
 }
 
 QString EpubParser::extractChapterTitle(int chapterIndex, const QString &anchor)
@@ -1236,7 +1418,7 @@ QString EpubParser::extractChapterTitle(int chapterIndex, const QString &anchor)
         int aPos = chunk.indexOf(anchor.toUtf8());
         if (aPos != -1) {
             int startPos = qMax(0, aPos - 256);
-            int readLen = qMin(chunk.size() - startPos, 65536);
+            int readLen = qMin(chunk.size() - startPos, 16384);
             QString text = QString::fromUtf8(chunk.mid(startPos, readLen));
             if (text.isEmpty()) text = QString::fromLatin1(chunk.mid(startPos, readLen));
             QString t = extractTitleFromHtml(text, m_title, anchor);
@@ -1244,7 +1426,7 @@ QString EpubParser::extractChapterTitle(int chapterIndex, const QString &anchor)
         }
     }
 
-    int checkLen = qMin(chunk.size(), 65536);
+    int checkLen = qMin(chunk.size(), 16384);
     QString text = QString::fromUtf8(chunk.left(checkLen));
     if (text.isEmpty()) text = QString::fromLatin1(chunk.left(checkLen));
 
@@ -1327,25 +1509,27 @@ QString EpubParser::getChapterContent(int index, const QString &cacheDir)
     if (chapterDir == ".") chapterDir = "";
     else if (!chapterDir.endsWith('/')) chapterDir += "/";
 
-    QStringList patterns;
-    patterns << "<img[^>]+src\\s*=\\s*[\"']([^\"'>]+)[\"']";
-    patterns << "<(?:[A-Za-z0-9_-]+:)?image[^>]+xlink:href\\s*=\\s*[\"']([^\"'>]+)[\"']";
-    patterns << "<(?:[A-Za-z0-9_-]+:)?image[^>]+href\\s*=\\s*[\"']([^\"'>]+)[\"']";
-
     QSet<QString> rawUrls;
-    for (int p = 0; p < patterns.size(); ++p) {
-        QRegExp rx(patterns[p], Qt::CaseInsensitive);
-        int pos = 0;
-        while ((pos = rx.indexIn(text, pos)) != -1) {
-            QString src = rx.cap(1).trimmed();
-            if (!src.isEmpty() &&
-                !src.startsWith("http:", Qt::CaseInsensitive) &&
-                !src.startsWith("https:", Qt::CaseInsensitive) &&
-                !src.startsWith("data:", Qt::CaseInsensitive) &&
-                !src.startsWith("file:", Qt::CaseInsensitive)) {
-                rawUrls.insert(src);
+    if (text.contains("<img", Qt::CaseInsensitive) || text.contains("image", Qt::CaseInsensitive)) {
+        QStringList patterns;
+        patterns << "<img[^>]+src\\s*=\\s*[\"']([^\"'>]+)[\"']";
+        patterns << "<(?:[A-Za-z0-9_-]+:)?image[^>]+xlink:href\\s*=\\s*[\"']([^\"'>]+)[\"']";
+        patterns << "<(?:[A-Za-z0-9_-]+:)?image[^>]+href\\s*=\\s*[\"']([^\"'>]+)[\"']";
+
+        for (int p = 0; p < patterns.size(); ++p) {
+            QRegExp rx(patterns[p], Qt::CaseInsensitive);
+            int pos = 0;
+            while ((pos = rx.indexIn(text, pos)) != -1) {
+                QString src = rx.cap(1).trimmed();
+                if (!src.isEmpty() &&
+                    !src.startsWith("http:", Qt::CaseInsensitive) &&
+                    !src.startsWith("https:", Qt::CaseInsensitive) &&
+                    !src.startsWith("data:", Qt::CaseInsensitive) &&
+                    !src.startsWith("file:", Qt::CaseInsensitive)) {
+                    rawUrls.insert(src);
+                }
+                pos += qMax(1, rx.matchedLength());
             }
-            pos += qMax(1, rx.matchedLength());
         }
     }
 
@@ -1381,7 +1565,44 @@ QString EpubParser::getChapterContent(int index, const QString &cacheDir)
         if (!imgBytes.isEmpty()) {
             QString resolvedUri;
             if (imgBytes.size() <= 8 * 1024 * 1024) {
-                resolvedUri = bytesToDataUri(imgBytes, fullEntry);
+                QByteArray uriBytes = imgBytes;
+                QString uriHint = fullEntry;
+                QString imgExt = QFileInfo(fullEntry).suffix().toLower();
+                if (imgBytes.size() > 200 * 1024 &&
+                    (imgExt == "jpg" || imgExt == "jpeg" || imgExt == "png" || imgExt == "bmp")) {
+                    QString targetDir = cacheDir.isEmpty() ? (QDir::tempPath() + "/libris_epub") : (cacheDir + "/epub");
+                    QString bookHash = QCryptographicHash::hash(m_filePath.toUtf8(), QCryptographicHash::Md5).toHex().left(10);
+                    QString entryHash = QCryptographicHash::hash(fullEntry.toUtf8(), QCryptographicHash::Md5).toHex().left(12);
+                    QString scaledPath = targetDir + "/" + bookHash + "_" + entryHash + "_1080.jpg";
+                    QFile cachedFile(scaledPath);
+                    if (cachedFile.exists() && cachedFile.size() > 0 && cachedFile.open(QIODevice::ReadOnly)) {
+                        uriBytes = cachedFile.readAll();
+                        cachedFile.close();
+                        uriHint = QString("scaled.jpg");
+                    } else {
+                        QImage img;
+                        if (img.loadFromData(imgBytes) && !img.isNull()) {
+                            if (img.width() > 1080 || img.height() > 1080) {
+                                img = img.scaled(1080, 1080, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+                            }
+                            QByteArray scaledBytes;
+                            QBuffer buf(&scaledBytes);
+                            if (buf.open(QIODevice::WriteOnly) && img.save(&buf, "JPG", 82) &&
+                                scaledBytes.size() > 0 && scaledBytes.size() < imgBytes.size()) {
+                                uriBytes = scaledBytes;
+                                uriHint = QString("scaled.jpg");
+                                if (QDir().mkpath(targetDir)) {
+                                    QFile outScaled(scaledPath);
+                                    if (outScaled.open(QIODevice::WriteOnly)) {
+                                        outScaled.write(scaledBytes);
+                                        outScaled.close();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                resolvedUri = bytesToDataUri(uriBytes, uriHint);
             }
 
             if (resolvedUri.isEmpty()) {

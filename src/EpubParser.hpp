@@ -7,6 +7,7 @@
 #include <QPair>
 #include <QHash>
 #include <QFile>
+#include <QAtomicInt>
 #include "miniz.h"
 #include "BookChapter.hpp"
 
@@ -25,6 +26,7 @@ public:
 
     bool open(const QString &filePath, bool metadataOnly = false);
     void close();
+    void clearChapterCache();
     bool isOpen() const { return m_zipOpen; }
 
     QString title() const { return m_title; }
@@ -48,7 +50,8 @@ public:
     // Extract real human-readable chapter title from chapter content (or anchor point)
     QString extractChapterTitle(int chapterIndex, const QString &anchor = QString());
     bool hasUnresolvedTitles() const { return !m_fallbackTitlesResolved; }
-    void resolveFallbackChapterTitles();
+    void resolveFallbackChapterTitles(const QAtomicInt *cancelFlag = 0);
+    void applyResolvedTitles(const QStringList &chapterTitles, const QStringList &tocTitles);
 
     // Extract cover image to a cache folder for display in QML
     QString extractCover(const QString &cacheDir);

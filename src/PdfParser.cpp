@@ -144,7 +144,7 @@ public:
     }
 
     static inline int fastWidthFor(int fullWidth) {
-        return qBound(480, fullWidth / 2, 720);
+        return qBound(400, fullWidth / 3, 540);
     }
 
     void setDocument(NSRAbstractDocument *doc, int gen, int pageWidth, bool inverted, bool autoCrop,
@@ -252,6 +252,14 @@ public:
         }
     }
 
+    void markPageFullRes(int pageNumber, int gen) {
+        if (pageNumber < 1) return;
+        QMutexLocker lock(&m_mutex);
+        if (gen != m_generation || m_stop) return;
+        m_fastQueue.removeAll(pageNumber);
+        m_hiresQueue.removeAll(pageNumber);
+    }
+
     bool stopWorker() {
         {
             QMutexLocker lock(&m_mutex);
@@ -324,20 +332,27 @@ protected:
                     continue;
                 }
                 bool progressive = (isPdfPath && m_pageWidth > 960);
-                QList<int> &activeQ = !m_fastQueue.isEmpty() ? m_fastQueue : m_hiresQueue;
-                bool poppedFast = !m_fastQueue.isEmpty();
-                int bestIdx = 0;
-                int bestDist = qAbs(activeQ.at(0) - m_focusPage);
-                for (int i = 1; i < activeQ.size(); ++i) {
-                    int cand = activeQ.at(i);
-                    int d = qAbs(cand - m_focusPage);
-                    int bestPg = activeQ.at(bestIdx);
-                    if (d < bestDist || (d == bestDist && (cand >= m_focusPage) && (bestPg < m_focusPage))) {
-                        bestIdx = i;
-                        bestDist = d;
+                bool poppedFast = true;
+                int picked = 0;
+                if (progressive) {
+                    picked = takeClosestPage(m_fastQueue, m_focusPage, 1);
+                    if (picked > 0) {
+                        poppedFast = true;
+                    } else if (m_hiresQueue.removeOne(m_focusPage)) {
+                        picked = m_focusPage;
+                        poppedFast = false;
                     }
                 }
-                pageNumber = activeQ.takeAt(bestIdx);
+                if (picked <= 0) {
+                    if (!m_fastQueue.isEmpty()) {
+                        picked = takeClosestPage(m_fastQueue, m_focusPage);
+                        poppedFast = true;
+                    } else {
+                        picked = takeClosestPage(m_hiresQueue, m_focusPage);
+                        poppedFast = false;
+                    }
+                }
+                pageNumber = picked;
                 gen = m_generation;
                 pageWidth = m_pageWidth;
                 if (progressive && poppedFast) {
@@ -435,12 +450,10 @@ protected:
                      << "w=" << targetWidth << "inv=" << inverted;
 
             bool validGen = false;
-            bool queueIdle = false;
             PdfParser *targetParser = NULL;
             {
                 QMutexLocker lock(&m_mutex);
                 validGen = (!m_stop && !m_hasPendingDoc && !m_hasPendingMeta && gen == m_generation);
-                queueIdle = m_fastQueue.isEmpty() && m_hiresQueue.isEmpty();
                 targetParser = m_parser;
                 m_activePage = 0;
                 m_activeWidth = 0;
@@ -449,7 +462,7 @@ protected:
                 targetParser->storeStreamPage(gen, pageNumber, img, extractedText);
                 QMetaObject::invokeMethod(targetParser, "onStreamPageReady", Qt::QueuedConnection,
                                           Q_ARG(int, gen), Q_ARG(int, pageNumber));
-                if (queueIdle && isHiResPass) {
+                if (isHiResPass) {
                     QByteArray jpg = librisImageDataToJpeg(img, 84);
                     if (!jpg.isEmpty()) {
                         targetParser->storeCompressedPage(gen, pageNumber, jpg);
@@ -464,6 +477,21 @@ protected:
     }
 
 private:
+    static int takeClosestPage(QList<int> &queue, int focusPage, int maxDist = -1) {
+        int bestIdx = -1;
+        int bestDist = 0;
+        for (int i = 0; i < queue.size(); ++i) {
+            int cand = queue.at(i);
+            int d = qAbs(cand - focusPage);
+            if (maxDist >= 0 && d > maxDist) continue;
+            if (bestIdx < 0 || d < bestDist || (d == bestDist && (cand >= focusPage) && (queue.at(bestIdx) < focusPage))) {
+                bestIdx = i;
+                bestDist = d;
+            }
+        }
+        return (bestIdx >= 0) ? queue.takeAt(bestIdx) : 0;
+    }
+
     PdfParser *m_parser;
     QMutex m_mutex;
     QWaitCondition m_cond;
@@ -1135,6 +1163,9 @@ void PdfParser::onCorePageRendered(int number)
         qDebug() << "[PdfParser::onCorePageRendered] pg=" << number << "size=" << imgData.width() << "x" << imgData.height();
         if (imgData.width() > 0 && imgData.height() > 0) {
             storeStreamPage(gen, number, imgData, txt);
+            if (imgData.width() >= d->screenWidth && d->streamWorker) {
+                d->streamWorker->markPageFullRes(number, gen);
+            }
             emit streamPageRendered(number);
         }
     }

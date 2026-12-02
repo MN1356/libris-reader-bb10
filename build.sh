@@ -64,6 +64,10 @@ else
     python3 "$SCRIPT_DIR/scripts/update_build_metadata.py" --project-dir "$SCRIPT_DIR"
 fi
 
+if [[ -f "$SCRIPT_DIR/scripts/verify_repo.py" ]]; then
+    python3 "$SCRIPT_DIR/scripts/verify_repo.py"
+fi
+
 echo "=== Building Libris for $TARGET ($ARCH, $BUILD_MODE) using $CONTAINER_CLI ==="
 
 USERNS_FLAGS=()

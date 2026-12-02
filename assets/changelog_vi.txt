@@ -1,3 +1,8 @@
+Phiên bản 2.3.4 (Build 343) - 2026-12-03:
+- Nâng cấp Zoom & Cuộn PDF siêu mượt (60 fps): zoom GPU giữ nguyên trạng thái khi nhả tay (không nháy/khựng), vuốt 2D mượt khi đang zoom, bỏ chạm vùng/rìa lật trang ngoài ý muốn, cân tỷ lệ trang ngay khi render xong trang đầu để chống nhảy layout, tối ưu cuộn bàn phím cảm ứng BlackBerry Passport và ưu tiên render Hi-Res cho trang đang xem cùng cache nén 48 trang.
+- Tăng tốc mở EPUB đáng kể: giải mã TOC trên luồng nền kèm cache ổ đĩa bền vững, zero-copy HTML chương, cache nén ảnh bitmap theo kích thước màn hình, dựng sẵn `ReaderPage`/`WebView` và vá lỗi codec UTF-8 Qt 4.8 (`QLatin1Char`).
+- Sửa các lỗi RAM, hiệu năng & bảo mật quan trọng: giải phóng 143 MB RAM MuPDF ngay khi đóng PDF (`m_pdfParser->close()`), bỏ quét OCR đồng bộ 18 trang trên UI thread lúc mở PDF scan, vá lỗi OOM/tràn số HTTP chunked ở `TlsHttpClient`, thêm giới hạn upload 512 MB & timeout 90 giây cho `WiFiDropServer`, sửa tọa độ bubble chọn chữ PDF khi zoom GPU, dùng `JSON.stringify` cho `highlightId`, tách dữ liệu Highlights/Bookmarks/Backup sang `BookManagerData.cpp` và tích hợp `scripts/verify_repo.py` kiểm tra tự động trước khi build.
+
 Phiên bản 2.3.3 (Build 314) - 2026-12-01:
 - Tích hợp đọc ngoại tuyến eSpeak-NG với lựa chọn giọng vùng Việt/Anh (Accent), tổng hợp âm thanh trên luồng nền, cache luật phát âm trong RAM và gọn hóa TTS Quick HUD (Prev/Play-Pause/Next cạnh câu đang đọc kèm nút mở nhanh Cài đặt TTS).
 - Thêm chế độ chọn nhiều sách (Multiple Select) trên Tủ sách với thao tác hàng loạt (gán kệ, yêu thích, danh sách đọc, hoàn thành, ẩn, xóa) và đặt vùng chạm mặc định là Chế độ 1.

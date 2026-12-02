@@ -271,6 +271,9 @@ Sheet {
 
     function onTocUpdated() {
         tocSheet._tocDirty = true;
+        if (!tocSheet.opened) {
+            return;
+        }
         tocSheet.populateToc(false);
     }
 

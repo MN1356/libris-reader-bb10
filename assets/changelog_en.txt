@@ -1,3 +1,8 @@
+Version 2.3.4 (Build 343) - 2026-12-03:
+- Persistent 60-fps GPU PDF Zoom & Smooth Passport Touch-Keyboard Scroll: GPU transform pinch-to-zoom and 2D pan stay active cleanly on release with zero flash/hitch, removed accidental tap-zone/selection-edge PDF page flips, calibrated PDF aspect ratio on first render to stop layout jumps, coalesced BlackBerry Passport capacitive keyboard scrolling, and prioritized hi-res focus-page rendering with a 48-page compressed cache.
+- Faster EPUB Loading & Navigation: off-UI-thread TOC resolution with persistent disk cache, zero-copy chapter content passing, disk-cached raster image downscaling, pre-warmed `ReaderPage`/`WebView`, and `QLatin1Char` fix for Qt 4.8 UTF-8 decoding.
+- Stability, Memory & Security Fixes: eliminated 143 MB heap retention on closing PDFs (`m_pdfParser->close()`), removed synchronous 18-page UI-thread OCR scanning after opening scanned PDFs, fixed `TlsHttpClient` HTTP chunked-transfer OOM/integer overflow, added 512 MB upload cap & 90s idle timeout in `WiFiDropServer`, fixed GPU-zoom PDF selection bubble coordinates, escaped `highlightId` with `JSON.stringify`, extracted Highlights/Bookmarks/Backup into `BookManagerData.cpp`, and wired `scripts/verify_repo.py` into `build.sh`.
+
 Version 2.3.3 (Build 314) - 2026-12-01:
 - Added offline eSpeak-NG TTS with Vietnamese/English regional accents, off-UI-thread synthesis, RAM-cached pronunciation rules, and a streamlined TTS Quick HUD (Prev/Play-Pause/Next beside preview text + quick Settings shortcut).
 - Added Bookshelf Multi-Select mode with batch actions (Assign Shelf, Favorite, Reading List, Completed, Remove, Delete) and set Tap Zones default to Mode 1.
