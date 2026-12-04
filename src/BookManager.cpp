@@ -646,7 +646,7 @@ QString BookManager::buildNumber() const
 
 QString BookManager::changelogText() const
 {
-    QString fileName = (m_language == "en") ? "changelog_en.txt" : "changelog_vi.txt";
+    QString fileName = (m_language != "vi") ? "changelog_en.txt" : "changelog_vi.txt";
     QStringList candidates;
     candidates << ("app/native/assets/" + fileName)
                << (QCoreApplication::applicationDirPath() + "/../app/native/assets/" + fileName)
@@ -664,7 +664,7 @@ QString BookManager::changelogText() const
         }
     }
 
-    return (m_language == "en")
+    return (m_language != "vi")
            ? QString("Version %1 (Build %2)").arg(appVersion(), buildNumber())
            : QString("Phiên bản %1 (Build %2)").arg(appVersion(), buildNumber());
 }
@@ -812,7 +812,7 @@ QString BookManager::language() const
 
 void BookManager::setLanguage(const QString &lang)
 {
-    if ((lang == "vi" || lang == "en") && lang != m_language) {
+    if (AppTranslator::isSupportedLanguage(lang) && lang != m_language) {
         m_language = lang;
         if (m_translator) {
             QCoreApplication::removeTranslator(m_translator);
@@ -3441,14 +3441,13 @@ QString BookManager::currentContent() const
     html += "</div>";
 
     // Floating selection bubble anchored directly to selected text line
-    bool isVi = (m_language == "vi");
-    QString hlTitle = isVi ? QString::fromUtf8("Đánh dấu") : "Highlight";
-    QString speakTitle = isVi ? QString::fromUtf8("Đọc") : "Speak";
-    QString copyTitle = isVi ? QString::fromUtf8("Sao chép") : "Copy";
-    QString dictTitle = isVi ? QString::fromUtf8("Tra từ điển") : "Dictionary";
-    QString transTitle = isVi ? QString::fromUtf8("Dịch văn bản") : "Translate";
-    QString searchTitle = isVi ? QString::fromUtf8("Tìm kiếm") : "Search";
-    QString closeTitle = isVi ? QString::fromUtf8("Đóng") : "Close";
+    QString hlTitle = tr("Đánh dấu");
+    QString speakTitle = tr("Đọc");
+    QString copyTitle = tr("Sao chép");
+    QString dictTitle = tr("Tra từ điển");
+    QString transTitle = tr("Dịch văn bản");
+    QString searchTitle = tr("Tìm kiếm");
+    QString closeTitle = tr("Đóng");
 
     html += "<div id=\"libris-selection-bubble\"><div class=\"libris-bubble-row\">";
 
@@ -6317,13 +6316,13 @@ void BookManager::applyFilterAndSort()
         if (m_groupBy == "author") {
             QString author = item.value("author").toString().trimmed();
             if (author.isEmpty() || author.toLower() == "unknown author" || author == "tác giả không rõ") {
-                author = (m_language == "en" ? "Unknown Author" : "Tác giả không rõ");
+                author = tr("Tác giả không rõ");
             }
             item["groupHeader"] = author;
         } else if (m_groupBy == "series") {
             QString series = item.value("series").toString().trimmed();
             if (series.isEmpty()) {
-                series = (m_language == "en" ? "Standalone Books" : "Sách đơn (Không thuộc series)");
+                series = tr("Sách đơn (Không thuộc series)");
             }
             item["groupHeader"] = series;
             int idx = item.value("seriesIndex").toInt();
@@ -6931,6 +6930,9 @@ void BookManager::loadSettings()
 void BookManager::loadSettingsFromQSettings(QSettings &settings)
 {
     m_language = settings.value("app/language", "en").toString();
+    if (!AppTranslator::isSupportedLanguage(m_language)) {
+        m_language = "en";
+    }
     m_fontSize = settings.value("reader/fontSize", 18).toInt();
     m_fontFamily = settings.value("reader/fontFamily", "sans").toString();
     m_theme = settings.value("reader/theme", "dark").toString();
@@ -8489,24 +8491,16 @@ void BookManager::setRecentSearchQuery(const QString &query)
 QString BookManager::formatDuration(int seconds) const
 {
     if (seconds <= 0) {
-        return m_language == "vi" ? tr("0 phút") : "0 min";
+        return tr("0 phút");
     }
     if (seconds < 60) {
-        return m_language == "vi" ? tr("Dưới 1 phút") : "< 1 min";
+        return tr("Dưới 1 phút");
     }
     int mins = seconds / 60;
     int hours = mins / 60;
     int remMins = mins % 60;
 
-    if (m_language == "vi") {
-        if (hours > 0) {
-            if (remMins > 0) {
-                return QString("%1 giờ %2 phút").arg(hours).arg(remMins);
-            }
-            return QString("%1 giờ").arg(hours);
-        }
-        return QString("%1 phút").arg(remMins);
-    } else {
+    if (m_language == "en") {
         if (hours > 0) {
             QString hUnit = (hours == 1) ? "hour" : "hours";
             if (remMins > 0) {
@@ -8517,6 +8511,14 @@ QString BookManager::formatDuration(int seconds) const
         }
         QString mUnit = (remMins == 1) ? "minute" : "minutes";
         return QString("%1 %2").arg(remMins).arg(mUnit);
+    } else {
+        if (hours > 0) {
+            if (remMins > 0) {
+                return QString("%1 %2 %3 %4").arg(hours).arg(tr("giờ")).arg(remMins).arg(tr("phút"));
+            }
+            return QString("%1 %2").arg(hours).arg(tr("giờ"));
+        }
+        return QString("%1 %2").arg(remMins).arg(tr("phút"));
     }
 }
 
@@ -8525,20 +8527,19 @@ QString BookManager::formatShortDuration(int seconds) const
     if (seconds <= 0) {
         return "-";
     }
-    const bool vi = (m_language == "vi");
     if (seconds < 60) {
-        return vi ? "<1p" : "<1m";
+        return tr("<1p");
     }
     int mins = seconds / 60;
     if (mins < 60) {
-        return QString("%1%2").arg(mins).arg(vi ? "p" : "m");
+        return tr("%1p").arg(mins);
     }
     int h = mins / 60;
     int m = mins % 60;
     if (m > 0) {
-        return vi ? QString("%1g%2p").arg(h).arg(m) : QString("%1h%2m").arg(h).arg(m);
+        return tr("%1g%2p").arg(h).arg(m);
     }
-    return vi ? QString("%1g").arg(h) : QString("%1h").arg(h);
+    return tr("%1g").arg(h);
 }
 
 QString BookManager::totalReadingTimeStr() const
@@ -8854,8 +8855,6 @@ QVariantMap BookManager::getWeekData(const QString &anchorDateStr)
     int readingDays = 0;
     QVariantList daysList;
 
-    static const char *viDows[] = { "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật" };
-    static const char *viShortDows[] = { "T2", "T3", "T4", "T5", "T6", "T7", "CN" };
     static const char *enDows[] = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" };
     static const char *enShortDows[] = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
 
@@ -8878,8 +8877,8 @@ QVariantMap BookManager::getWeekData(const QString &anchorDateStr)
         dayMap["durationStr"] = formatDuration(secs);
         dayMap["shortDurationStr"] = (secs > 0) ? formatShortDuration(secs) : "";
         dayMap["hasReading"] = (secs > 0);
-        dayMap["shortDow"] = (m_language == "vi") ? viShortDows[i] : enShortDows[i];
-        dayMap["fullDow"] = (m_language == "vi") ? viDows[i] : enDows[i];
+        dayMap["shortDow"] = tr(enShortDows[i]);
+        dayMap["fullDow"] = tr(enDows[i]);
 
         // Books read on this day
         dayMap["books"] = getDayBooks(dStr);
@@ -8903,16 +8902,9 @@ QVariantMap BookManager::getWeekData(const QString &anchorDateStr)
     result["avgDailyTimeStr"] = formatDuration(avgSecs);
     result["shortAvgDailyTimeStr"] = (avgSecs > 0) ? formatShortDuration(avgSecs) : formatDuration(0);
 
-    QString weekTitle;
-    if (m_language == "vi") {
-        weekTitle = QString("Tuần %1/%2 - %3/%4/%5")
-            .arg(monday.day()).arg(monday.month())
-            .arg(sunday.day()).arg(sunday.month()).arg(sunday.year());
-    } else {
-        weekTitle = QString("Week %1/%2 - %3/%4/%5")
-            .arg(monday.day()).arg(monday.month())
-            .arg(sunday.day()).arg(sunday.month()).arg(sunday.year());
-    }
+    QString weekTitle = tr("Week %1/%2 - %3/%4/%5")
+        .arg(monday.day()).arg(monday.month())
+        .arg(sunday.day()).arg(sunday.month()).arg(sunday.year());
     result["weekTitle"] = weekTitle;
 
     return result;
@@ -8990,12 +8982,14 @@ QVariantMap BookManager::getMonthStats(int year, int month)
     QString monthName;
     if (m_language == "vi") {
         monthName = QString("Tháng %1, %2").arg(month).arg(year);
+    } else if (m_language == "zh-CN" || m_language == "zh-TW" || m_language == "ja") {
+        monthName = QString::fromUtf8("%1\xE5\xB9\xB4%2\xE6\x9C\x88").arg(year).arg(month);
     } else {
         static const char *enMonths[] = {
             "January", "February", "March", "April", "May", "June",
             "July", "August", "September", "October", "November", "December"
         };
-        monthName = QString("%1 %2").arg(enMonths[month - 1]).arg(year);
+        monthName = QString("%1 %2").arg(tr(enMonths[month - 1])).arg(year);
     }
     stats["monthName"] = monthName;
 
@@ -9208,14 +9202,14 @@ QVariantMap BookManager::resolveBookMetaForStats(const QString &rawPath, QSettin
         }
         candidateName = candidateName.replace('_', ' ').simplified();
         if (candidateName.isEmpty() || looksLikeGarbledTitle(candidateName)) {
-            title = (m_language == "vi" ? tr("Tài liệu đã đọc") : QString("Document Read"));
+            title = tr("Tài liệu đã đọc");
         } else {
             title = candidateName;
         }
     }
 
     if (author.isEmpty() || looksLikeGarbledTitle(author)) {
-        author = (m_language == "vi" ? "Chưa rõ tác giả" : "Unknown Author");
+        author = tr("Chưa rõ tác giả");
     }
 
     format = sanitizeStatsFormat(format, resolvedPath);
@@ -9397,7 +9391,7 @@ QVariantList BookManager::getDayBooks(const QString &dateStr)
 
         QString pageCountStr;
         if (totalPages > 0) {
-            QString unitStr = isPagedFmt ? (m_language == "vi" ? "trang" : "pg") : (m_language == "vi" ? "chương" : "ch");
+            QString unitStr = isPagedFmt ? tr("trang") : tr("chương");
             if (curPage > 0) {
                 pageCountStr = QString("%1/%2 %3").arg(curPage).arg(totalPages).arg(unitStr);
             } else {
@@ -9556,15 +9550,15 @@ QVariantMap BookManager::getBookDetailedStats(const QString &filePath)
     stats["currentPage"] = currentPage;
     stats["totalPages"] = totalPages;
 
-    QString unitFull = isPagedFmt ? (m_language == "vi" ? "trang" : "pages") : (m_language == "vi" ? "chương" : "ch");
+    QString unitFull = isPagedFmt ? tr("trang") : tr("chương");
     stats["pageStr"] = (totalPages > 0) ? QString("%1 / %2 %3").arg(currentPage).arg(totalPages).arg(unitFull)
-                                        : (progress > 0 ? QString("%1%").arg(progress) : (m_language == "vi" ? "Chưa mở" : "Not opened"));
+                                        : (progress > 0 ? QString("%1%").arg(progress) : tr("Chưa mở"));
     stats["totalSeconds"] = totalSecs;
     stats["totalTimeStr"] = formatDuration(totalSecs);
     stats["shortTotalTimeStr"] = (totalSecs > 0) ? formatShortDuration(totalSecs) : formatDuration(0);
 
     // Reading Speed (distinguish paged PDF/DjVu vs reflowable chapters with sanity thresholds)
-    QString speedStr = m_language == "vi" ? "Đang hiệu chỉnh" : "Calibrating...";
+    QString speedStr = tr("Đang hiệu chỉnh");
     bool validSpeedSample = false;
     if (isPagedFmt) {
         if (currentPage > 0 && totalSecs >= 120) {
@@ -9572,9 +9566,9 @@ QVariantMap BookManager::getBookDetailedStats(const QString &filePath)
             if (secsPerPage >= 5.0) {
                 validSpeedSample = true;
                 if (secsPerPage >= 60.0) {
-                    speedStr = QString("~%1 %2").arg(QString::number(secsPerPage / 60.0, 'f', 1), m_language == "vi" ? "phút/trang" : "min/pg");
+                    speedStr = QString("~%1 %2").arg(QString::number(secsPerPage / 60.0, 'f', 1), tr("phút/trang"));
                 } else {
-                    speedStr = QString("~%1 %2").arg(QString::number((int)secsPerPage), m_language == "vi" ? "giây/trang" : "sec/pg");
+                    speedStr = QString("~%1 %2").arg(QString::number((int)secsPerPage), tr("giây/trang"));
                 }
             }
         }
@@ -9583,7 +9577,7 @@ QVariantMap BookManager::getBookDetailedStats(const QString &filePath)
             double pctPerHour = ((double)progress / (double)totalSecs) * 3600.0;
             if (pctPerHour <= 60.0) {
                 validSpeedSample = true;
-                speedStr = QString("~%1% / %2").arg(QString::number(qMax(1, qRound(pctPerHour)))).arg(m_language == "vi" ? "giờ" : "hr");
+                speedStr = QString("~%1% / %2").arg(QString::number(qMax(1, qRound(pctPerHour)))).arg(tr("giờ"));
             }
         }
     }
@@ -9592,12 +9586,12 @@ QVariantMap BookManager::getBookDetailedStats(const QString &filePath)
     // Remaining time estimation
     QString remainingStr;
     if (progress >= 100) {
-        remainingStr = m_language == "vi" ? "Đã đọc xong" : "Completed";
+        remainingStr = tr("Đã đọc xong");
     } else if (progress > 0 && validSpeedSample) {
         int remSecs = (int)((double)totalSecs * (100.0 - progress) / (double)progress);
         remainingStr = QString("~%1").arg(formatDuration(remSecs));
     } else {
-        remainingStr = m_language == "vi" ? "Đang tính..." : "Estimating...";
+        remainingStr = tr("Đang tính...");
     }
     stats["remainingTimeStr"] = remainingStr;
 
@@ -9682,15 +9676,9 @@ QVariantList BookManager::getRecentDaysTrend(int numDays)
             maxSecs = secs;
         }
 
-        QString dayName;
         int dow = d.dayOfWeek(); // 1 = Mon, 7 = Sun
-        if (m_language == "vi") {
-            static const char* viDays[] = {"", "T2", "T3", "T4", "T5", "T6", "T7", "CN"};
-            dayName = viDays[dow];
-        } else {
-            static const char* enDays[] = {"", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
-            dayName = enDays[dow];
-        }
+        static const char* enDays[] = {"", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
+        QString dayName = tr(enDays[dow]);
 
         QVariantMap dayMap;
         dayMap["dateStr"] = dateStr;

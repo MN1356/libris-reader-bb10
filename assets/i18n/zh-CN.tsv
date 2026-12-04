@@ -1,0 +1,1687 @@
+Bookshelf	书架
+Finished	已读完
+No books in Bookshelf	书架中暂无书籍
+Overview	概览
+Reading Overview	阅读概览
+File Browser	文件浏览
+Currently Reading	正在阅读
+Currently reading	正在阅读
+No books currently being read	当前没有正在阅读的书籍
+Choose a book from 'File Browser' to start reading.	请从“文件浏览”中选择一本书开始阅读。
+Menu	菜单
+MENU	菜单
+TOOLS & UTILITIES	工具与实用功能
+NAVIGATION	导航
+VIEW MODE	视图模式
+UTILITIES	实用工具
+Search Books	搜索书籍
+Search by title or author...	按书名或作者搜索...
+Results	结果
+BlackBerry 10 E-Book Reader	BlackBerry 10 电子书阅读器
+Native e-Book Reader	原生电子书阅读器
+Internal & SD Card	内置存储与 SD 卡
+← Up	← 返回上级
+Back	返回
+items	项
+books	本书
+MicroSD Card	MicroSD 存储卡
+MicroSD Card Storage	MicroSD 存储卡空间
+External memory card	外置存储卡
+Books Folder	书籍文件夹
+Documents	文档
+Downloads	下载
+Internal Storage	内置存储
+Internal Device Storage	设备内置存储
+Device Storage	设备存储
+Go up one level	返回上一级目录
+All shared storage	所有共享存储空间
+Loading and scanning library...	正在加载并扫描书库...
+Opening book...	正在打开书籍...
+Please wait a moment...	请稍候...
+Rendering content...	正在渲染内容...
+Rendering page...	正在渲染页面...
+Settings	设置
+App Settings	应用设置
+About	关于
+Download Offline	离线下载
+Done	完成
+Cancel	取消
+Exit	退出
+Close Libris	关闭 Libris
+Exit application	退出应用
+Exit Application	退出应用
+Exit Libris	退出 Libris
+Do you want to save reading progress and exit the application?	是否保存阅读进度并退出应用？
+Save progress and completely close Libris (prevent background running)	保存进度并彻底关闭 Libris（防止后台运行）
+Save progress and completely close application?	保存进度并彻底关闭应用？
+Close	关闭
+Save	保存
+Tap to dismiss	点击以关闭
+Detailed View	详细列表视图
+Mosaic View	网格封面视图
+View: Detailed List	视图：详细列表
+View: Mosaic Grid	视图：网格封面
+View: Detailed List (tap to toggle)	视图：详细列表（点击切换）
+View: Mosaic Grid (tap to toggle)	视图：网格封面（点击切换）
+Mosaic	网格
+Detailed	详细
+List	列表
+All Books	全部书籍
+New	新书
+Filter & Sort	筛选与排序
+Open file...	打开文件...
+Open file from device...	从设备打开文件...
+Rescan	重新扫描
+Rescan library	重新扫描书库
+No books found	未找到书籍
+Copy e-books into microSD card or internal storage, then tap 'Rescan' or switch to 'File Browser'.	请将电子书复制到 MicroSD 卡或内置存储中，然后点击“重新扫描”或切换到“文件浏览”。
+Copy e-books (.epub, .txt, .fb2, .pdf, .djvu, .cbz, .mobi) to microSD card or documents folder, then tap 'Rescan' or 'Open file...'.	请将电子书（.epub、.txt、.fb2、.pdf、.djvu、.cbz、.mobi）复制到 MicroSD 卡或文档文件夹，然后点击“重新扫描”或“打开文件...”。
+No matching books	未找到匹配的书籍
+No books match the current search keyword or format filter.	没有书籍符合当前的搜索关键词或格式筛选条件。
+Reset filters & search	重置筛选与搜索
+Modified: 	修改时间: 
+Unknown	未知
+TXT Document	TXT 纯文本
+PDF Document	PDF 文档
+DjVu Document	DjVu 文档
+CBZ Comic Book	CBZ 漫画书
+MOBI eBook	MOBI 电子书
+EPUB eBook	EPUB 电子书
+FB2 FictionBook	FB2 电子书
+Filter & Sort Books	筛选与排序书籍
+Bookshelf (Reading & Finished)	书架（在读与已读完）
+Currently Reading only	仅正在阅读
+GROUP BOOKS BY	分组方式
+Group by:	分组：
+No grouping (Default)	不分组（默认）
+By Author	按作者
+By Series	按系列
+ • By Author	 • 按作者
+ • By Series	 • 按系列
+Standalone Books	单行本（非系列）
+Series	系列
+QUICK SEARCH	快速搜索
+Search title or author...	搜索书名或作者...
+Clear search	清除搜索
+SORT BOOKS BY	排序方式
+Criteria	排序标准
+Date modified (Newest first)	修改日期（最新优先）
+Date modified (Oldest first)	修改日期（最早优先）
+Title (A → Z)	书名（A → Z）
+Title (Z → A)	书名（Z → A）
+Author (A → Z)	作者（A → Z）
+File size (Largest first)	文件大小（从大到小）
+FILTER BY FORMAT	按格式筛选
+All	全部
+DISPLAY MODE	显示模式
+Mosaic (Grid)	网格封面
+Detailed List	详细列表
+Filters and sort preferences are automatically saved.	筛选与排序偏好将自动保存。
+READING TIME STATS	阅读时长统计
+Today	今日
+Total Time	总时长
+Today's Reading Time	今日阅读时长
+Total Reading Time	累计阅读时长
+Keep up your daily reading habit	保持每日阅读的好习惯
+READING VOLUME & PROGRESS	阅读量与进度
+In Library	书库藏书
+Reading	在读
+Completed	已读完
+Average Progress	平均进度
+Library Completion Rate	书库完读率
+READING HISTORY	阅读历史
+No reading history yet	暂无阅读历史
+Open a book from 'Bookshelf' to start tracking your reading time and progress!	请从“书架”打开一本书，开始记录您的阅读时长和进度！
+Time read: 	已读时长: 
+Continue	继续阅读
+hours	小时
+minutes	分钟
+seconds	秒
+Less than 1 min	少于 1 分钟
+Book Details	书籍详情
+Details	详细信息
+Genre	类型
+Description	简介
+Show more	展开更多
+Show less	收起
+Not specified	未指定
+No description available for this book.	暂无该书籍的简介。
+File Path	文件路径
+chapters	章
+pages	页
+Reading Progress	阅读进度
+PUBLICATION & FILE INFO	出版与文件信息
+Previous	上一页
+Next	下一页
+Previous Chapter	上一章
+Next Chapter	下一章
+Reader Settings	阅读设置
+Theme	主题配色
+Full screen	全屏
+Exit full screen	退出全屏
+Light	浅色
+Invert Colors	反色（夜间）
+Mode: Paged	模式：翻页
+Mode: Scroll	模式：滚动
+Text Reflow (OCR)	文本重排 (OCR)
+Original PDF View	原版 PDF 视图
+Rotate 90°	旋转 90°
+Zoom in +	放大 +
+Zoom out -	缩小 -
+Font size +	字号 +
+Font size -	字号 -
+Chapter	章节
+Chapter 	章节 
+Page	页码
+Page 	第 
+Cover Page	封面
+Find	查找
+Read aloud	朗读
+Read Aloud (TTS)	语音朗读 (TTS)
+Stop reading	停止朗读
+Stop TTS	停止朗读
+Loading audio...	正在加载音频...
+Speed	语速
+VOICE READER	语音朗读
+Speech speed	朗读语速
+Voice Pitch	音调
+Pitch	音调
+Deep / Low	低沉
+High	高亢
+Very High	极高
+Online TTS Source	在线 TTS 音源
+Google TTS - Natural (Recommended)	Google TTS - 自然语音（推荐）
+Google TTS - Fast (Mobile)	Google TTS - 快速模式（移动版）
+Google APIs TTS	Google APIs TTS
+Test Voice	试听语音
+Clear audio cache	清除音频缓存
+Audio cache cleared.	已清除音频缓存。
+All audio cache cleared.	已清除所有音频缓存。
+READING SETTINGS	阅读设置
+Reading Settings	阅读设置
+Apply	应用
+FOOTER INFORMATION	页脚信息
+Current chapter	当前章节
+Book progress	全书进度
+Battery level	电池电量
+Time	当前时间
+Page turning	翻页方式
+Swipe	滑动翻页
+Scroll	上下滚动
+Swipe or tap screen edges to turn page. Tap center for menu.	滑动或点击屏幕边缘翻页，点击屏幕中央呼出菜单。
+Background color	背景颜色
+Dark	深色
+Sepia	羊皮纸
+Font size:	字号：
+Font size	字号
+Quick Font Size Presets	常用字号预设
+Very Small (14px)	极小 (14px)
+Small (16px)	小号 (16px)
+Normal (18px)	标准 (18px)
+Large (22px)	大号 (22px)
+Very Large (26px)	极大 (26px)
+Very small	极小
+Small	小
+Standard	标准
+Large	大
+Very large	极大
+Line spacing	行距
+Tight	紧凑
+Loose	宽松
+PAGE MARGINS	页边距
+Top:	上：
+Bottom:	下：
+Left:	左：
+Right:	右：
+Reset margins (16px)	重置为默认边距 (16px)
+Reading Font Family	阅读字体
+Default (Slate Pro)	系统默认 (Slate Pro)
+Clean (Sans-Serif)	无衬线体 (Sans-Serif)
+Classic Book (Serif)	经典衬线体 (Serif)
+News & Editorial	新闻与刊物体
+Classic Novel	经典小说体
+Typewriter (Monospace)	打字机等宽体 (Monospace)
+Book Default	书籍原字体
+Original embedded stylesheet	遵循书籍内嵌样式
+Rotate PDF:	旋转 PDF：
+Invert PDF colors:	反色显示 PDF：
+Sample preview: Font size, background color, and page margins when reading.	示例预览：阅读时的字号、背景颜色和页边距效果。
+Sample text: Font size, background color and line spacing in reader.	示例文本：阅读界面中的字号、背景颜色和行距效果。
+BOOKSHELF & LANGUAGE	书架与语言
+THEME	主题
+Bookshelf display style	书架显示样式
+Detailed list	详细列表
+App language	应用语言
+TTS Voice Language	TTS 朗读语言
+Auto Detect (Recommended)	自动检测（推荐）
+Slow 0.8x	慢速 0.8x
+Normal 1.0x	正常 1.0x
+Fast 1.25x	快速 1.25x
+Very fast 1.5x	极快 1.5x
+Rescan storage & SD card	重新扫描内置存储与 SD 卡
+Automatically scans for books on SD card and storage.	自动扫描 SD 卡与内置存储中的电子书。
+Native E-Book Reader for BlackBerry 10.\n• Supported formats: EPUB, TXT, FB2, PDF, DJVU, CBZ, MOBI\n• PDF & DJVU engine: Poppler & Libris Vector Engine C++\n• Optimized for touchscreens and keyboards (Q10, Classic, Passport).	专为 BlackBerry 10 打造的原生电子书阅读器。\n• 支持格式：EPUB、TXT、FB2、PDF、DJVU、CBZ、MOBI\n• PDF 与 DJVU 引擎：Poppler 与 Libris Vector Engine C++\n• 针对触屏及全键盘机型（Q10、Classic、Passport）深度优化。
+Continue Reading ›	继续阅读 ›
+Continue Reading	继续阅读
+Unknown Author	未知作者
+Read 	已读 
+Unread	未读
+Select book to open	选择要打开的书籍
+Date modified: Newest	修改时间：最新
+Date modified: Oldest	修改时间：最早
+Title: A to Z	书名：A 到 Z
+Title: Z to A	书名：Z 到 A
+Author: A to Z	作者：A 到 Z
+File size: Largest	文件大小：最大
+LANGUAGE / NGÔN NGỮ	语言 / LANGUAGE
+THEME & COLORS	主题与配色
+Dark (OLED)	深色 (OLED)
+READING MODE (EPUB, TXT, FB2)	阅读模式（EPUB、TXT、FB2）
+Paged (Horizontal swipe)	分页模式（左右滑动）
+Continuous scroll (Vertical)	连续滚动（上下滑动）
+CONTENT FONT SIZE	正文字号
+A - (Smaller)	A -（缩小）
+A + (Larger)	A +（放大）
+Sample text: This font size and color scheme will be applied while reading.	示例文本：阅读时将应用当前选择的字号与配色方案。
+HOME DISPLAY MODE	主页显示模式
+LIBRARY MANAGEMENT	书库管理
+Deep scans all folders on microSD (Book, Books, Download, Documents, etc.) and internal storage.	深度扫描 MicroSD 卡（Book、Books、Download、Documents 等目录）及内置存储中的所有文件夹。
+ABOUT APPLICATION	关于应用
+Native E-Book Reader for BlackBerry 10.\n• Supported formats: EPUB, TXT, FB2, PDF, DJVU, CBZ, MOBI\n• PDF & DJVU Engine: Poppler & Libris Vector Engine C++\n• Optimized for touchscreens & hardware keyboards (Q10/Classic/Passport).	专为 BlackBerry 10 打造的原生电子书阅读器。\n• 支持格式：EPUB、TXT、FB2、PDF、DJVU、CBZ、MOBI\n• PDF 与 DJVU 引擎：Poppler 与 Libris Vector Engine C++\n• 针对触屏及实体键盘（Q10/Classic/Passport）优化。
+Select Book (EPUB, TXT, FB2, PDF, DJVU, CBZ, MOBI)	选择书籍（EPUB、TXT、FB2、PDF、DJVU、CBZ、MOBI）
+Table of Contents	目录
+Filter chapters...	筛选章节...
+Search	搜索
+Search in Book	全书搜索
+Find in Chapter	本章查找
+Enter search keyword...	输入搜索关键词...
+Enter word to find in chapter	输入要在当前章节中查找的词
+Full Book	全书
+In Chapter	当前章节
+Search Results	搜索结果
+Results: 	结果: 
+Found %1 results in chapter	在本章中找到 %1 个结果
+Result %1 in chapter	本章第 %1 个结果
+No search results found.	未找到任何搜索结果。
+No results found in chapter	本章未找到结果
+No results found in chapter.	当前章节未找到匹配结果。
+No results found in book.	全书未找到匹配结果。
+Try searching with a shorter keyword.	请尝试使用更简短的关键词搜索。
+Searching across book...	正在全书搜索...
+▲ Prev	▲ 上一个
+▼ Next	▼ 下一个
+Chapters	章节数
+Pages	页数
+Modified	修改时间
+Reading Time	阅读时长
+Dictionary	词典
+Translate	翻译
+Dictionary & Translate	词典与翻译
+Dictionary & Translation	词典与翻译
+Offline Dict	离线词典
+Online Dict	在线词典
+Translate Tools	翻译工具
+Enter word to lookup...	输入要查询的单词...
+Enter text to translate...	输入要翻译的文本...
+Lookup	查词
+Online Lookup	在线查词
+Translate Now	立即翻译
+Copy	复制
+Speak (TTS)	朗读 (TTS)
+Copied to clipboard	已复制到剪贴板
+Looking up online...	正在在线查询...
+Looking up online dictionary...	正在查询在线词典...
+Translating text...	正在翻译文本...
+Original Text	原文
+Source text:	原文：
+Translation	译文
+Translation:	译文：
+From:	源语言：
+Translate to:	翻译为：
+To:	目标语言：
+Auto Detect	自动检测
+Suggestions: 	相近词建议: 
+No online dictionary definitions found.	未找到在线词典释义。
+Top translation engines:	常用翻译引擎：
+Text Reflow Mode	文本重排模式
+Original Page Mode	原版页面模式
+No OCR text layer found	未找到 OCR 文本层
+This PDF page contains scanned images with no OCR text layer.	此 PDF 页面为扫描图像，不包含可识别的 OCR 文本层。
+Tap Reflow on the toolbar to return to original page view.	点击工具栏上的“重排”按钮即可返回原版页面视图。
+Reading 	正在阅读 
+Open in Browser	在浏览器中打开
+Google Translate	Google 翻译
+Bing Translator	Bing 翻译
+DeepL Translator	DeepL 翻译
+Cambridge Dictionary	剑桥词典
+Soha Dictionary	Soha 词典
+English	英语
+Vietnamese	越南语
+French	法语
+German	德语
+Russian	俄语
+Chinese (Simplified)	简体中文
+Chinese (Traditional)	繁体中文
+Japanese	日语
+Korean	韩语
+Spanish	西班牙语
+Portuguese	葡萄牙语
+Italian	意大利语
+Thai	泰语
+Indonesian	印度尼西亚语
+Arabic	阿拉伯语
+Import books...	导入书籍...
+Read %1%	已读 %1%
+Native e-Book reader for BlackBerry 10.\n• Version: 2.0.0\n• Formats: EPUB, TXT, FB2, PDF, DJVU, CBZ, MOBI\n• Built with BlackBerry Cascades Qt C++.	BlackBerry 10 原生电子书阅读器。\n• 版本：2.0.0\n• 支持格式：EPUB、TXT、FB2、PDF、DJVU、CBZ、MOBI\n• 基于 BlackBerry Cascades Qt C++ 构建。
+Recent	最近阅读
+Contents	目录
+Open	打开
+Open File	打开文件
+Open Bookshelf	打开书架
+Go to Parent Folder	返回上级目录
+Refresh	刷新
+Recent Books	最近阅读
+RECENTLY READ BOOKS	最近阅读的书籍
+No recently opened books	暂无最近打开的书籍
+Untitled	无标题
+Open a book from 'Bookshelf' or tap 'Open File' to start reading!	请从“书架”打开一本书，或点击“打开文件”开始阅读！
+No table of contents available	暂无可用目录
+Open a book from 'Bookshelf' or 'Recent' to view chapters and navigate quickly.	从“书架”或“最近阅读”打开一本书，即可查看章节目录并快速跳转。
+Go to Bookshelf	前往书架
+Filter by chapter title...	按章节标题筛选...
+Folder is empty or contains no compatible books	文件夹为空或不包含支持的书籍格式
+Total time	总时长
+READING TIME STATISTICS	阅读时长统计
+READING TIME	阅读时长
+In library	书库内
+Average progress	平均进度
+Maintain a daily reading habit to expand your knowledge!	坚持每天阅读，不断拓展你的知识面！
+View full library ›	查看完整书库 ›
+OVERVIEW	概览
+BOOKSHELF PROGRESS	书架进度
+Start Reading	开始阅读
+Open a book from memory card or browse bookshelf to start tracking your reading progress.	从存储卡打开书籍或浏览书架，即可开始记录您的阅读进度。
+Total accumulated	累计总计
+Average completion progress	平均阅读完成度
+View all in Recent	在“最近阅读”中查看全部
+Display & Appearance	显示与外观
+Font, font size, line spacing, reading theme	字体、字号、行距、阅读主题
+Reading & Scrolling	阅读与滚动
+Reading & Navigation	阅读与导航
+Page turning, scroll mode, Q20 trackpad, Passport touch	翻页方式、滚动模式、Q20 触控板、Passport 键盘触控
+Footer Information	页脚信息
+Chapter title, progress %, battery and real-time clock	章节名、进度百分比、电量和实时时钟
+Text-To-Speech (TTS)	语音朗读 (TTS)
+Voice Reader (TTS)	语音朗读 (TTS)
+Voice language, playback speed and audio cache	朗读语言、语速和音频缓存
+Bookshelf & Management	书架与管理
+Mosaic/List view, grouping, book folder scanning	网格/列表视图、分组方式、书籍文件夹扫描
+About Application	关于应用
+Libris v2.0, technology and device support	Libris v2.0、核心技术与设备支持
+THEME & APPEARANCE	主题与外观
+FONT SIZE & SPACING	字号与行距
+Line Spacing	行距
+Normal	适中
+Wide	宽松
+TEXT PREVIEW	文本预览
+Sample text: Font size, background color and margins applied while reading.	示例文本：阅读时将应用此字号、背景色和页边距。
+READING MODE	阅读模式
+Page turn method	翻页方式
+FOOTER DISPLAY ITEMS	页脚显示项目
+Current chapter title	当前章节标题
+Show reading chapter title in the footer	在页脚显示当前正在阅读的章节标题
+Overall book progress	全书阅读进度
+Reading progress (% and page)	阅读进度（百分比与页码）
+Show current page and percentage (%) completed	显示当前页码及已完成百分比 (%)
+Device battery level	设备电池电量
+Monitor phone battery percentage while reading	在阅读时随时查看手机剩余电量百分比
+Real-time clock	实时时钟
+Clock	时钟
+Show current hour:minute without pulling down notification shade	无需下拉通知栏即可显示当前时间（时:分）
+QUICK ACTIONS	快捷操作
+Enable All	全部开启
+Disable All	全部关闭
+Tip: The footer is discreetly integrated at the bottom of the screen with subtle text colors matching light, sepia and dark modes.	提示：页脚会以柔和的低对比度文字低调地显示在屏幕底部，完美适配浅色、羊皮纸和深色模式。
+VOICE CONFIGURATION	语音配置
+Voice Speed	朗读语速
+AUDIO CACHE	音频缓存
+Clear cached temporary audio files to free up device storage.	清除已缓存的临时语音文件以释放设备存储空间。
+SMART READING FEATURES	智能朗读特性
+• Intelligent sentence boundary detection matching natural cadence.\n• Continuous playback across chapter transitions.\n• Integrated floating audio controls inside reader canvas.	• 符合自然语调的智能断句检测。\n• 跨章节连续自动播放不中断。\n• 阅读界面内置悬浮语音控制条。
+BOOKSHELF VIEW	书架视图
+RESCAN BOOKS	重新扫描书籍
+Rescan all storage and MicroSD card	重新扫描所有内置存储和 MicroSD 卡
+Help	帮助
+Changelog	更新日志
+Version 2.0.0 (Build 66) • BlackBerry 10	版本 2.0.0 (Build 66) • BlackBerry 10
+Native C++ & Cascades e-Book Reader handcrafted for BlackBerry 10.	专为 BlackBerry 10 匠心打造的原生 C++ 与 Cascades 电子书阅读器。
+Libris delivers a native, fluid, and optimized e-reading experience for BlackBerry 10. Features a slide-out Navigation Drawer, comprehensive e-book format support, instant offline dictionary definitions, and Text-To-Speech (TTS) voice reading.	Libris 为 BlackBerry 10 带来原生、流畅且高度优化的阅读体验。配备侧滑导航抽屉，全面支持主流电子书格式、即时离线词典查词以及语音朗读 (TTS) 功能。
+CORE ENGINES & TECHNOLOGY	核心引擎与技术
+• PDF & DJVU Engine: Libris Vector Engine combining Poppler C++ and DjVuLibre for crisp, fast rendering.\n• EPUB & FB2 Parser: Lightweight pugixml DOM parser C++ and high-speed miniz decompression.\n• Vietnamese Charsets: Automatic encoding detection (UTF-8, UTF-16, TCVN3, Windows-1258, VNI) for TXT files.\n• Voice Engine (TTS): Native integration with BlackBerry Multimedia Services speech synthesis.\n• Offline Dictionary: Embedded SQLite database for instant word definition lookups without internet.	• PDF 与 DJVU 引擎：结合 Poppler C++ 与 DjVuLibre 的 Libris 矢量引擎，渲染清晰锐利、响应迅速。\n• EPUB 与 FB2 解析器：轻量级 pugixml DOM C++ 解析器与高速 miniz 解压库。\n• 越南语编码支持：自动检测 TXT 文件编码（UTF-8、UTF-16、TCVN3、Windows-1258、VNI）。\n• 语音引擎 (TTS)：原生集成 BlackBerry 多媒体服务语音合成。\n• 离线词典：内置 SQLite 数据库，无需联网即可即时查词。
+SUPPORTED DOCUMENT FORMATS	支持的文档格式
+• EPUB (.epub): EPUB 2.0 & 3.0 standards with embedded fonts, images, and NCX TOC.\n• MOBI (.mobi, .prc): Mobipocket / Kindle eBook format with embedded images & TOC.\n• CBZ (.cbz): Comic book archive with smooth page flipping and ComicInfo parsing.\n• PDF (.pdf): Native vector graphic rendering and Text Reflow OCR mode.\n• DJVU (.djvu, .djv): High-compression scanned books and documents.\n• FB2 (.fb2): FictionBook format with full footnote annotations.\n• TXT (.txt): Plain text with automatic Vietnamese charset decoding.	• EPUB (.epub)：支持 EPUB 2.0 与 3.0 标准，完整支持内嵌字体、图片及 NCX 目录。\n• MOBI (.mobi, .prc)：Mobipocket / Kindle 电子书格式，支持内嵌图片与目录。\n• CBZ (.cbz)：漫画压缩包格式，支持流畅翻页与 ComicInfo 元数据解析。\n• PDF (.pdf)：原生矢量图形渲染及文本重排 OCR 模式。\n• DJVU (.djvu, .djv)：高压缩比扫描书籍与文档。\n• FB2 (.fb2)：FictionBook 格式，完整支持脚注注释。\n• TXT (.txt)：纯文本格式，支持自动编码识别。
+COPYRIGHT & LICENSE	版权与许可协议
+• Author: NhatLee (Libris Developer Team)\n• PDF & DjVu Vector Engine: Libris Engine\n• License: Open-source software under GNU General Public License v2 (GPLv2)\n• Environment: BlackBerry 10 Native SDK 10.3.1, QNX Momentics IDE.	• 作者：NhatLee (Libris Developer Team)\n• PDF 与 DjVu 矢量引擎：Libris Engine\n• 许可协议：基于 GNU General Public License v2 (GPLv2) 的开源软件\n• 开发环境：BlackBerry 10 Native SDK 10.3.1, QNX Momentics IDE.
+NATIVE BB10 GESTURES	原生 BB10 手势操作
+• Left Bezel Swipe: Slide out native Navigation Drawer (Reading, Recent, Contents, Bookshelf, File Browser). You can also tap the Menu icon on the bottom action bar.\n• Top Bezel Swipe: Pull down standard BlackBerry 10 application menu for quick access to Settings and About.\n• Tap Center Canvas: Toggle full-screen reading mode (hide or show top title bar and bottom toolbar).\n• Swipe Right Edge: Open Action Overflow sheet.	• 从左边框滑入：呼出原生侧滑导航抽屉（正在阅读、最近阅读、目录、书架、文件浏览），也可点击底部操作栏的菜单图标。\n• 从顶部边框下滑：拉出标准 BlackBerry 10 应用菜单，快速进入“设置”与“关于”。\n• 点击阅读区中央：切换全屏阅读模式（隐藏或显示顶部标题栏与底部工具栏）。\n• 从右边缘滑入：打开扩展操作面板。
+HARDWARE KEYBOARD SHORTCUTS	实体键盘快捷键（PASSPORT、CLASSIC、Q10）
+• Space: Turn to next page / Pause or Resume Voice (TTS).\n• N: Turn to next page.\n• P / U: Turn to previous page.\n• J / K: Scroll down / up by line (Scroll mode).\n• Z / W: Zoom In / Out font size.\n• G / M: Open Table of Contents (Go to / Menu).\n• T / B: Jump to Top / Bottom of book.\n• R: Rotate PDF page 90°.\n• V: Invert Day / Night reading colors.\n• F: Search keywords in book / Toggle Fullscreen.\n• A / X: Toggle Text-To-Speech voice reading.\n• D / L: Offline dictionary definition & translation lookup.\n• H: Bookmark current page.\n• O: Open new book file from storage or SD card.\n• S: Open Display & Font Settings.\n• I: View Book Information.	• 空格键：翻到下一页 / 暂停或继续语音朗读 (TTS)。\n• N：翻到下一页。\n• P / U：返回上一页。\n• J / K：逐行向下 / 向上滚动（滚动模式）。\n• Z / W：放大 / 缩小字号。\n• G / M：打开目录（跳转 / 菜单）。\n• T / B：跳转到全书顶部 / 底部。\n• R：将 PDF 页面旋转 90°。\n• V：切换日间 / 夜间反色。\n• F：书内关键词搜索 / 切换全屏。\n• A / X：开启 / 关闭语音朗读 (TTS)。\n• D / L：离线词典查词与翻译。\n• H：为当前页添加书签。\n• O：从内置存储或 SD 卡打开新书籍。\n• S：打开显示与字体设置。\n• I：查看书籍详细信息。
+SPECIAL DEVICE HARDWARE	特殊设备硬件支持
+• BlackBerry Passport: Touch-enabled physical keyboard allows swiping directly across key rows to turn pages or scroll smoothly without obstructing the screen.\n• BlackBerry Classic (Q20): Optical Trackpad navigation provides precision line scrolling and physical navigation button support.	• BlackBerry Passport：支持电容式触控实体键盘，直接在键盘表面滑动即可翻页或平滑滚动，不遮挡屏幕内容。\n• BlackBerry Classic (Q20)：支持光学触控板 (Trackpad) 精准逐行滚动与实体导航按键操作。
+CHANGELOG BY BUILD	各版本更新记录
+• Build 65 - 66 (Latest):\n  - Monochrome Library Icon: Converted Library tab icon to clean black-and-white, matching the native BlackBerry 10 design.\n  - Complete Bilingual Sync: 100% unified English and Vietnamese for About, Help, Settings, and Action menus.\n  - Minimalist Reading Card: Removed distracting borders and redundant badges for a clean reading card.\n  - Polished Voice Reading (TTS): Refined text-to-speech reading on book pages, with Spacebar pause/play and auto-page turning.\n  - Streamlined UI Descriptions: Condensed menu labels and settings descriptions for quick glancing on compact BB10 screens.\n\n• Build 50 - 64:\n  - Persistent Data Storage: Automatically saves and restores reading history and progress in shared documents across reinstalls.\n  - Offline SQLite Dictionary: Instant word definition and translation popup when selecting text, no internet required.\n  - Reading Statistics Sheet: Detailed tracking of reading sessions, reading speed, and completion estimates.\n  - Comprehensive Keyboard Shortcuts: Full physical keyboard navigation for BlackBerry Passport, Classic Q20, and Q10.\n\n• Build 30 - 49 (Version 2.0.0):\n  - 5-Tab Navigation Drawer: Native slide-out menu with Reading, Recent, Contents, Bookshelf, and File Browser.\n  - Optimized Libris Engine: High-performance rendering for PDF and DJVU with intelligent memory page caching.\n  - Automatic Vietnamese Charset Detection: Seamlessly reads TXT files in UTF-8, UTF-16, TCVN3, Windows-1258, and VNI.\n  - Full Info Screen: Standard BB10 page layout featuring About, Keyboard Guides, and Version Changelog.\n\n• Version 1.0.0 (Initial Release):\n  - Native BlackBerry Cascades C++ / Qt 4.8 e-book reader launch.\n  - EPUB 2/3 parser with cover image extraction and NCX TOC navigation.\n  - Active Frame cover displaying reading progress on the homescreen.	• Build 65 - 66（最新）：\n  - 单色书库图标：将书库标签图标统一为简洁黑白色调，贴合 BlackBerry 10 原生设计规范。\n  - 完整双语同步：全面统一“关于”、“帮助”、“设置”及操作菜单的双语文本。\n  - 极简阅读卡片：移除多余边框与徽章，呈现清爽的在读卡片视图。\n  - 完善语音朗读 (TTS)：优化书页朗读体验，支持空格键暂停/播放与自动翻页。\n  - 精简界面描述：压缩菜单标签与设置说明，便于在紧凑型 BB10 屏幕上快速浏览。\n\n• Build 50 - 64：\n  - 持久化数据存储：自动将阅读历史与进度保存至共享文档目录，重装应用后可自动恢复。\n  - 离线 SQLite 词典：选中单词即刻弹出释义与翻译，无需联网。\n  - 阅读统计面板：详细记录阅读时长、阅读速度及预计剩余时间。\n  - 全面快捷键支持：为 BlackBerry Passport、Classic Q20 及 Q10 提供完整实体键盘操作。\n\n• Build 30 - 49（版本 2.0.0）：\n  - 5 标签导航抽屉：原生侧滑菜单，包含正在阅读、最近阅读、目录、书架与文件浏览。\n  - 优化 Libris 引擎：高性能 PDF 与 DJVU 渲染，搭配智能内存页面缓存。\n  - 自动识别越南语编码：流畅读取 UTF-8、UTF-16、TCVN3、Windows-1258 和 VNI 编码的 TXT 文件。\n  - 完整信息页面：标准 BB10 页面布局，涵盖关于、键盘指南与更新日志。\n\n• 版本 1.0.0（初始发布）：\n  - 推出基于 BlackBerry Cascades C++ / Qt 4.8 的原生电子书阅读器。\n  - 支持 EPUB 2/3 解析、封面提取及 NCX 目录导航。\n  - 支持主屏幕活动帧 (Active Frame) 实时显示阅读进度。
+Go to (Contents)	跳转（目录）
+Add Bookmark	添加书签
+Remove Bookmark	移除书签
+Text Reflow	文本重排
+Invert Colors (Night / Day)	反色（夜间 / 日间）
+Stop Voice	停止朗读
+PDF OPTIONS	PDF 选项
+Back to Bookshelf	返回书架
+Book Information	书籍信息
+CONTENTS & NAVIGATION	目录与导航
+Read this book	阅读此书
+COLLECTION & STATUS	收藏与阅读状态
+Show:	显示：
+Currently reading only	仅正在阅读
+All books on device	设备上的全部书籍
+★ Favorites	★ 收藏夹
+📚 Reading List	📚 待读清单
+✓ Finished	✓ 已读完
+○ Unread	○ 未读
+Format:	格式：
+Filter and sort preferences are saved automatically.	筛选与排序偏好将自动保存。
+Remove from Favorites	取消收藏
+Add to Favorites	添加到收藏
+Favorite	收藏
+Remove from Reading List	移出待读清单
+Add to Reading List	加入待读清单
+Mark as Unread	标记为未读
+Mark as Finished	标记为已读完
+Remove from Library	从书库移除
+Rescan Library	重新扫描书库
+Added to favorites: 	已添加到收藏: 
+Removed from favorites: 	已取消收藏: 
+Added to reading list: 	已加入待读清单: 
+Removed from reading list: 	已移出待读清单: 
+Marked as finished: 	已标记为已读完: 
+Marked as unread: 	已标记为未读: 
+Removed from library: 	已从书库移除: 
+Read: 	已读: 
+BOOK DESCRIPTION	书籍简介
+Read Now	立即阅读
+Open Book File	打开书籍文件
+Cover	封面
+Date Modified	修改日期
+Path	路径
+File path	文件路径
+File Size	文件大小
+Progress	阅读进度
+KEY FEATURES	核心特性
+p. 	页 
+Previous page	上一页
+Next page	下一页
+Very small (14px)	极小 (14px)
+Very large (26px)	极大 (26px)
+Bookmarks & Notes	书签与笔记
+Notes & Bookmarks	笔记与书签
+Bookmarks	书签
+Bookmark Page	添加书签
+Bookmarked: 	已添加书签: 
+Bookmark removed	已移除书签
++ Bookmark Current Page	+ 为当前页添加书签
+Page Bookmarked (Tap to remove)	当前页已加书签（点击移除）
+No bookmarks yet	暂无书签
+No bookmarks or notes yet	暂无书签或笔记
+Bookmark pages or save quotes while reading to revisit them here.	阅读时添加书签或保存摘录，即可在此随时回顾。
+Tap '+ Bookmark Current Page' or press 'H' while reading to save this page.	阅读时点击“+ 为当前页添加书签”或按“H”键即可保存当前页面。
+Go to page	跳转到该页
+Bookmark Note	书签备注
+This bookmark:	当前书签：
+Filter bookmarks or notes...	筛选书签或笔记...
+Highlights	高亮
+Notes	笔记
+Highlight Note	高亮笔记
+HIGHLIGHTS & NOTES	高亮与笔记
+Highlights & Notes	高亮与笔记
+No highlights yet	暂无高亮
+Select text while reading and tap 'Highlight' to save and add notes.	阅读时选中文本并点击“高亮”，即可保存摘录并添加笔记。
+This book	本书
+All books	全部书籍
+Filter quotes or notes...	筛选摘录或笔记...
+Quote:	摘录：
+Your note:	您的笔记：
+Note:	笔记：
+Enter note for this quote...	为这段摘录输入笔记...
+Color:	颜色：
+Yellow	黄色
+Green	绿色
+Blue	蓝色
+Pink	粉色
+Orange	橙色
+Purple	紫色
+Red	红色
+Save Note	保存笔记
+Edit note	编辑笔记
+Add note	添加笔记
+Read quote	朗读摘录
+Delete Highlight	删除高亮
+Delete	删除
+View	查看
+saved quotes	条已保存摘录
+Reading Statistics	阅读统计
+Reading Stats	阅读统计
+Statistics Calendar	统计日历
+View monthly reading calendar, streaks & daily details	查看月度阅读日历、连续打卡天数及每日详情
+MONTHLY READING CALENDAR	月度阅读日历
+MONTHLY TOTAL TIME	本月累计时长
+READING DAYS	阅读天数
+DAILY AVERAGE	日均阅读
+LONGEST STREAK	最长连续天数
+SELECTED DAY DETAILS	选中日期详情
+ALL-TIME READING SUMMARY	累计阅读汇总
+Total cumulative reading time	累计总阅读时长
+Total days with reading	累计阅读天数
+Current reading streak	当前连续阅读天数
+Single day reading record	单日最高阅读记录
+Bookshelf reading summary	书架阅读汇总
+No reading activity on this day.	当天暂无阅读记录。
+No reading time recorded	暂无阅读时长记录
+Total reading time: 	总阅读时长: 
+Less	少
+More	多
+consecutive days	天连续阅读
+days	天
+finished	已读完
+reading	在读
+None	无
+Progress: 	进度: 
+Mon	一
+Tue	二
+Wed	三
+Thu	四
+Fri	五
+Sat	六
+Sun	日
+Date	日期
+Calendar	日历
+By Book	按书籍
+Trends	趋势
+SELECTED BOOK	当前选中书籍
+ALL BOOKS IN STATS	所有已统计书籍
+LAST 7 DAYS TREND	近 7 天阅读趋势
+DOCUMENT FORMAT DISTRIBUTION	文档格式分布
+Continue Reading This Book	继续阅读本书
+TIME READ	已读时长
+ESTIMATED REMAINING	预计剩余
+READING SPEED	阅读速度
+PAGES READ	已读页数
+THIS WEEK TOTAL	本周总计
+RECORD	最高记录
+ALL-TIME OVERVIEW	累计总览
+TOTAL READING TIME	累计阅读时长
+TOTAL READING DAYS	累计阅读天数
+CURRENT STREAK	当前连续
+Longest reading streak record	最长连续阅读记录
+BEST READING DAY	最佳阅读日
+No book reading data yet. Open a book to start tracking statistics!	暂无书籍阅读数据。打开一本书即可开始记录阅读统计！
+DATA STORAGE & BACKUP	数据存储与备份
+Persistent storage directory:	持久化存储目录：
+Backup Now	立即备份
+Restore	恢复
+Data synced to 	数据已同步至 
+Successfully restored all data from external storage.	已成功从外部存储恢复所有数据。
+Data is synchronized with external storage.	数据已与外部存储同步。
+Restored data from JSON file.	已从 JSON 文件恢复数据。
+External storage ready: 	外部存储已就绪: 
+Libris automatically saves your reading history, per-book progress, currently reading book, and highlights into shared external storage. When you reinstall or update the app, your reading data will be 100% preserved.	Libris 会自动将您的阅读历史、单本书籍进度、当前在读书籍和高亮笔记保存至共享外部存储。重装或更新应用时，您的所有阅读数据都将 100% 完整保留。
+Library	书库
+Files	文件
+Book Table of Contents	书籍目录
+RECENT BOOKS	最近阅读
+Please close the book before opening a new one	请先关闭当前书籍，再打开新书
+Failed to initialize reading interface	阅读界面初始化失败
+Failed to initialize reading interface:\n	阅读界面初始化失败：\n
+Cannot open book. File may be corrupted or unsupported.	无法打开该书籍。文件可能已损坏或格式不受支持。
+Open a book from 'Library' or tap 'Open File' to start reading with Libris!	从“书库”打开一本书或点击“打开文件”，开启 Libris 阅读之旅！
+Libris	Libris
+Libris TTS	Libris 语音朗读
+List View	列表视图
+Grid View	网格视图
+Read from Start	从头开始阅读
+No favorite books	暂无收藏书籍
+No favorite books yet	还没有收藏任何书籍
+Tap the bookmark icon in the reader to add books to Favorites.	在阅读界面点击书签图标即可将书籍加入收藏。
+Your bookshelf is empty or you haven't marked any favorite books.\nOpen a file or browse folders to start reading and add favorites!	您的书架为空，或尚未收藏任何书籍。\n请打开文件或浏览文件夹开始阅读并添加收藏！
+Text Mode (Reflow OCR)	文本模式（OCR 重排）
+Bookmark Book	收藏书籍
+To Bookshelf	返回书架
+Book info	书籍信息
+Themes, fonts & page margins	主题、字体与页边距
+Reading progress, battery & clock	阅读进度、电量与时钟
+Voices, languages & offline playback	语音、语言与离线播放
+Bookshelf layout & rescan data	书架布局与重新扫描
+Version 2.0 & help guide	版本 2.0 与帮助指南
+Font Family	字体
+Sample text: Preview font size, theme color, and page margins.	示例文本：预览字号、主题配色与页边距效果。
+Rotate PDF page:	旋转 PDF 页面：
+PDF DOCUMENT OPTIONS	PDF 文档选项
+Paged	分页
+ITEMS SHOWN AT PAGE BOTTOM	页面底部显示项
+Time clock	时间时钟
+Bookshelf view style	书架视图样式
+Mosaic Grid	网格封面
+RESCAN BOOK DATA	重新扫描书籍数据
+Rescan all storage and memory card	重新扫描所有内置存储和存储卡
+Libris automatically saves your entire reading history, per-book progress, current reading book, and highlights to shared external storage. When you reinstall or update the app, all reading data is 100% preserved.	Libris 会自动将您的全部阅读历史、单本书籍进度、当前在读书籍及高亮笔记保存至共享外部存储。重装或更新应用时，所有阅读数据均将 100% 保留。
+VOICE ENGINE & VOICES	语音引擎与音色
+Voice engine	语音引擎
+Google Translate TTS	Google 翻译 TTS
+Google Gemini AI	Google Gemini AI
+Google AI Studio API Key:	Google AI Studio API 密钥：
+Test API Key	测试 API 密钥
+Testing connection...	正在测试连接...
+AI Model	AI 模型
+AI Voice	AI 音色
+Reading style	朗读风格
+Auto by book genre	根据书籍类型自动匹配
+Storytelling, expressive	故事讲述，富有感染力
+Formal, authoritative	正式庄重，清晰沉稳
+Relaxed, soothing	舒缓放松，柔和自然
+Custom	自定义
+LANGUAGE & SPEED	语言与语速
+Content language	内容语言
+Slow	慢速
+Fast	快速
+Very fast	极快
+Preview Selected Voice	试听当前音色
+PLAYBACK & OFFLINE OPTIONS	播放与离线选项
+Playback mode	播放模式
+Online	在线
+Offline	离线
+Auto next chapter	自动连播下一章
+Download entire chapter for Offline listening	下载整章音频以便离线收听
+Downloading: 	正在下载: 
+Puck (Male - Warm, Natural)	Puck（男声 - 温暖自然）
+Charon (Male - Deep, Expressive)	Charon（男声 - 低沉富有表现力）
+Kore (Female - Clear, Elegant)	Kore（女声 - 清澈优雅）
+Fenrir (Male - Decisive, Authoritative)	Fenrir（男声 - 干练沉稳）
+Aoede (Female - Gentle, Soothing)	Aoede（女声 - 温柔舒缓）
+Zephyr (Female - Dynamic, Expressive)	Zephyr（女声 - 灵动富有表现力）
+Leda (Female - Calm, Warm)	Leda（女声 - 平和温暖）
+Gemini 2.5 Flash (Recommended)	Gemini 2.5 Flash（推荐）
+Gemini 2.5 Flash (Native Audio)	Gemini 2.5 Flash（原生音频）
+Gemini 3.8 Flash TTS	Gemini 3.8 Flash TTS
+Vietnamese (vi)	越南语 (vi)
+English - US (en-US)	英语 - 美国 (en-US)
+English - UK (en-GB)	英语 - 英国 (en-GB)
+English - Australia (en-AU)	英语 - 澳大利亚 (en-AU)
+English - India (en-IN)	英语 - 印度 (en-IN)
+French - France (fr-FR)	法语 - 法国 (fr-FR)
+French - Canada (fr-CA)	法语 - 加拿大 (fr-CA)
+Spanish - Spain (es-ES)	西班牙语 - 西班牙 (es-ES)
+Spanish - Latin America (es-US)	西班牙语 - 拉丁美洲 (es-US)
+German (de)	德语 (de)
+Russian (ru)	俄语 (ru)
+Chinese - Simplified (zh-CN)	中文 - 简体 (zh-CN)
+Chinese - Taiwan (zh-TW)	中文 - 台湾繁体 (zh-TW)
+Chinese - Cantonese/HK (zh-HK)	中文 - 粤语 / 香港 (zh-HK)
+Japanese (ja)	日语 (ja)
+Korean (ko)	韩语 (ko)
+Monthly	按月
+Weekly	按周
+WEEKLY READING ACTIVITY	每周阅读活动
+TOTAL WEEK TIME	本周总时长
+This week	本周
+consecutive reading days	天连续阅读
+per active reading day	每日（有阅读日平均）
+reading time this month	本月阅读时长
+completion rate	完读率
+Read	已读
+No reading activity	暂无阅读活动
+ALL-TIME TOTAL READING	历史总阅读时长
+✦ Reading List	✦ 待读清单
+View mode:	视图模式：
+No grouping	不分组
+BOOKSHELF VIEW STYLE	书架视图样式
+Open folder	打开文件夹
+No book currently open	当前未打开书籍
+Today: 	今日: 
+Book	书籍
+Mark as unread	标记为未读
+Remove from Recent	从最近阅读中移除
+Removed from recent: 	已从最近阅读中移除: 
+Removed from recent	已从最近阅读中移除
+Added to favorites	已添加到收藏
+Removed from favorites	已取消收藏
+Added to reading list	已加入待读清单
+Removed from reading list	已移出待读清单
+Unknown author	未知作者
+Page %1 / %2	第 %1 / %2 页
+%1 pages	%1 页
+Chapter %1	第 %1 章
+Chapter %1 / %2	第 %1 / %2 章
+%1 chapters	%1 章
+Cannot connect to local server. Uploading to cloud (dpaste)...	无法连接本地服务器，正在上传至云端 (dpaste)...
+Uploaded log to cloud and copied link: %1	日志已上传至云端并复制链接：%1
+Cannot send over network. Saved report to: Documents/Libris_Debug.log	无法通过网络发送。已将报告保存至：Documents/Libris_Debug.log
+Connection timed out. Saved report to: Documents/Libris_Debug.log	连接超时。已将报告保存至：Documents/Libris_Debug.log
+Successfully sent directly to dev server (%1:8080)!	已成功直接发送至开发服务器 (%1:8080)！
+Low (0.8x)	低沉 (0.8x)
+Normal (1.0x)	正常 (1.0x)
+High (1.2x)	高亢 (1.2x)
+Very high (1.4x)	极高 (1.4x)
+Translation error: 	翻译错误: 
+Cannot connect to online dictionary: 	无法连接在线词典: 
+No definition found for this word.	未找到该词的释义。
+Cannot parse translation results.	无法解析翻译结果。
+Display	显示
+Theme & font	主题与字体
+Page turn mode	翻页模式
+Footer	页脚
+Progress, battery & clock	进度、电量与时钟
+Engine & voices	引擎与音色
+Layout & scan	布局与扫描
+Version & help	版本与帮助
+Bookmark	书签
+Unmark	取消书签
+Original PDF	原版 PDF
+Read (TTS)	朗读 (TTS)
+Stop (TTS)	停止 (TTS)
+Info	信息
+No recent books	暂无最近阅读
+Open a book from Library or select Open File to read.	请从书库打开书籍或选择“打开文件”开始阅读。
+Filter	筛选
+Grid	网格
+Bookshelf is empty. Open a file or browse folders to start reading!	书架为空。请打开文件或浏览文件夹开始阅读！
+Engine	引擎
+Google API Key:	Google API 密钥：
+Test	测试
+Testing...	测试中...
+Voice	音色
+Puck (Male - Warm)	Puck（男声 - 温暖）
+Charon (Male - Deep)	Charon（男声 - 低沉）
+Kore (Female - Clear)	Kore（女声 - 清澈）
+Fenrir (Male - Strong)	Fenrir（男声 - 浑厚）
+Aoede (Female - Gentle)	Aoede（女声 - 温柔）
+Zephyr (Female - Dynamic)	Zephyr（女声 - 灵动）
+Leda (Female - Calm)	Leda（女声 - 平和）
+Model	模型
+Gemini 2.5 Flash	Gemini 2.5 Flash
+Style	风格
+Auto	自动
+Story	故事
+Formal	正式
+Relaxed	舒缓
+Language	语言
+PLAYBACK & OFFLINE	播放与离线
+Mode	模式
+Download chapter for offline	下载整章以便离线收听
+Clear cache	清除缓存
+INTERFACE	界面
+Preset Size	预设字号
+MARGINS	页边距
+Sample preview text.	示例预览文本。
+Invert:	反色：
+Rotate:	旋转：
+Page Turn	翻页
+FOOTER ITEMS	页脚项目
+Battery	电量
+Display style	显示样式
+SCAN DATA	扫描数据
+Rescan all storage	重新扫描全部存储
+DATA BACKUP	数据备份
+Auto-backup progress and notes to shared storage.	自动将阅读进度与笔记备份至共享存储。
+Month	月
+Week	周
+MONTHLY CALENDAR	月度日历
+WEEKLY ACTIVITY	每周活动
+ALL-TIME STATS	累计统计
+Themes, fonts & color schemes	主题、字体与配色方案
+Layout, file scan & reading history	布局、文件扫描与阅读历史
+Engine, AI voice & reading speed	引擎、AI 音色与语速
+Chapter title, progress, battery & clock	章节标题、进度、电量与时钟
+Scroll & page turn mode	滚动与翻页模式
+Libris version & user guide	Libris 版本与使用指南
+Continuous Scroll Mode	连续滚动模式
+Page Turn Mode	分页翻页模式
+Continuous Scroll	连续滚动
+Swipe Page Turn	滑动翻页
+Switched to Continuous Scroll Mode	已切换至连续滚动模式
+Switched to Page Turn Mode	已切换至分页翻页模式
+Invert Page Colors	页面反色
+Invert PDF text and page background colors	反转 PDF 文字与页面背景颜色
+Auto-advance to next chapter when finished	读完当前章节后自动进入下一章
+Show current chapter title in footer	在页脚显示当前章节标题
+Show page numbers and reading progress	显示页码与阅读进度
+Show current time in footer	在页脚显示当前时间
+Show device battery percentage	显示设备电池电量百分比
+Clear Reading History	清除阅读历史
+Clear History	清除历史
+Clear All Reading History	清除全部阅读历史
+All recent books and reading progress will be cleared. Bookmarks and highlights will be preserved.\n\nAre you sure you want to proceed?	所有最近阅读记录及阅读进度将被清除，书签和高亮笔记仍会保留。\n\n确定要继续吗？
+Cleared recent reading history and reset progress.	已清除最近阅读历史并重置进度。
+Cleared all reading history.	已清除所有阅读历史。
+OPDS Book Catalogs	OPDS 在线书库
+OPDS Catalogs	OPDS 书库
+Add OPDS Catalog	添加 OPDS 书库
+Edit Catalog	编辑书库
+Edit	编辑
+Delete Catalog	删除书库
+Restore Defaults	恢复默认
+Open Catalog	打开书库
+Home	主页
+Add Catalog	添加书库
+Add New Catalog	添加新书库
+Try Again	重试
+Book Catalog	书籍目录
+Download Book	下载书籍
+Download Book to Device (	下载书籍到设备 (
+SUMMARY	内容简介
+No summary or description available for this book.	暂无该书籍的内容简介。
+Format: 	格式: 
+Read Now ›	立即阅读 ›
+View Summary & Details	查看简介与详情
+Search in this catalog...	在此书库中搜索...
+Catalog added successfully!	书库添加成功！
+Catalog updated successfully!	书库更新成功！
+Download complete: 	下载完成: 
+Restored default catalogs.	已恢复默认书库列表。
+Too many redirects (Redirect loop)!	重定向次数过多（重定向循环）！
+Server requires modern HTTPS TLS/ciphers unsupported by BlackBerry 10.	服务器要求较新的 HTTPS TLS/加密套件，BlackBerry 10 暂不支持。
+Server denied access (HTTP 403 / Bot Protection).	服务器拒绝访问（HTTP 403 / 反爬虫保护）。
+SSL/TLS handshake error: Server requires a newer TLS version or cipher.	SSL/TLS 握手错误：服务器需要更新版本的 TLS 协议或加密算法。
+Too many download redirects (Redirect loop)!	下载重定向次数过多（重定向循环）！
+Server blocked download (HTTP 403 / Cloudflare Protection).	服务器拦截了下载请求（HTTP 403 / Cloudflare 防护）。
+SSL handshake error while downloading book. Server requires newer TLS.	下载书籍时发生 SSL 握手错误，服务器要求更新的 TLS 协议。
+CATALOG INFORMATION	书库信息
+Display Name:	显示名称：
+e.g., My Calibre, Kavita Server...	例如：我的 Calibre、Kavita 服务器...
+OPDS URL (*):	OPDS 地址 (*)：
+Description / Notes (optional):	描述 / 备注（可选）：
+Personal home book library	个人家庭书库
+SUGGESTED CATALOG TEMPLATES (TAP TO AUTO-FILL)	推荐书库模板（点击自动填充）
+Calibre Server	Calibre 服务器
+Calibre server on local Wi-Fi	局域网 Wi-Fi 上的 Calibre 服务器
+Kavita reading server	Kavita 在线阅读服务器
+Komga comics and book library	Komga 漫画与电子书库
+http://<PC-IP-Address>:8080/opds	http://<电脑IP地址>:8080/opds
+ACCOUNT AUTHENTICATION (IF REQUIRED)	账号验证（如需要）
+If server requires login (HTTP Basic Auth), enter credentials below:	如果服务器需要登录（HTTP 基本认证），请在下方输入凭据：
+Username:	用户名：
+Password:	密码：
+Leave blank if no password required	无需密码请留空
+Server access password	服务器访问密码
+QUICK CALIBRE CONNECTION GUIDE	Calibre 快速连接指南
+Steps to connect to your PC:	连接电脑的步骤：
+1. Open Calibre on PC -> Click 'Connect/share' -> 'Start content server'.\n	1. 在电脑上打开 Calibre -> 点击“连接/共享” -> “启动内容服务器”。\n
+2. Ensure BlackBerry device and PC are connected to the same Wi-Fi.\n	2. 确保 BlackBerry 设备与电脑连接至同一 Wi-Fi 网络。\n
+3. Find PC IP address (e.g. 192.168.1.15) and enter: http://192.168.1.15:8080/opds above.\n	3. 查看电脑 IP 地址（例如 192.168.1.15），并在上方输入：http://192.168.1.15:8080/opds。\n
+4. Tap 'Save Catalog' to start browsing your full book collection!	4. 点击“保存书库”即可开始浏览您的完整藏书！
+Apply ›	应用 ›
+Save Catalog	保存书库
+Search & Filter	搜索与筛选
+Search by filename, title, author...	按文件名、书名、作者搜索...
+Clear Filter & Search	清除筛选与搜索
+No matching files or folders found	未找到匹配的文件或文件夹
+Tap anywhere to dismiss	点击任意位置关闭
+Loading and scanning book library...	正在加载并扫描书库...
+Version 2.0.0 (Build 200) • BlackBerry 10	版本 2.0.0 (Build 200) • BlackBerry 10
+• Build 67 - 69 (Latest):\n  - Smart Chapter Name Detection: Automatically extracts actual chapter titles from EPUB, TXT, and FB2 content instead of generic 'Chapter 1, Chapter 2...'\n  - Clean Badges: Removed '#' prefix from index/page count badges for a clean look.\n  - Larger TOC Font Size: Increased font size in Table of Contents for effortless readability on compact BlackBerry screens.\n  - Streamlined Translation & Dictionary: Condensed 'From:' labels and removed redundant icons in dictionary search dialog.\n  - Monochrome Library Icon: Clean black-and-white icon matching the native BlackBerry 10 design.\n  - Minimalist Reading Card: Removed borders and badges for a sleek currently-reading card.\n\n• Build 65 - 66:\n  - Complete Bilingual Sync: 100% unified English and Vietnamese for About, Help, Settings, and Action menus.\n  - Polished Voice Reading (TTS): Refined text-to-speech reading on book pages, with Spacebar pause/play and auto-page turning.\n  - Streamlined UI Descriptions: Condensed menu labels and settings descriptions for quick glancing on compact BB10 screens.\n\n• Build 50 - 64:\n  - Persistent Data Storage: Automatically saves and restores reading history and progress in shared documents across reinstalls.\n  - Offline SQLite Dictionary: Instant word definition and translation popup when selecting text, no internet required.\n  - Reading Statistics Sheet: Detailed tracking of reading sessions, reading speed, and completion estimates.\n  - Comprehensive Keyboard Shortcuts: Full physical keyboard navigation for BlackBerry Passport, Classic Q20, and Q10.\n\n• Build 30 - 49 (Version 2.0.0):\n  - 5-Tab Navigation Drawer: Native slide-out menu with Reading, Recent, Contents, Bookshelf, and File Browser.\n  - Optimized Libris Engine: High-performance rendering for PDF and DJVU with intelligent memory page caching.\n  - Automatic Vietnamese Charset Detection: Seamlessly reads TXT files in UTF-8, UTF-16, TCVN3, Windows-1258, and VNI.\n  - Full Info Screen: Standard BB10 page layout featuring About, Keyboard Guides, and Version Changelog.\n\n• Version 1.0.0 (Initial Release):\n  - Native BlackBerry Cascades C++ / Qt 4.8 e-book reader launch.\n  - EPUB 2/3 parser with cover image extraction and NCX TOC navigation.\n  - Active Frame cover displaying reading progress on the homescreen.	• Build 67 - 69（最新）：\n  - 智能章节名识别：自动从 EPUB、TXT 与 FB2 内容中提取真实章节标题，告别单调的“第 1 章、第 2 章...”。\n  - 简洁角标：移除序号/页数角标中的“#”前缀，视觉更清爽。\n  - 增大目录字号：提升目录列表字体大小，在紧凑型 BlackBerry 屏幕上阅读更轻松。\n  - 精简翻译与词典界面：缩短“源语言：”标签并移除查词弹窗中的多余图标。\n  - 单色书库图标：采用纯净黑白图标，契合 BlackBerry 10 原生设计。\n  - 极简在读卡片：移除边框与徽章，打造利落的正在阅读卡片。\n\n• Build 65 - 66：\n  - 完整双语同步：全面统一“关于”、“帮助”、“设置”与操作菜单的双语文本。\n  - 完善语音朗读 (TTS)：优化书页朗读体验，支持空格键暂停/播放及自动翻页。\n  - 精简界面说明：压缩菜单标签与设置描述，便于在 BB10 小屏上一目了然。\n\n• Build 50 - 64：\n  - 持久化数据存储：自动将阅读历史与进度保存至共享文档目录，重装应用后自动恢复。\n  - 离线 SQLite 词典：选中单词即刻弹出释义与翻译，无需联网。\n  - 阅读统计面板：详细追踪阅读时段、阅读速度与预计读完时间。\n  - 全面快捷键支持：适配 BlackBerry Passport、Classic Q20 及 Q10 实体键盘。\n\n• Build 30 - 49（版本 2.0.0）：\n  - 5 标签导航抽屉：原生侧滑菜单，包含正在阅读、最近阅读、目录、书架与文件浏览。\n  - 优化 Libris 引擎：高性能 PDF 与 DJVU 渲染，搭配智能内存页面缓存。\n  - 自动识别越南语编码：无缝读取 UTF-8、UTF-16、TCVN3、Windows-1258 与 VNI 编码的 TXT 文件。\n  - 完整信息页面：标准 BB10 页面布局，包含关于、键盘指南与版本更新日志。\n\n• 版本 1.0.0（初始发布）：\n  - 推出基于 BlackBerry Cascades C++ / Qt 4.8 的原生电子书阅读器。\n  - 支持 EPUB 2/3 解析、封面提取及 NCX 目录导航。\n  - 支持主屏幕活动帧 (Active Frame) 显示阅读进度。
+PUBLIC CATALOGS	公共书库
+PERSONAL CATALOGS (CALIBRE, KAVITA...)	个人书库（CALIBRE、KAVITA...）
+Calibre Server (Sample)	Calibre 服务器（示例）
+Local Wi-Fi Calibre sample (press & hold to edit IP)	局域网 Wi-Fi Calibre 示例（长按可修改 IP）
+Over 70,000 free books worldwide	全球超过 70,000 本免费电子书
+Beautifully formatted public domain classic books	排版精美的公版经典名著
+Popular free books across many genres	涵盖多种类型的热门免费书籍
+New Catalogs	新增书库
+Custom user catalogs	用户自定义书库
+Subcategory	子分类
+Next Page ›	下一页 ›
+Tap to view more books	点击查看更多书籍
+Connecting to server...	正在连接服务器...
+Downloading	正在下载
+Cannot create file to save book on device!	无法在设备上创建文件以保存书籍！
+Cannot parse OPDS XML catalog structure!	无法解析 OPDS XML 书库结构！
+No books or items found.	未找到任何书籍或条目。
+Invalid book download link!	无效的书籍下载链接！
+Connection error: %1	连接错误：%1
+Download failed: %1	下载失败：%1
+Response is not a valid OPDS Atom feed.	服务器响应不是有效的 OPDS Atom 订阅源。
+Untitled Book	未命名书籍
+Another download is in progress, please wait!	当前有另一项下载正在进行，请稍候！
+Download cancelled	下载已取消
+Page %1	第 %1 页
+Search: "%1"	搜索：“%1”
+%1 items	%1 项
+Catalog filter	书库筛选
+Catalog group	书库分组
+Cannot parse OPDS 2.0 JSON catalog structure!	无法解析 OPDS 2.0 JSON 书库结构！
+OPDS catalog URL not found (HTTP 404).	未找到 OPDS 书库地址 (HTTP 404)。
+Server blocked book download (HTTP 403 / Bot protection).	服务器拦截了书籍下载 (HTTP 403 / 反爬虫保护)。
+Server internal error (HTTP %1).	服务器内部错误 (HTTP %1)。
+Server timed out or gateway error (HTTP %1).	服务器超时或网关错误 (HTTP %1)。
+Server returned an empty response.	服务器返回空响应。
+Server returned an HTML web page instead of an OPDS feed (%1).	服务器返回了 HTML 网页，而非 OPDS 订阅源 (%1)。
+Server returned an HTML web page instead of an OPDS feed.	服务器返回了 HTML 网页，而非 OPDS 订阅源。
+Download server is down for maintenance or overloaded (HTTP 503 Service Unavailable). Please try again later.	下载服务器正在维护或负载过高（HTTP 503 服务不可用），请稍后再试。
+Server requires authentication (HTTP 401). Check your username and password.	服务器需要身份验证 (HTTP 401)，请检查用户名和密码。
+Server is down for maintenance or temporarily unavailable (HTTP 503 Service Unavailable). Please try again later.	服务器正在维护或暂时不可用（HTTP 503 服务不可用），请稍后再试。
+Too many requests to server (HTTP 429). Please wait a moment and try again.	向服务器发送的请求过多 (HTTP 429)，请稍候再试。
+Google Translate (Auto)	Google 翻译（自动）
+Libris greeting! API connection successful.	Libris 向您问好！API 连接成功。
+Offline Mode: This sentence is not cached yet. Tap 'Download' to pre-cache the whole chapter.	离线模式：该句尚未缓存。请点击“下载”以提前缓存整章内容。
+Base64 audio data truncated.	Base64 音频数据不完整。
+Base64 audio format invalid.	Base64 音频格式无效。
+Audio data from Gemini is too short.	Gemini 返回的音频数据过短。
+Received audio data is invalid. Please check network connection or API Key.	接收到的音频数据无效，请检查网络连接或 API 密钥。
+Cannot download audio file from server: 	无法从服务器下载音频文件: 
+Gemini API Error (%1): %2	Gemini API 错误 (%1): %2
+Gemini Error: 	Gemini 错误: 
+Connection error while fetching voice. Check network connection or TTS server.	获取语音时发生连接错误，请检查网络连接或 TTS 服务器。
+Error response from Gemini API.	Gemini API 返回错误响应。
+Gemini response contains no audio data.	Gemini 响应中不包含音频数据。
+Please enter your Gemini API Key in Voice Settings (get free at aistudio.google.com).	请在语音设置中输入您的 Gemini API 密钥（可在 aistudio.google.com 免费获取）。
+Please enter Google AI Studio API Key before testing.	测试前请先输入 Google AI Studio API 密钥。
+Hello, this is Libris online voice reading.	您好，这是 Libris 在线语音朗读。
+Connecting and verifying API Key with Google AI Studio...	正在连接 Google AI Studio 并验证 API 密钥...
+Test cancelled.	测试已取消。
+Gemini API Rate Limit exceeded. Please wait a few seconds and try again.	已超出 Gemini API 请求频率限制，请等待几秒后重试。
+✓ Connected successfully (200 OK - %1 ms)! Valid API Key ('%2' text response).	✓ 连接成功（200 OK - %1 ms）！API 密钥有效（“%2”文本响应正常）。
+✓ Connected successfully (200 OK - %1 ms)! Valid API Key, playing sample audio.	✓ 连接成功（200 OK - %1 ms）！API 密钥有效，正在播放示例音频。
+✗ Error 400 (Bad Request): Invalid API Key or unsupported model.\nDetails: %1	✗ 错误 400 (Bad Request)：API 密钥无效或模型不受支持。\n详情：%1
+✗ Error 403 (Forbidden): API Key rejected or lacks permissions.\nDetails: %1	✗ 错误 403 (Forbidden)：API 密钥被拒绝或缺少权限。\n详情：%1
+✗ Error 404 (Not Found): Model '%1' does not exist on v1beta API.\nDetails: %2	✗ 错误 404 (Not Found)：v1beta API 中不存在模型“%1”。\n详情：%2
+✗ Error 429 (Rate Limit): Quota / rate limit exceeded. Please wait a moment and retry.	✗ 错误 429 (Rate Limit)：已超出配额或速率限制，请稍候重试。
+✗ HTTP Error %1: %2	✗ HTTP 错误 %1：%2
+✗ Connection error: %1 (Please check Wi-Fi / 3G connection)	✗ 连接错误：%1（请检查 Wi-Fi / 3G 网络连接）
+✗ Response has no audio: %1	✗ 响应中无音频数据：%1
+Noun	名词
+Verb	动词
+Adjective	形容词
+Adverb	副词
+Preposition	介词
+Conjunction	连词
+Pronoun	代词
+Interjection	感叹词
+★ Meaning: 	★ 释义: 
+Page %1 (Current page)	第 %1 页（当前页）
+Part %1	第 %1 部分
+Text Document	文本文档
+FB2 Document	FB2 文档
+Introduction	简介
+Plain Text	纯文本
+Libris - Startup Failed	Libris - 启动失败
+Cannot load main UI asset:///main.qml:\n\n	无法加载主界面 asset:///main.qml：\n\n
+%1 books	%1 本书
+Not opened	未打开
+Book completed	本书已读完
+~%1 remaining	预计还需约 %1
+Read more to estimate	继续阅读以生成时间估算
+Calculating...	正在计算...
+sec / page	秒 / 页
+min / page	分钟 / 页
+pages / hr	页 / 小时
+unknown author	未知作者
+Showing	正在显示
+BAT: 	电量: 
+Scan complete! Total: %1 books found.	扫描完成！共找到 %1 本书。
+SLEEP TIMER	睡眠定时
+Auto-stop after	定时停止
+Off (No timer)	关闭（不定时）
+15 minutes	15 分钟
+30 minutes	30 分钟
+45 minutes	45 分钟
+60 minutes	60 分钟
+At the end of this chapter	本章结束时
+Status: Will stop at the end of chapter.	状态：将在本章朗读结束后停止。
+Remaining time: 	剩余时间: 
+Timer	定时
+Sleep timer: 	睡眠定时: 
+Sleep timer cancelled	已取消睡眠定时
+Timer: Stop at end of chapter	定时：本章结束后停止
+Column layout	分栏布局
+Auto (2 columns on Passport)	自动（Passport 上双栏显示）
+1 column (Full screen)	单栏（全屏）
+2 columns (Book spread)	双栏（对开书页）
+COMICS & MANGA	漫画与日漫
+Manga Mode (Right-to-Left)	日漫模式（从右向左）
+Tap left edge to turn next, swipe right-to-left to read	点击左侧翻到下一页，从右向左滑动阅读
+Manga RTL (On)	日漫模式（已开启）
+Manga RTL (Off)	日漫模式（已关闭）
+Manga Mode enabled (Right-to-Left)	已开启日漫模式（从右向左）
+Manga Mode disabled (Left-to-Right)	已关闭日漫模式（从左向右）
+Footnote	脚注
+Export .MD	导出 .MD
+Saved to Documents: 	已保存至文档目录: 
+No notes or bookmarks to export.	没有可导出的笔记或书签。
+Wi-Fi Book Drop	Wi-Fi 传书
+WiFi Book Drop Server	Wi-Fi 传书服务器
+● SERVER ACTIVE	● 服务器运行中
+○ SERVER STOPPED	○ 服务器已停止
+Turn on the switch above to start the wireless book upload server.	打开上方开关即可启动无线传书服务器。
+Open a browser on your PC or phone on the same Wi-Fi network and visit the address above to transfer books wirelessly.	在同一 Wi-Fi 网络下的电脑或手机浏览器中打开上方地址，即可无线传输书籍。
+No Wi-Fi IP detected. Please connect to a Wi-Fi network.	未检测到 Wi-Fi IP 地址，请先连接 Wi-Fi 网络。
+Save folder: /accounts/1000/shared/books (Auto-updates library)	保存目录：/accounts/1000/shared/books（自动更新书库）
+BOOKS RECEIVED IN SESSION	本次会话已接收书籍
+No books transferred yet	尚未传输任何书籍
+files	个文件
+ min	 分钟
+0 min	0 分钟
+ • Favorites	 • 收藏夹
+Document Read	已读文档
+End of Chapter	本章结束
+Off	关
+Stop	停止
+Swap	互换
+Prev	上一项
+Favorite Books	收藏书籍
+Reading List	待读清单
+Current Book	当前书籍
+This Book	本书
+Scope: Current Book	范围：当前书籍
+Scope: Entire Library	范围：整个书库
+No notes yet	暂无笔记
+Highlight text while reading to save quotes and notes.	阅读时选中文本即可高亮保存摘录并记录笔记。
+Press 'H' or tap the bookmark button in the reader to save a page.	在阅读界面按“H”键或点击书签按钮即可保存当前页。
+Bookmark pages or highlight passages while reading to review them here.	阅读时添加书签或高亮段落，即可在此集中回顾。
+Tap the star icon to add a book to Favorites.	点击星标图标即可将书籍添加到收藏夹。
+Bookshelf is Empty	书架为空
+Your bookshelf is empty. Open a file or browse folders to start reading!	您的书架为空。请打开文件或浏览文件夹开始阅读！
+SEARCH RESULTS (%1)	搜索结果 (%1)
+Try another keyword or clear your filters.	请尝试其他关键词或清除筛选条件。
+Go to page 	跳转到第 
+Font size: 	字号: 
+Swipe Page Mode	滑动翻页模式
+Theme: Light	主题：浅色
+Theme: Dark (AMOLED)	主题：深色 (AMOLED)
+Theme: Sepia	主题：羊皮纸
+Retrying over HTTP...	正在尝试通过 HTTP 重试...
+Version 2.0.0 (Build 200) - BlackBerry 10	版本 2.0.0 (Build 200) - BlackBerry 10
+Pure C++ and Cascades Native eBook Reader for BlackBerry 10.	专为 BlackBerry 10 打造的纯 C++ 与 Cascades 原生电子书阅读器。
+Libris is a Native Cascades eBook reader for BlackBerry 10 supporting multiple formats, smooth swipe gestures, offline dictionary, and TTS voice reading.	Libris 是一款适用于 BlackBerry 10 的原生 Cascades 电子书阅读器，支持多种格式、流畅滑动手势、离线词典和 TTS 语音朗读。
+Supports EPUB, PDF, MOBI, AZW3, PRC, FB2, TXT, CBZ, DJVU.	支持 EPUB、PDF、MOBI、AZW3、PRC、FB2、TXT、CBZ、DJVU 格式。
+CORE TECHNOLOGIES & ENGINES	核心技术与引擎
+NATIVE NAVIGATION GESTURES	原生导航手势
+PHYSICAL KEYBOARD SHORTCUTS	实体键盘快捷键
+RELEASE CHANGELOG	版本更新日志
+Document Core: Poppler C++, DjVuLibre, pugixml DOM, and miniz.\nVietnamese Encodings: Auto-detects UTF-8, UTF-16, TCVN3, Windows-1258, VNI.\nVoice Reading (TTS): BlackBerry Multimedia Services, Google TTS, and Gemini AI.\nOffline Dictionary: Embedded on-device SQLite database.	文档核心：Poppler C++、DjVuLibre、pugixml DOM 与 miniz。\n越南语编码：自动识别 UTF-8、UTF-16、TCVN3、Windows-1258、VNI。\n语音朗读 (TTS)：BlackBerry 多媒体服务、Google TTS 与 Gemini AI。\n离线词典：本地内置 SQLite 数据库。
+EPUB (.epub): EPUB 2.0 & 3.0 standard with embedded fonts and NCX Table of Contents.\nMOBI / AZW3 (.mobi, .azw, .azw3, .kf8, .prc): Mobipocket / Kindle KF8 eBooks with TOC, CSS, and embedded images.\nCBZ (.cbz): Compressed comic books with smooth page flipping and ComicInfo metadata.\nPDF (.pdf): Native graphic pages and Reflow text reading mode.\nDJVU (.djvu, .djv): High-compression scanned documents.\nFB2 (.fb2): FictionBook XML with footnotes.\nTXT (.txt): Plain text with automatic encoding detection.	EPUB (.epub)：符合 EPUB 2.0 与 3.0 标准，支持内嵌字体与 NCX 目录。\nMOBI / AZW3 (.mobi, .azw, .azw3, .kf8, .prc)：Mobipocket / Kindle KF8 电子书，支持目录、CSS 与内嵌图片。\nCBZ (.cbz)：压缩漫画格式，支持流畅翻页与 ComicInfo 元数据。\nPDF (.pdf)：原生图形页面与重排文本阅读模式。\nDJVU (.djvu, .djv)：高压缩比扫描文档。\nFB2 (.fb2)：FictionBook XML 格式，支持脚注。\nTXT (.txt)：纯文本格式，支持自动编码检测。
+Author: NhatLee (Libris Developer Team)\nPDF & DjVu Vector Renderer: Libris PDF/DjVu Engine\nLicense: GNU General Public License v2 (GPLv2)\nEnvironment: BlackBerry 10 Native SDK 10.3.1	作者：NhatLee (Libris Developer Team)\nPDF 与 DjVu 矢量渲染器：Libris PDF/DjVu Engine\n许可协议：GNU General Public License v2 (GPLv2)\n开发环境：BlackBerry 10 Native SDK 10.3.1
+Swipe from left edge: Open the sliding Sidebar drawer.\nSwipe from top edge: Open BlackBerry 10 Application Menu.\nTap center of screen: Toggle title bar and action toolbar.\nSwipe from right edge: Open extended overflow action menu.	从左边缘滑入：打开侧滑导航抽屉。\n从顶部边缘下滑：打开 BlackBerry 10 应用菜单。\n点击屏幕中央：显示或隐藏标题栏与底部操作栏。\n从右边缘滑入：打开扩展操作菜单。
+Space / Backspace: Next / Prev page (or TTS)\nN / P: Next / Prev chapter · T / B: Top / Bottom\nU: Jump back · Enter: Fullscreen\nZ / X: Font size + / - · D: Cycle reading theme\nG / F / M / H: TOC / Search / Bookmark / Notes\nL / A: Dictionary / TTS · O: Shortcuts overlay\nOutside reader: V (Grid/List), O (Open), W (Wi-Fi), K (OPDS), R (Refresh)	空格 / 退格：下一页 / 上一页（或控制 TTS）\nN / P：下一章 / 上一章 · T / B：顶部 / 底部\nU：返回跳转前位置 · 回车：全屏\nZ / X：字号 + / - · D：切换阅读主题\nG / F / M / H：目录 / 搜索 / 书签 / 笔记\nL / A：词典 / 朗读 · O：快捷键浮层\n阅读器外：V（网格/列表）、O（打开）、W（Wi-Fi）、K（OPDS）、R（刷新）
+Space / Backspace: Next / Prev page (or TTS)\nN / P: Next / Prev chapter · T / B: Top / Bottom\nU: Jump back · Enter: Fullscreen\nZ / X: Font size + / - · D: Cycle reading theme\nG / F / M / H: TOC / Search / Bookmark / Notes\nL / A: Dictionary / TTS · O: This help	空格 / 退格：下一页 / 上一页（或控制 TTS）\nN / P：下一章 / 上一章 · T / B：顶部 / 底部\nU：返回跳转前位置 · 回车：全屏\nZ / X：字号 + / - · D：切换阅读主题\nG / F / M / H：目录 / 搜索 / 书签 / 笔记\nL / A：词典 / 朗读 · O：本帮助页
+BlackBerry Passport: Swipe on the touch keyboard to turn pages/scroll; pinch with two fingers on the keyboard to zoom.\nBlackBerry Classic: Use the optical Trackpad to navigate and scroll pages.	BlackBerry Passport：在触控键盘上滑动即可翻页/滚动；双指在键盘上捏合/张开可缩放。\nBlackBerry Classic：使用光学触控板 (Trackpad) 导航和滚动页面。
+Zoom: %1%	缩放：%1%
+Version 2.0.0 (Build 200):\n- Monochrome Black & White palette with Emerald accents following BlackBerry 10 design.\n- Removed cluttered labels and redundant badges.\n- Real chapter title extraction from EPUB, TXT, and FB2 content.\n- Optimized offline dictionary and TTS voice reading.\n- Smooth keyboard & optical trackpad navigation for Passport, Classic, and Q10.\n\nVersion 2.0.0 (Previous Builds):\n- Native 5-tab Navigation Drawer: Reading, Recent, TOC, Library, Files.\n- Automatic Vietnamese charset detection (TCVN3, Windows-1258, VNI, UTF-8).\n- Persistent sync of reading history and settings to safe storage.	版本 2.0.0 (Build 200)：\n- 遵循 BlackBerry 10 设计规范的黑白单色配色搭配翠绿点缀。\n- 移除繁杂标签与冗余角标，界面更加纯净。\n- 支持从 EPUB、TXT 与 FB2 内容中提取真实章节标题。\n- 优化离线词典与 TTS 语音朗读体验。\n- 为 Passport、Classic 与 Q10 提供流畅的键盘及光学触控板导航。\n\n版本 2.0.0（早期构建）：\n- 原生 5 标签导航抽屉：正在阅读、最近阅读、目录、书库、文件。\n- 自动检测越南语编码（TCVN3、Windows-1258、VNI、UTF-8）。\n- 将阅读历史与设置持久同步至安全存储目录。
+Unable to open PDF/DjVu file.	无法打开 PDF/DjVu 文件。
+Unable to open or decode PDF/DjVu file (error %1).	无法打开或解码 PDF/DjVu 文件（错误代码 %1）。
+Translation error:	翻译错误：
+Version %1 (Build %2) - BlackBerry 10	版本 %1 (Build %2) - BlackBerry 10
+Current version: %1 (Build %2)	当前版本：%1 (Build %2)
+7-DAY TOTAL	近 7 天总计
+No reading	未阅读
+Import	导入
+Import Books	导入书籍
+IMPORT BOOKS TO LIBRIS	导入书籍到 LIBRIS
+Auto-Crop PDF	PDF 自动切边
+Night Invert	夜间反色
+Today's Goal	今日目标
+CURRENTLY READING	正在阅读
+Export Markdown	导出 Markdown
+All Files	所有文件
+AMOLED Black	AMOLED 纯黑
+More Settings...	更多设置...
+1 column	单栏
+2 column	双栏
+Continuous	连续滚动
+PAGE TURN	翻页
+COLUMN LAYOUT	分栏布局
+READING THEME	阅读主题
+FONT FAMILY	字体
+FONT SIZE	字号
+COLUMNS	栏数
+LINE SPACING	行距
+Read book	阅读书籍
+Updated	已更新
+Other Recent Books	其他最近阅读
+Goal	目标
+ON	开
+OFF	关
+Ready	就绪
+Author	作者
+Internal	内置存储
+SD Card	SD 卡
+Reset All	全部重置
+Filter parts / chapters...	筛选篇 / 章...
+READING EXPERIENCE	阅读体验
+FEATURES & LIBRARY	功能与书库
+APPLICATION	应用程序
+PDF Auto-Crop enabled	已开启 PDF 自动切边
+PDF Auto-Crop disabled	已关闭 PDF 自动切边
+Notes exported: 	已导出笔记: 
+No notes to export	没有可导出的笔记
+Wi-Fi Drop	Wi-Fi 传书
+OPDS	OPDS
+Libris version & guide	Libris 版本与使用指南
+Tap to start server	点击启动服务器
+Download from public & Calibre OPDS feeds	从公共书库及 Calibre OPDS 源下载书籍
+Sync & Scan Library	同步并扫描书库
+Browse Folders	浏览文件夹
+Reset	重置
+Shelves	书架分类
+Manage Shelves	管理书架
+Add to Shelf	添加到书架
+Add to shelf...	添加到书架...
+Create Shelf	新建书架
+New shelf name...	新书架名称...
+Create	创建
+No custom shelves yet	暂无自定义书架
+Created shelf: 	已创建书架: 
+Deleted shelf: 	已删除书架: 
+Delete Shelf	删除书架
+Custom Fonts (.ttf / .otf)	自定义字体 (.ttf / .otf)
+Rescan Fonts	重新扫描字体
+Found %1 custom font(s)	找到 %1 个自定义字体
+Fonts folder:	字体文件夹：
+EYE CARE & AUTOMATION	护眼与自动化
+Warm Amber Night Filter	夜间暖色护眼滤镜
+Warm Filter Intensity	暖色滤镜强度
+Auto Night Theme (20:00 - 06:00)	自动夜间模式 (20:00 - 06:00)
+Warm Filter	暖色滤镜
+DAILY GOAL & HARDWARE KEYS	每日目标与实体按键
+Daily Reading Goal	每日阅读目标
+Volume Key Page Turn	音量键翻页
+Import Font	导入字体
+Import Font (.ttf / .otf)	导入字体 (.ttf / .otf)
+Imported and applied font	已导入并应用字体
+Failed to import this font file	无法导入此字体文件
+Use Libris clean defaults	使用 Libris 简洁默认排版
+Bold word leads for faster reading	加粗单词前缀以提升阅读速度
+Warm Amber Filter	暖色护眼滤镜
+Reduce blue light at night	夜间减少蓝光刺激
+Focus Reading Ruler	专注阅读标尺
+Dim surrounding lines	淡化周围非当前行
+Auto Night Theme	自动夜间模式
+AMOLED Dark theme	AMOLED 深色主题
+Night Start	夜间开始时间
+Night End	夜间结束时间
+Saved per book format	按书籍格式分别保存
+Dark background for PDF pages	为 PDF 页面启用深色背景
+Tap zones to turn pages & open menu	点击屏幕区域翻页及打开菜单
+Off for swipe-only page turns	关闭后仅支持滑动翻页
+Right-to-left reading order	从右向左阅读顺序
+Use Volume keys to turn pages (paused during TTS)	使用音量键翻页（朗读时自动暂停）
+Vol Up = next, Vol Down = prev	音量+ = 下一页，音量- = 上一页
+Page number & percentage	页码与进度百分比
+3px progress line above footer	页脚上方的 3px 进度条
+Minutes left in chapter	本章剩余分钟数
+Press Volume Down for next page, Volume Up for previous page (auto-releases during TTS)	按音量减翻到下一页，按音量加返回上一页（TTS 朗读时自动释放）
+TODAY'S HIGHLIGHT	今日摘录
+Export Quote Card PNG	导出摘录卡片 PNG
+Saved Quote Card: 	已保存摘录卡片: 
+Unable to export Quote Card	无法导出摘录卡片
+Auto-Scroll	自动滚动
+On Device	本机书库
+Shelf	书架
+MAX STREAK	最长连续
+TODAY'S GOAL	今日目标
+Goal: 	目标: 
+READ DAYS	阅读天数
+AVG / DAY	日均
+MONTH TOTAL	本月总计
+streak	连续
+active days	活跃天数
+min/day	分钟/天
+month	月
+reading time	阅读时长
+other books	本其他书籍
+Auto-switch to AMOLED Dark at night and Sepia in daytime	夜间自动切换为 AMOLED 深色模式，白天切换为羊皮纸模式
+Apply a warm eye-comfort tint for night reading	夜间阅读时叠加柔和的暖色调滤镜护眼
+1. Open Calibre on PC -> 'Connect/share' -> 'Start Content server'.	1. 在电脑上打开 Calibre -> 点击“连接/共享” -> “启动内容服务器”。
+2. Ensure your BlackBerry and PC are on the same Wi-Fi network.	2. 确保您的 BlackBerry 设备与电脑连接到同一 Wi-Fi 网络。
+3. Find your PC IP (e.g. 192.168.1.15) and enter: http://192.168.1.15:8080/opds above.	3. 查看电脑 IP 地址（例如 192.168.1.15），并在上方输入：http://192.168.1.15:8080/opds。
+Focus Mode (Reading Ruler)	专注模式（阅读标尺）
+Dim surrounding text, tap to move reading band	淡化周围文字，点击可移动阅读聚焦带
+Focus Mode	专注模式
+Focus Mode (On)	专注模式（已开启）
+Focus Mode enabled	已开启专注模式
+Focus Mode disabled	已关闭专注模式
+Read Next Volume	继续阅读下一卷
+Share Quote Card	分享摘录卡片
+Save Word	保存生词
+Save to Flashcard	保存到闪卡
+Saved to vocabulary book!	已保存到生词本！
+Flashcard	闪卡
+Total cards:	总卡片数：
+Export CSV (Anki)	导出 CSV (Anki)
+Exported CSV: 	已导出 CSV: 
+Unable to export CSV	无法导出 CSV
+No vocabulary cards yet.\nLook up or translate a word and tap 'Save Word' to practice with Flashcards.	暂无生词卡片。\n查词或翻译时点击“保存生词”，即可使用闪卡复习。
+Tap card to flip	点击卡片翻转
+Mastered ✓	已掌握 ✓
+Mark as Learning	标记为学习中
+Source:	来源：
+‹ Prev	‹ 上一张
+Flip Card	翻转卡片
+Next ›	下一张 ›
+queued	排队中
+Added to download queue	已加入下载队列
+Export .librisbackup	导出 .librisbackup
+Import .librisbackup	导入 .librisbackup
+Backup created: 	已创建备份: 
+Unable to create backup archive	无法创建备份压缩包
+Select .librisbackup file	选择 .librisbackup 备份文件
+Restored data from backup archive!	已从备份文件成功恢复数据！
+Invalid or corrupted backup archive	备份文件无效或已损坏
+IMPORT SOURCES	导入来源
+DEVICE LIBRARY	设备书库
+Choose files from device storage or SD card	从设备存储或 SD 卡选择文件
+No matching chapters found	未找到匹配的章节
+No matching results found	未找到匹配结果
+Entire library	整个书库
+bookmarks	个书签
+notes	条笔记
+Delete Bookmark	删除书签
+Confirm Delete	确认删除
+Are you sure you want to delete this bookmark?	确定要删除该书签吗？
+Are you sure you want to delete this highlight?	确定要删除该高亮吗？
+FOOTER PREVIEW	页脚预览
+Chapter 3: The Quiet Night	第 3 章：静谧之夜
+All footer items are hidden	所有页脚项目均已隐藏
+LAST 7 DAYS	近 7 天
+ALL-TIME	累计总计
+BY FORMAT	按格式
+WEEK TOTAL	本周总计
+CHAPTER PROGRESS	章节进度
+Also in library:	书库中还有：
+No reading data yet	暂无阅读数据
+eSpeak-NG (Offline)	eSpeak-NG（离线）
+Vietnamese regional accent	越南语地区口音
+Northern	北部口音
+Southern	南部口音
+Central	中部口音
+eSpeak-NG voice style	eSpeak-NG 音色风格
+Female - Smooth	女声 - 柔和
+Female - Bright	女声 - 清亮
+Male - Standard	男声 - 标准
+Male - Warm	男声 - 温暖
+Klatt - Clear	Klatt - 清晰
+Nguyen voice	Nguyen 音色
+Offline mode: downloaded audio plays first; uncached sentences are read by the built-in eSpeak-NG.	离线模式：优先播放已下载的音频，未缓存的句子将使用内置 eSpeak-NG 引擎朗读。
+Pause	暂停
+Play	播放
+Source	音源
+Standard (smoothest)	标准（最流畅）
+Offline mode: cached audio or eSpeak-NG	离线模式：已缓存音频或 eSpeak-NG
+Online mode	在线模式
+Skip	跳过
+Welcome	欢迎使用
+Native E-Book Reader for BlackBerry 10	BlackBerry 10 原生电子书阅读器
+Choose Language	选择语言
+Select your preferred language	选择您的首选语言
+Choose Theme	选择主题
+Add Books	添加书籍
+Storage & SD Card	内置存储与 SD 卡
+/shared/books & MicroSD	/shared/books 与 MicroSD 卡
+Drop books & web articles over Wi-Fi	通过 Wi-Fi 传输书籍与网页文章
+Browse & download free e-books online	在线浏览并下载免费电子书
+Gestures & Shortcuts	手势与快捷键
+Tap center	点击中央
+Swipe left edge: Open 5-tab menu	从左边缘滑入：打开 5 标签菜单
+Tap center: Toggle toolbars	点击中央：显示/隐藏工具栏
+Tap / swipe edge: Turn page	点击或滑动边缘：翻页
+Tap any zone above to try gestures	点击上方任意区域试用操作手势
+Space / J, K: Turn pages smoothly	空格 / J、K：流畅翻页
+Z / W: Increase or decrease font size	Z / W：增大或减小字号
+D: Cycle Dark / Sepia / Light theme	D：切换深色 / 羊皮纸 / 浅色主题
+R: Toggle Reading Ruler	R：开启 / 关闭阅读标尺
+V: Toggle Bionic Reading	V：开启 / 关闭仿生阅读
+?: Show all keyboard shortcuts	?：显示所有键盘快捷键
+Notes, Dictionary & TTS	笔记、词典与语音朗读
+Highlights & Quote Card	高亮与摘录卡片
+Highlight, annotate & export PNG cards	高亮标注、记录笔记并导出 PNG 卡片
+Select text for instant lookup	选中文字即可即时查词
+Text-to-Speech (TTS)	语音朗读 (TTS)
+Offline eSpeak-NG & Cloud TTS	离线 eSpeak-NG 与云端 TTS
+Ready to Read!	准备就绪，开始阅读！
+Replay anytime in About → Guide.	可随时在“关于 → 指南”中重新查看。
+Replay step-by-step walkthrough	重播分步引导教程
+IN BOOKS	书内阅读
+Reader background color	阅读器背景颜色
+Bug Report & Feedback	问题反馈与建议
+Send email to nhatlm0910@gmail.com (optional log)	发送邮件至 nhatlm0910@gmail.com（可选附带日志）
+Edit daily reading goal	修改每日阅读目标
+Review & Notes	书评与笔记
+Write a short review or impression...	写下简短的书评或读后感...
+Save Review	保存书评
+Review saved	书评已保存
+Hide metadata editor	隐藏信息编辑器
+Edit Book Info (Title / Author / Series)	编辑书籍信息（书名 / 作者 / 系列）
+Book title	书名
+Volume (e.g. 1)	卷号（例如 1）
+Save Changes	保存更改
+Book info updated	书籍信息已更新
+Goal:	目标：
+Shuffle	随机乱序
+Delete vocabulary word?	删除生词？
+Are you sure you want to remove this word?	确定要从生词本中移除该词吗？
+Save Quote Card	保存摘录卡片
+Unable to create Quote Card	无法生成摘录卡片
+No previous position	没有上一个位置记录
+Returned to previous position	已返回上一个阅读位置
+1x · Continuous Scroll	1x · 连续滚动
+BB10 Keyboard Shortcuts	BB10 键盘快捷键
+Reading Ruler enabled	已开启阅读标尺
+Reading Ruler disabled	已关闭阅读标尺
+PDF horizontal scroll locked	已锁定 PDF 水平滚动
+PDF horizontal scroll unlocked	已解锁 PDF 水平滚动
+Bionic Reading enabled	已开启仿生阅读
+Bionic Reading disabled	已关闭仿生阅读
+You've been reading for a stretch — rest your eyes for 20 seconds!	您已连续阅读较长时间 — 请休息眼睛 20 秒！
+Rotate Page 90°	页面旋转 90°
+Zoom Page	缩放页面
+Bionic Reading	仿生阅读
+Enter daily goal in minutes (5 - 240 min):	输入每日阅读目标分钟数（5 - 240 分钟）：
+Bug Report / Feedback (nhatlm0910@gmail.com)	问题反馈 / 建议（nhatlm0910@gmail.com）
+Send a bug report or feedback via BlackBerry Hub Email to nhatlm0910@gmail.com. Attaching logs is optional.	通过 BlackBerry Hub 邮件向 nhatlm0910@gmail.com 发送问题反馈或建议，可选择是否附带运行日志。
+REPORT DETAILS	反馈详情
+Category	类别
+Bug Report	错误报告
+Book open / render issue	书籍打开 / 渲染问题
+Feature suggestion	功能建议
+Short subject (e.g. EPUB open issue)...	简短主题（例如：EPUB 打开异常）...
+Describe the bug or feature suggestion in detail...	详细描述您遇到的问题或功能建议...
+TECHNICAL OPTIONS	技术选项
+Attach technical log	附带技术日志
+Attach ~60 recent log lines	附带最近约 60 行日志
+Send Email to nhatlm0910@gmail.com	发送邮件至 nhatlm0910@gmail.com
+Please enter a subject or description before sending.	发送前请先输入主题或详细说明。
+Opening Email composer to nhatlm0910@gmail.com...	正在打开邮件编辑器发送至 nhatlm0910@gmail.com...
+Unable to open the Email app on this device.	无法打开此设备上的邮件应用。
+Text Alignment	文本对齐方式
+Justify	两端对齐
+Align Left	左对齐
+Ignore Book CSS	忽略书籍原 CSS
+Use Libris styling instead of embedded book CSS	使用 Libris 排版样式替代书籍内嵌 CSS
+Paragraph Indent	段首缩进
+None (0)	无缩进 (0)
+Standard (1.5em)	标准 (1.5em)
+Deep (2.2em)	大缩进 (2.2em)
+Paragraph Spacing	段落间距
+Font Weight	字重
+Regular (400)	常规 (400)
+Medium (500)	中等 (500)
+SemiBold (600)	半粗 (600)
+Dark Mode Text Brightness	深色模式文字亮度
+Crisp	清晰明亮
+Soft	柔和护眼
+Ultra Soft (Night)	极柔和（深夜阅读）
+Bold the first half of each word for faster reading	加粗每个单词的前半部分以加快阅读速度
+Thin Progress Bar	细长进度条
+Show a 3px progress bar above the footer	在页脚上方显示 3px 细长阅读进度条
+Remaining Time Estimate	剩余时间估算
+Show estimated minutes left in chapter in footer	在页脚显示本章预计剩余分钟数
+Restore backup?	恢复备份？
+This will overwrite your current reading progress, notes, and settings with the backup. Continue?	此操作将使用备份数据覆盖您当前的阅读进度、笔记和设置。是否继续？
+Invert Volume Keys	反转音量键方向
+Press Volume Up for next page, Volume Down for previous page	按音量加翻到下一页，按音量减返回上一页
+Eye Break Reminder (Pomodoro)	护眼休息提醒（番茄钟）
+Browser → BB10	浏览器 → BB10
+Online catalogs	在线书库
+Controls	控制方式
+Tap to try	点击试用
+Swipe left · Menu	左边缘滑入 · 菜单
+Tap center · Toggle bars	点击中央 · 显隐工具栏
+Tap edge · Turn page	点击边缘 · 翻页
+Space · Turn page	空格键 · 翻页
+Z / W · Font size	Z / W · 调整字号
+D · Switch theme	D · 切换主题
+R · Reading Ruler	R · 阅读标尺
+V · Bionic Reading	V · 仿生阅读
+? · All shortcuts	? · 全部快捷键
+Reading Tools	阅读工具
+Ready!	准备就绪！
+Swipe left to continue ›	向左滑动以继续 ›
+Auto-scans internal storage & SD card	自动扫描内置存储与 SD 卡中的书籍
+Open any browser to send books wirelessly	打开任意浏览器即可无线传输书籍
+Browse & download books from OPDS catalogs	浏览并从 OPDS 书库直接下载电子书
+Happy accidental discovery	阅读中的美好邂逅
+Z · W · Font size	Z · W · 字号大小
+O · All shortcuts	O · 全部快捷键
+Space: Turn page / TTS\nJ / K or N / P: Page / Chapter prev-next\nZ / W: Increase / decrease font size\nD / C / A: Theme / Scroll / Read aloud (TTS)\nM / H / F / G: Bookmark / Notes / Search / TOC\nL / I / S: Dictionary / Info / Settings\nR / V: Reading Ruler (or Rotate PDF) / Bionic Reading\nU / Backspace: Jump back\nO: Show / hide shortcuts	空格：翻页 / 控制 TTS\nJ / K 或 N / P：上/下一页 或 上/下一章\nZ / W：增大 / 减小字号\nD / C / A：主题 / 滚动 / 朗读 (TTS)\nM / H / F / G：书签 / 笔记 / 搜索 / 目录\nL / I / S：词典 / 书籍信息 / 设置\nR / V：阅读标尺（或旋转 PDF）/ 仿生阅读\nU / 退格：返回跳转前位置\nO：显示 / 隐藏快捷键列表
+Z · X · Font size	Z · X · 字号大小
+Space / Backspace: Next / Prev page (or TTS)\nJ / K: Next / Prev page · N / P: Next / Prev chapter\nT / B: Top / Bottom · U: Jump back · Enter: Fullscreen\nZ / X: Font size + / - · D: Cycle reading theme\nC / R / V: Scroll / Reading Ruler / Bionic Reading\nG / F / M / H: TOC / Search / Bookmark / Notes\nL / A / I / S: Dictionary / Read TTS / Info / Settings\nW / Q: PDF Reflow / Lock PDF scroll · O: This help	空格 / 退格：下一页 / 上一页（或控制 TTS）\nJ / K：下一页 / 上一页 · N / P：下一章 / 上一章\nT / B：顶部 / 底部 · U：返回前位 · 回车：全屏\nZ / X：字号 + / - · D：切换阅读主题\nC / R / V：滚动 / 阅读标尺 / 仿生阅读\nG / F / M / H：目录 / 搜索 / 书签 / 笔记\nL / A / I / S：词典 / 语音朗读 / 信息 / 设置\nW / Q：PDF 重排 / 锁定 PDF 横向滚动 · O：本帮助页
+Turn pages prev / next (or play TTS)	向上 / 向下翻页（或播放 TTS）
+Increase / decrease font size	增大 / 减小字号
+Cycle theme: Dark · Sepia · Light	循环切换主题：深色 · 羊皮纸 · 浅色
+Toggle Reading Ruler focus band	开启 / 关闭阅读标尺聚焦带
+Toggle Bionic Reading for faster focus	开启 / 关闭仿生阅读以提升专注度
+Swipe left for menu · Press O for all shortcuts	从左滑入打开菜单 · 按 O 查看所有快捷键
+CONTROLS	控制
+Passport Keyboard & Gestures	Passport 键盘与手势
+Tap any key below or press a physical key to inspect	点击下方任意按键或直接按下实体按键以查看功能
+Touch gestures: Tap Left / Right to turn page · Center for menu	触控手势：点击左 / 右侧翻页 · 点击中央呼出菜单
+PDF	PDF
+APPEARANCE	外观
+TOOLS	工具
+Lock PDF horizontal scroll	锁定 PDF 横向滚动
+Toggle PDF Reflow	开启 / 关闭 PDF 重排
+Reading Ruler / Rotate PDF	阅读标尺 / 旋转 PDF
+Jump to top	跳转到顶部
+Jump back	返回上一位置
+Shortcuts overlay	快捷键浮层
+Previous chapter	上一章
+Read aloud (TTS)	语音朗读 (TTS)
+Open Settings	打开设置
+Cycle reading theme	切换阅读主题
+Search in book	全书搜索
+Open Table of Contents	打开目录
+Next page / Scroll down	下一页 / 向下滚动
+Prev page / Scroll up	上一页 / 向上滚动
+Dictionary lookup	词典查词
+Increase font size	增大字号
+Decrease font size	减小字号
+Toggle Paged / Scroll mode	切换分页 / 滚动模式
+Next page / Play-Pause TTS	下一页 / 播放或暂停 TTS
+Jump to bottom	跳转到底部
+Next chapter	下一章
+Toggle Bookmark	添加 / 移除书签
+Fullscreen mode	全屏模式
+Keep horizontal position locked while zooming PDF pages.	在缩放 PDF 页面时保持水平位置锁定。
+Reflow PDF into clean, readable flowing text.	将 PDF 页面重排为清晰易读的流式文本。
+Toggle Reading Ruler focus band, or rotate PDF pages.	开关阅读标尺聚焦带，或在 PDF 阅读中旋转页面。
+Jump straight to the top of the current chapter or page.	直接跳转到当前章节或页面的顶部。
+Return to your previous reading position after jumping.	在跳转后快速返回您之前阅读的位置。
+View book metadata, progress, and reading statistics.	查看书籍元数据、阅读进度和阅读统计。
+Quickly show or hide the full shortcuts reference.	快速显示或隐藏完整快捷键参考列表。
+Move back to the previous chapter in the book.	返回书中的上一章。
+Start or stop automatic text-to-speech playback.	开始或停止自动语音朗读播放。
+Open reader appearance and behavior settings.	打开阅读器外观与操作设置。
+Cycle between Dark, Sepia, and Light reading themes.	在深色、羊皮纸与浅色阅读主题间循环切换。
+Search for keywords or phrases across the whole book.	在整本书中搜索关键词或短语。
+Open the chapter list to jump to any section.	打开章节列表以跳转到任意部分。
+Open your saved bookmarks, highlights, and notes.	打开已保存的书签、高亮和笔记。
+Advance to the next page or scroll down one step.	前往下一页或向下滚动一段。
+Go back one page or scroll up one step.	返回上一页或向上滚动一段。
+Look up word definitions while reading.	阅读时随时查询单词释义。
+Go back to the previous page or scroll up one step.	返回上一页或向上滚动一段。
+Increase reading font size by one step immediately.	立即将阅读字号增大一档。
+Decrease reading font size by one step immediately.	立即将阅读字号减小一档。
+Switch between paginated turning and continuous scroll.	在分页翻页和连续滚动之间切换。
+Bold word prefixes to help your eyes scan faster.	加粗单词前半部分以辅助视线快速扫读。
+Turn to next page, or play / pause TTS when active.	翻到下一页，或在朗读时播放 / 暂停 TTS。
+Jump straight to the bottom of the current chapter or page.	直接跳转到当前章节或页面的底部。
+Advance quickly to the next chapter in the book.	快速前往书中的下一章。
+Save or remove a bookmark on the current page.	为当前页添加或移除书签。
+Hide or show the status bar for distraction-free reading.	隐藏或显示状态栏以获得沉浸式阅读体验。
+Daily reading goal completed!	今日阅读目标已完成！
+Need	还需
+min left	分钟
+Keyboard & Gestures	键盘与手势
+Brightness	亮度
+Reader Screen Brightness	阅读界面屏幕亮度
+Saved independently per book format (EPUB, PDF, CBZ...)	按书籍格式分别独立保存（EPUB、PDF、CBZ...）
+Access PIN: 	访问 PIN 码: 
+OCR Text	OCR 文本
+Select Text (OCR)	选择文本 (OCR)
+Reflow	重排
+This PDF page has no OCR text layer.	此 PDF 页面不包含 OCR 文本层。
+This PDF page has no OCR text layer for text-to-speech.	此 PDF 页面不包含可用于语音朗读的 OCR 文本层。
+%1 characters selected	已选择 %1 个字符
+Long-press text to select a passage, or use an action below.	长按文字以选取段落，或使用下方操作。
+Copy Page	复制整页
+Highlight	高亮
+Highlight saved	已保存高亮
+ACCESS PIN	访问 PIN 码
+Enter this code in your browser to unlock	请在浏览器中输入此验证码以解锁
+Delete File from Device	从设备删除文件
+Delete file from device?	从设备删除文件？
+Delete Permanently	永久删除
+The file "%1" will be permanently deleted from device storage. Are you sure?	文件“%1”将从设备存储中永久删除。确定要继续吗？
+Deleted file: 	已删除文件: 
+Failed to delete file from storage.	无法从存储中删除该文件。
+Read from this page (TTS)	从当前页开始朗读 (TTS)
+Page %1/%2	第 %1/%2 页
+OCR	OCR
+Auto (Internal & SD Card)	自动（内置存储与 SD 卡）
+folders	个文件夹
+External SD (%1)	外置 SD 卡 (%1)
+Scan Folders	扫描文件夹
+Choose Scan Folders...	选择扫描文件夹...
+Choose Book Scan Folders	选择书籍扫描文件夹
+Scan Now	立即扫描
+Auto mode: Scanning all internal & SD storage	自动模式：正在扫描所有内置存储与 SD 卡
+Scanning %1 selected folders:	正在扫描已选择的 %1 个文件夹：
+Remove	移除
+Select storage volume to browse folders	选择存储卷以浏览文件夹
+✓ Selected	✓ 已选择
++ Select This	+ 选择此项
+Select	选择
+Select This Folder	选择此文件夹
+Deselect This Folder	取消选择此文件夹
+Scanning book library...	正在扫描书库...
+App Update	应用更新
+Update available: 	发现可用更新: 
+CURRENT VERSION	当前版本
+Update source: GitHub (MN1356/libris-reader-bb10)	更新源：GitHub (MN1356/libris-reader-bb10)
+Install flow: Downloads .bar into barinstaller folder, closes the app, wait ~2 minutes before reopening.	安装流程：将 .bar 下载到 barinstaller 文件夹后关闭应用，请等待约 2 分钟后再重新打开。
+Checking...	正在检查...
+Check GitHub for Updates	检查 GitHub 更新
+NEW GITHUB RELEASE	GITHUB 新版本发布
+New Version: 	新版本: 
+Download & Install via BarInstaller	通过 BarInstaller 下载并安装
+Cancel Download	取消下载
+Move to BarInstaller & Quit	移至 BarInstaller 并退出
+Install via BarInstaller	通过 BarInstaller 安装
+Later	稍后
+Update %1 downloaded and ready for BarInstaller:\n%2\n\nThe app will close automatically before installation.\nPlease WAIT ABOUT 2 MINUTES before reopening Libris!	更新 %1 已下载完成并准备好通过 BarInstaller 安装：\n%2\n\n应用将在安装前自动关闭。\n请等待约 2 分钟后再重新打开 Libris！
+Checking GitHub for updates...	正在检查 GitHub 更新...
+No GitHub releases found yet.	暂未在 GitHub 上发现任何发布版本。
+Update check failed: 	检查更新失败: 
+Invalid response from GitHub.	GitHub 返回了无效的响应。
+Latest release (%1) has no .bar file attached.	最新版本 (%1) 未附带 .bar 安装包。
+New version available: %1	发现新版本：%1
+You are on the latest version (%1).	当前已是最新版本 (%1)。
+Cannot write file to BarInstaller folder.	无法将文件写入 BarInstaller 文件夹。
+Downloading update...	正在下载更新...
+Downloading: %1%	正在下载：%1%
+Update download failed: 	更新下载失败: 
+Downloaded .bar file is invalid or corrupted.	下载的 .bar 文件无效或已损坏。
+Download complete! Ready for BarInstaller.	下载完成！已准备好通过 BarInstaller 安装。
+Update download cancelled.	已取消更新下载。
+Failed to move .bar file into BarInstaller folder.	无法将 .bar 文件移至 BarInstaller 文件夹。
+Recognizing Vietnamese OCR...	正在识别越南语 OCR...
+Vietnamese OCR	越南语 OCR
+Vietnamese OCR completed	越南语 OCR 识别完成
+No text recognized on this page	此页面未识别出任何文字
+READER TAP ZONES	阅读器点击区域
+Choose where to tap your screen to go back, advance pages, and open the reading menu:	选择屏幕上用于返回上一页、翻到下一页和呼出菜单的点击区域布局：
+Left (Back) • Center (Menu) • Right (Next)	左侧（上一页）• 中央（菜单）• 右侧（下一页）
+Left (Back) • Wide Right (Next) • Bottom (Menu)	左侧（上一页）• 右侧宽区（下一页）• 底部（菜单）
+Wide Left (Next) • Right (Back) • Bottom (Menu)	左侧宽区（下一页）• 右侧（上一页）• 底部（菜单）
+Top (Back) • Middle (Menu) • Bottom (Next)	顶部（上一页）• 中部（菜单）• 底部（下一页）
+Tap to turn pages	点击翻页
+On: tap or swipe to turn pages • Off: swipe only	开启：可点击或滑动翻页 • 关闭：仅滑动翻页
+Select Multiple	多选
+Select More...	选择更多...
+None selected	未选择任何书籍
+%1 selected	已选择 %1 项
+Select All	全选
+Deselect All	取消全选
+No books selected.	未选择任何书籍。
+Added %1 books to favorites	已将 %1 本书添加到收藏
+Removed %1 books from favorites	已将 %1 本书移出收藏
+Added %1 books to reading list	已将 %1 本书加入待读清单
+Removed %1 books from reading list	已将 %1 本书移出待读清单
+Marked %1 books as read	已将 %1 本书标记为已读完
+Marked %1 books as unread	已将 %1 本书标记为未读
+Removed %1 books from library	已从书库中移除 %1 本书
+Delete selected files?	删除选中的文件？
+%1 selected book files will be permanently deleted from storage. Are you sure?	选中的 %1 个书籍文件将从存储中永久删除。确定要继续吗？
+Deleted %1 files from storage.	已从存储中删除 %1 个文件。
+Added to shelf: 	已添加到书架: 
+Removed from shelf: 	已从书架移除: 
+Accent	口音
+American (US)	美式英语 (US)
+British (UK)	英式英语 (UK)
+International (Standard)	国际标准英语
+Rotate to Landscape	旋转为横屏
+Rotate to Portrait	旋转为竖屏
+Monday	星期一
+Tuesday	星期二
+Wednesday	星期三
+Thursday	星期四
+Friday	星期五
+Saturday	星期六
+Sunday	星期日
+January	一月
+February	二月
+March	三月
+April	四月
+May	五月
+June	六月
+July	七月
+August	八月
+September	九月
+October	十月
+November	十一月
+December	十二月
+Week %1/%2 - %3/%4/%5	第 %1/%2 周 - %3/%4/%5
+<1m	<1分钟
+%1m	%1分钟
+%1h%2m	%1小时%2分
+%1h	%1小时
+Calibrating...	正在校准...
+min/pg	分钟/页
+sec/pg	秒/页
+p	页
+Search by title, author or browse folders...	按书名、作者搜索或浏览文件夹...
+Ready to receive books	准备接收书籍
+Drag &amp; drop eBook files here	将电子书文件拖放到此处
+or click to browse files from your computer / phone	或点击从您的电脑 / 手机浏览并选择文件
+Select Book Files	选择书籍文件
+Transfer Queue	传输队列
+Device Library &amp; Backup	设备书库 &amp; 备份
+Download .librisbackup	下载 .librisbackup
+Load Books	加载书籍列表
+Click 'Load Books' to view and download books from BlackBerry to your PC.	点击“加载书籍列表”即可查看并将 BlackBerry 上的书籍下载到电脑。
+Uploaded files are automatically saved to	上传的文件将自动保存至
+and immediately indexed in your Libris Reader library on BlackBerry 10.	并立即编入 BlackBerry 10 上 Libris 阅读器的书库索引。
+Queued...	等待传输...
+Uploading: 	正在上传: 
+Saved to Libris	已保存至 Libris
+Upload failed	上传失败
+Connection error	连接错误
+Loading books...	正在加载书籍列表...
+No books found in library.	书库中未找到书籍。
+Failed to load book list.	无法加载书籍列表。
+Enter Book Drop Access PIN	输入传书访问 PIN 码
+Enter the 6-digit PIN displayed on your BlackBerry 10 screen.	请输入 BlackBerry 10 屏幕上显示的 6 位 PIN 码。
+Unlock	解锁
+Incorrect PIN. Please re-enter the 6 digits.	PIN 码错误，请重新输入 6 位数字。
+Too many wrong attempts. Wait 30s and try again.	错误次数过多，请等待 30 秒后再试。
+PIN session changed or expired. Please unlock again.	PIN 会话已变更或过期，请重新解锁。
+PIN unlocked	PIN 已解锁
+Lock	锁定

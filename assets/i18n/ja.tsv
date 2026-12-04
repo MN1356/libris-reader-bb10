@@ -1,0 +1,1687 @@
+Bookshelf	本棚
+Finished	読了
+No books in Bookshelf	本棚に本がありません
+Overview	概要
+Reading Overview	読書概要
+File Browser	ファイルブラウザ
+Currently Reading	読書中
+Currently reading	読書中
+No books currently being read	現在読んでいる本はありません
+Choose a book from 'File Browser' to start reading.	「ファイルブラウザ」から本を選んで読み始めましょう。
+Menu	メニュー
+MENU	メニュー
+TOOLS & UTILITIES	ツール＆ユーティリティ
+NAVIGATION	ナビゲーション
+VIEW MODE	表示モード
+UTILITIES	ユーティリティ
+Search Books	本を検索
+Search by title or author...	書名または著者名で検索...
+Results	検索結果
+BlackBerry 10 E-Book Reader	BlackBerry 10 電子書籍リーダー
+Native e-Book Reader	ネイティブ電子書籍リーダー
+Internal & SD Card	内部ストレージ＆SDカード
+← Up	← 上へ
+Back	戻る
+items	項目
+books	冊
+MicroSD Card	MicroSDカード
+MicroSD Card Storage	MicroSDカードストレージ
+External memory card	外部メモリカード
+Books Folder	Booksフォルダ
+Documents	ドキュメント
+Downloads	ダウンロード
+Internal Storage	内部ストレージ
+Internal Device Storage	端末の内部ストレージ
+Device Storage	端末ストレージ
+Go up one level	1つ上の階層へ
+All shared storage	すべての共有ストレージ
+Loading and scanning library...	ライブラリを読み込み・スキャン中...
+Opening book...	本を開いています...
+Please wait a moment...	しばらくお待ちください...
+Rendering content...	コンテンツを描画中...
+Rendering page...	ページを描画中...
+Settings	設定
+App Settings	アプリ設定
+About	アプリ情報
+Download Offline	オフラインダウンロード
+Done	完了
+Cancel	キャンセル
+Exit	終了
+Close Libris	Librisを終了
+Exit application	アプリを終了
+Exit Application	アプリを終了
+Exit Libris	Librisを終了
+Do you want to save reading progress and exit the application?	読書進捗を保存してアプリを終了しますか？
+Save progress and completely close Libris (prevent background running)	進捗を保存してLibrisを完全に終了する（バックグラウンド実行を防止）
+Save progress and completely close application?	進捗を保存してアプリを完全に終了しますか？
+Close	閉じる
+Save	保存
+Tap to dismiss	タップして閉じる
+Detailed View	詳細表示
+Mosaic View	モザイク表示
+View: Detailed List	表示: 詳細リスト
+View: Mosaic Grid	表示: モザイクグリッド
+View: Detailed List (tap to toggle)	表示: 詳細リスト（タップで切替）
+View: Mosaic Grid (tap to toggle)	表示: モザイクグリッド（タップで切替）
+Mosaic	モザイク
+Detailed	詳細
+List	リスト
+All Books	すべての本
+New	新規
+Filter & Sort	絞り込み＆並べ替え
+Open file...	ファイルを開く...
+Open file from device...	端末からファイルを開く...
+Rescan	再スキャン
+Rescan library	ライブラリを再スキャン
+No books found	本が見つかりません
+Copy e-books into microSD card or internal storage, then tap 'Rescan' or switch to 'File Browser'.	電子書籍をmicroSDカードまたは内部ストレージにコピーしてから、「再スキャン」をタップするか「ファイルブラウザ」に切り替えてください。
+Copy e-books (.epub, .txt, .fb2, .pdf, .djvu, .cbz, .mobi) to microSD card or documents folder, then tap 'Rescan' or 'Open file...'.	電子書籍（.epub, .txt, .fb2, .pdf, .djvu, .cbz, .mobi）をmicroSDカードまたはドキュメントフォルダにコピーし、「再スキャン」または「ファイルを開く...」をタップしてください。
+No matching books	一致する本がありません
+No books match the current search keyword or format filter.	現在の検索キーワードまたは形式フィルタに一致する本がありません。
+Reset filters & search	フィルタと検索をリセット
+Modified: 	更新日時: 
+Unknown	不明
+TXT Document	TXT文書
+PDF Document	PDF文書
+DjVu Document	DjVu文書
+CBZ Comic Book	CBZコミック
+MOBI eBook	MOBI電子書籍
+EPUB eBook	EPUB電子書籍
+FB2 FictionBook	FB2電子書籍
+Filter & Sort Books	本の絞り込み＆並べ替え
+Bookshelf (Reading & Finished)	本棚（読書中＆読了）
+Currently Reading only	読書中のみ
+GROUP BOOKS BY	グループ分け
+Group by:	グループ化:
+No grouping (Default)	グループなし（デフォルト）
+By Author	著者別
+By Series	シリーズ別
+ • By Author	 • 著者別
+ • By Series	 • シリーズ別
+Standalone Books	単独の本
+Series	シリーズ
+QUICK SEARCH	クイック検索
+Search title or author...	書名または著者名を入力...
+Clear search	検索をクリア
+SORT BOOKS BY	並べ替え基準
+Criteria	基準
+Date modified (Newest first)	更新日時（新しい順）
+Date modified (Oldest first)	更新日時（古い順）
+Title (A → Z)	書名（A → Z）
+Title (Z → A)	書名（Z → A）
+Author (A → Z)	著者名（A → Z）
+File size (Largest first)	ファイルサイズ（大きい順）
+FILTER BY FORMAT	形式で絞り込み
+All	すべて
+DISPLAY MODE	表示モード
+Mosaic (Grid)	モザイク（グリッド）
+Detailed List	詳細リスト
+Filters and sort preferences are automatically saved.	絞り込みと並べ替えの設定は自動的に保存されます。
+READING TIME STATS	読書時間の統計
+Today	今日
+Total Time	合計時間
+Today's Reading Time	今日の読書時間
+Total Reading Time	合計読書時間
+Keep up your daily reading habit	毎日の読書習慣を続けましょう
+READING VOLUME & PROGRESS	読書量と進捗
+In Library	ライブラリ内
+Reading	読書中
+Completed	読了
+Average Progress	平均進捗
+Library Completion Rate	ライブラリ読了率
+READING HISTORY	読書履歴
+No reading history yet	読書履歴はまだありません
+Open a book from 'Bookshelf' to start tracking your reading time and progress!	「本棚」から本を開いて、読書時間と進捗の記録を始めましょう！
+Time read: 	読書時間: 
+Continue	続きを読む
+hours	時間
+minutes	分
+seconds	秒
+Less than 1 min	1分未満
+Book Details	本の詳細
+Details	詳細情報
+Genre	ジャンル
+Description	あらすじ・説明
+Show more	もっと見る
+Show less	閉じる
+Not specified	指定なし
+No description available for this book.	この本の説明はありません。
+File Path	ファイルパス
+chapters	章
+pages	ページ
+Reading Progress	読書進捗
+PUBLICATION & FILE INFO	出版・ファイル情報
+Previous	前へ
+Next	次へ
+Previous Chapter	前の章
+Next Chapter	次の章
+Reader Settings	読書設定
+Theme	テーマ
+Full screen	全画面表示
+Exit full screen	全画面を終了
+Light	ライト
+Invert Colors	色を反転
+Mode: Paged	モード: ページ送り
+Mode: Scroll	モード: スクロール
+Text Reflow (OCR)	テキストリフロー (OCR)
+Original PDF View	元のPDF表示
+Rotate 90°	90°回転
+Zoom in +	拡大 +
+Zoom out -	縮小 -
+Font size +	フォントサイズ +
+Font size -	フォントサイズ -
+Chapter	章
+Chapter 	章 
+Page	ページ
+Page 	ページ 
+Cover Page	表紙
+Find	検索
+Read aloud	音声読み上げ
+Read Aloud (TTS)	音声読み上げ (TTS)
+Stop reading	読み上げを停止
+Stop TTS	TTSを停止
+Loading audio...	音声を読み込み中...
+Speed	速度
+VOICE READER	音声読み上げ
+Speech speed	読み上げ速度
+Voice Pitch	声の高さ（ピッチ）
+Pitch	ピッチ
+Deep / Low	低い
+High	高い
+Very High	とても高い
+Online TTS Source	オンラインTTSソース
+Google TTS - Natural (Recommended)	Google TTS - 自然（推奨）
+Google TTS - Fast (Mobile)	Google TTS - 高速（モバイル）
+Google APIs TTS	Google APIs TTS
+Test Voice	音声をテスト
+Clear audio cache	音声キャッシュを消去
+Audio cache cleared.	音声キャッシュを消去しました。
+All audio cache cleared.	すべての音声キャッシュを消去しました。
+READING SETTINGS	読書設定
+Reading Settings	読書設定
+Apply	適用
+FOOTER INFORMATION	フッター情報
+Current chapter	現在の章
+Book progress	本全体の進捗
+Battery level	電池残量
+Time	時刻
+Page turning	ページめくり
+Swipe	スワイプ
+Scroll	スクロール
+Swipe or tap screen edges to turn page. Tap center for menu.	画面端のスワイプまたはタップでページめくり。中央タップでメニュー表示。
+Background color	背景色
+Dark	ダーク
+Sepia	セピア
+Font size:	フォントサイズ:
+Font size	フォントサイズ
+Quick Font Size Presets	フォントサイズプリセット
+Very Small (14px)	極小 (14px)
+Small (16px)	小 (16px)
+Normal (18px)	標準 (18px)
+Large (22px)	大 (22px)
+Very Large (26px)	極大 (26px)
+Very small	極小
+Small	小
+Standard	標準
+Large	大
+Very large	極大
+Line spacing	行間
+Tight	狭い
+Loose	広い
+PAGE MARGINS	ページ余白
+Top:	上:
+Bottom:	下:
+Left:	左:
+Right:	右:
+Reset margins (16px)	余白をリセット (16px)
+Reading Font Family	読書用フォント
+Default (Slate Pro)	デフォルト (Slate Pro)
+Clean (Sans-Serif)	ゴシック体 (Sans-Serif)
+Classic Book (Serif)	明朝体・セリフ (Serif)
+News & Editorial	新聞・エディトリアル
+Classic Novel	古典小説
+Typewriter (Monospace)	等幅 (Monospace)
+Book Default	本のデフォルト
+Original embedded stylesheet	埋め込みスタイルシートをそのまま使用
+Rotate PDF:	PDFを回転:
+Invert PDF colors:	PDFの色を反転:
+Sample preview: Font size, background color, and page margins when reading.	サンプルプレビュー：読書時のフォントサイズ、背景色、ページ余白を確認できます。
+Sample text: Font size, background color and line spacing in reader.	サンプルテキスト：読書画面でのフォントサイズ、背景色、行間です。
+BOOKSHELF & LANGUAGE	本棚と言語
+THEME	テーマ
+Bookshelf display style	本棚の表示スタイル
+Detailed list	詳細リスト
+App language	アプリ言語
+TTS Voice Language	TTS音声言語
+Auto Detect (Recommended)	自動検出（推奨）
+Slow 0.8x	遅い 0.8x
+Normal 1.0x	標準 1.0x
+Fast 1.25x	速い 1.25x
+Very fast 1.5x	とても速い 1.5x
+Rescan storage & SD card	ストレージとSDカードを再スキャン
+Automatically scans for books on SD card and storage.	SDカードと内部ストレージ内の本を自動的にスキャンします。
+Native E-Book Reader for BlackBerry 10.\n• Supported formats: EPUB, TXT, FB2, PDF, DJVU, CBZ, MOBI\n• PDF & DJVU engine: Poppler & Libris Vector Engine C++\n• Optimized for touchscreens and keyboards (Q10, Classic, Passport).	BlackBerry 10向けネイティブ電子書籍リーダー。\n• 対応形式: EPUB, TXT, FB2, PDF, DJVU, CBZ, MOBI\n• PDF & DJVUエンジン: Poppler & Libris Vector Engine C++\n• タッチスクリーンおよび物理キーボード（Q10, Classic, Passport）に最適化。
+Continue Reading ›	続きを読む ›
+Continue Reading	続きを読む
+Unknown Author	著者不明
+Read 	既読 
+Unread	未読
+Select book to open	開く本を選択
+Date modified: Newest	更新日時: 新しい順
+Date modified: Oldest	更新日時: 古い順
+Title: A to Z	書名: A〜Z
+Title: Z to A	書名: Z〜A
+Author: A to Z	著者名: A〜Z
+File size: Largest	ファイルサイズ: 大きい順
+LANGUAGE / NGÔN NGỮ	言語 / LANGUAGE
+THEME & COLORS	テーマ＆カラー
+Dark (OLED)	ダーク (OLED)
+READING MODE (EPUB, TXT, FB2)	読書モード (EPUB, TXT, FB2)
+Paged (Horizontal swipe)	ページ送り（横スワイプ）
+Continuous scroll (Vertical)	連続スクロール（縦）
+CONTENT FONT SIZE	本文フォントサイズ
+A - (Smaller)	A -（小さく）
+A + (Larger)	A +（大きく）
+Sample text: This font size and color scheme will be applied while reading.	サンプルテキスト：このフォントサイズと配色が読書中に適用されます。
+HOME DISPLAY MODE	ホーム表示モード
+LIBRARY MANAGEMENT	ライブラリ管理
+Deep scans all folders on microSD (Book, Books, Download, Documents, etc.) and internal storage.	microSD（Book, Books, Download, Documentsなど）および内部ストレージのすべてのフォルダを深くスキャンします。
+ABOUT APPLICATION	アプリについて
+Native E-Book Reader for BlackBerry 10.\n• Supported formats: EPUB, TXT, FB2, PDF, DJVU, CBZ, MOBI\n• PDF & DJVU Engine: Poppler & Libris Vector Engine C++\n• Optimized for touchscreens & hardware keyboards (Q10/Classic/Passport).	BlackBerry 10向けネイティブ電子書籍リーダー。\n• 対応形式: EPUB, TXT, FB2, PDF, DJVU, CBZ, MOBI\n• PDF & DJVUエンジン: Poppler & Libris Vector Engine C++\n• タッチスクリーン＆物理キーボード（Q10/Classic/Passport）に最適化。
+Select Book (EPUB, TXT, FB2, PDF, DJVU, CBZ, MOBI)	本を選択 (EPUB, TXT, FB2, PDF, DJVU, CBZ, MOBI)
+Table of Contents	目次
+Filter chapters...	章を絞り込み...
+Search	検索
+Search in Book	本の中を検索
+Find in Chapter	章内を検索
+Enter search keyword...	検索キーワードを入力...
+Enter word to find in chapter	章内で検索する語句を入力
+Full Book	本全体
+In Chapter	章内
+Search Results	検索結果
+Results: 	検索結果: 
+Found %1 results in chapter	章内で%1件の結果が見つかりました
+Result %1 in chapter	章内の結果 %1
+No search results found.	検索結果が見つかりませんでした。
+No results found in chapter	章内に結果が見つかりません
+No results found in chapter.	章内に結果が見つかりませんでした。
+No results found in book.	本の中に結果が見つかりませんでした。
+Try searching with a shorter keyword.	より短いキーワードで検索してみてください。
+Searching across book...	本全体を検索中...
+▲ Prev	▲ 前へ
+▼ Next	▼ 次へ
+Chapters	章数
+Pages	ページ数
+Modified	更新日時
+Reading Time	読書時間
+Dictionary	辞書
+Translate	翻訳
+Dictionary & Translate	辞書＆翻訳
+Dictionary & Translation	辞書＆翻訳
+Offline Dict	オフライン辞書
+Online Dict	オンライン辞書
+Translate Tools	翻訳ツール
+Enter word to lookup...	調べる単語を入力...
+Enter text to translate...	翻訳するテキストを入力...
+Lookup	検索
+Online Lookup	オンライン検索
+Translate Now	今すぐ翻訳
+Copy	コピー
+Speak (TTS)	読み上げ (TTS)
+Copied to clipboard	クリップボードにコピーしました
+Looking up online...	オンラインで検索中...
+Looking up online dictionary...	オンライン辞書で検索中...
+Translating text...	テキストを翻訳中...
+Original Text	原文
+Source text:	原文:
+Translation	訳文
+Translation:	訳文:
+From:	翻訳元:
+Translate to:	翻訳先:
+To:	翻訳先:
+Auto Detect	自動検出
+Suggestions: 	候補: 
+No online dictionary definitions found.	オンライン辞書で定義が見つかりませんでした。
+Top translation engines:	主な翻訳エンジン:
+Text Reflow Mode	テキストリフローモード
+Original Page Mode	元のページモード
+No OCR text layer found	OCRテキストレイヤーが見つかりません
+This PDF page contains scanned images with no OCR text layer.	このPDFページはスキャン画像であり、OCRテキストレイヤーがありません。
+Tap Reflow on the toolbar to return to original page view.	ツールバーのリフローをタップすると元のページ表示に戻ります。
+Reading 	読書中 
+Open in Browser	ブラウザで開く
+Google Translate	Google翻訳
+Bing Translator	Bing翻訳
+DeepL Translator	DeepL翻訳
+Cambridge Dictionary	Cambridge辞書
+Soha Dictionary	Soha辞書
+English	英語
+Vietnamese	ベトナム語
+French	フランス語
+German	ドイツ語
+Russian	ロシア語
+Chinese (Simplified)	中国語（簡体字）
+Chinese (Traditional)	中国語（繁体字）
+Japanese	日本語
+Korean	韓国語
+Spanish	スペイン語
+Portuguese	ポルトガル語
+Italian	イタリア語
+Thai	タイ語
+Indonesian	インドネシア語
+Arabic	アラビア語
+Import books...	本をインポート...
+Read %1%	%1% 読了
+Native e-Book reader for BlackBerry 10.\n• Version: 2.0.0\n• Formats: EPUB, TXT, FB2, PDF, DJVU, CBZ, MOBI\n• Built with BlackBerry Cascades Qt C++.	BlackBerry 10向けネイティブ電子書籍リーダー。\n• バージョン: 2.0.0\n• 対応形式: EPUB, TXT, FB2, PDF, DJVU, CBZ, MOBI\n• BlackBerry Cascades Qt C++で構築。
+Recent	最近読んだ本
+Contents	目次
+Open	開く
+Open File	ファイルを開く
+Open Bookshelf	本棚を開く
+Go to Parent Folder	親フォルダへ移動
+Refresh	更新
+Recent Books	最近読んだ本
+RECENTLY READ BOOKS	最近読んだ本
+No recently opened books	最近開いた本はありません
+Untitled	無題
+Open a book from 'Bookshelf' or tap 'Open File' to start reading!	「本棚」から本を開くか、「ファイルを開く」をタップして読書を始めましょう！
+No table of contents available	目次がありません
+Open a book from 'Bookshelf' or 'Recent' to view chapters and navigate quickly.	「本棚」または「最近読んだ本」から本を開くと、章の一覧を表示して素早く移動できます。
+Go to Bookshelf	本棚へ移動
+Filter by chapter title...	章のタイトルで絞り込み...
+Folder is empty or contains no compatible books	フォルダが空か、対応する本がありません
+Total time	合計時間
+READING TIME STATISTICS	読書時間の統計
+READING TIME	読書時間
+In library	ライブラリ内
+Average progress	平均進捗
+Maintain a daily reading habit to expand your knowledge!	毎日の読書習慣を続けて知識を広げましょう！
+View full library ›	ライブラリ全体を見る ›
+OVERVIEW	概要
+BOOKSHELF PROGRESS	本棚の進捗
+Start Reading	読書を始める
+Open a book from memory card or browse bookshelf to start tracking your reading progress.	メモリカードから本を開くか本棚を参照して、読書進捗の記録を始めましょう。
+Total accumulated	累計読書時間
+Average completion progress	平均読了率
+View all in Recent	最近読んだ本をすべて表示
+Display & Appearance	表示と外観
+Font, font size, line spacing, reading theme	フォント、フォントサイズ、行間、読書テーマ
+Reading & Scrolling	読書とスクロール
+Reading & Navigation	読書とナビゲーション
+Page turning, scroll mode, Q20 trackpad, Passport touch	ページめくり、スクロールモード、Q20トラックパッド、Passportタッチ操作
+Footer Information	フッター情報
+Chapter title, progress %, battery and real-time clock	章タイトル、進捗%、電池残量、リアルタイム時計
+Text-To-Speech (TTS)	音声読み上げ (TTS)
+Voice Reader (TTS)	音声読み上げ (TTS)
+Voice language, playback speed and audio cache	音声言語、再生速度、音声キャッシュ
+Bookshelf & Management	本棚と管理
+Mosaic/List view, grouping, book folder scanning	モザイク/リスト表示、グループ分け、本フォルダのスキャン
+About Application	アプリについて
+Libris v2.0, technology and device support	Libris v2.0、技術情報と対応端末
+THEME & APPEARANCE	テーマ＆外観
+FONT SIZE & SPACING	フォントサイズ＆行間
+Line Spacing	行間
+Normal	標準
+Wide	広い
+TEXT PREVIEW	テキストプレビュー
+Sample text: Font size, background color and margins applied while reading.	サンプルテキスト：読書時に適用されるフォントサイズ、背景色、余白です。
+READING MODE	読書モード
+Page turn method	ページめくり方法
+FOOTER DISPLAY ITEMS	フッター表示項目
+Current chapter title	現在の章タイトル
+Show reading chapter title in the footer	フッターに現在読んでいる章のタイトルを表示
+Overall book progress	本全体の進捗
+Reading progress (% and page)	読書進捗（%とページ）
+Show current page and percentage (%) completed	現在のページ数と完了率（%）を表示
+Device battery level	端末の電池残量
+Monitor phone battery percentage while reading	読書中に端末の電池残量（%）を確認
+Real-time clock	リアルタイム時計
+Clock	時計
+Show current hour:minute without pulling down notification shade	通知シェードを下ろさずに現在の時:分を表示
+QUICK ACTIONS	クイック操作
+Enable All	すべて有効
+Disable All	すべて無効
+Tip: The footer is discreetly integrated at the bottom of the screen with subtle text colors matching light, sepia and dark modes.	ヒント：フッターは画面下部に控えめに統合され、ライト・セピア・ダークの各モードに合わせた目に優しい文字色で表示されます。
+VOICE CONFIGURATION	音声設定
+Voice Speed	読み上げ速度
+AUDIO CACHE	音声キャッシュ
+Clear cached temporary audio files to free up device storage.	一時的にキャッシュされた音声ファイルを削除して端末の空き容量を増やします。
+SMART READING FEATURES	スマート読み上げ機能
+• Intelligent sentence boundary detection matching natural cadence.\n• Continuous playback across chapter transitions.\n• Integrated floating audio controls inside reader canvas.	• 自然な抑揚に合わせたインテリジェントな文末検出。\n• 章をまたいだ連続再生。\n• リーダー画面内に統合されたフローティング音声コントロール。
+BOOKSHELF VIEW	本棚の表示
+RESCAN BOOKS	本を再スキャン
+Rescan all storage and MicroSD card	すべてのストレージとmicroSDカードを再スキャン
+Help	ヘルプ
+Changelog	更新履歴
+Version 2.0.0 (Build 66) • BlackBerry 10	バージョン 2.0.0 (Build 66) • BlackBerry 10
+Native C++ & Cascades e-Book Reader handcrafted for BlackBerry 10.	BlackBerry 10向けに作られたネイティブC++＆Cascades電子書籍リーダー。
+Libris delivers a native, fluid, and optimized e-reading experience for BlackBerry 10. Features a slide-out Navigation Drawer, comprehensive e-book format support, instant offline dictionary definitions, and Text-To-Speech (TTS) voice reading.	LibrisはBlackBerry 10向けに最適化された滑らかでネイティブな読書体験を提供します。スライド式ナビゲーションドロワー、幅広い電子書籍フォーマットへの対応、即座に引けるオフライン辞書、音声読み上げ（TTS）機能を備えています。
+CORE ENGINES & TECHNOLOGY	コアエンジン＆技術
+• PDF & DJVU Engine: Libris Vector Engine combining Poppler C++ and DjVuLibre for crisp, fast rendering.\n• EPUB & FB2 Parser: Lightweight pugixml DOM parser C++ and high-speed miniz decompression.\n• Vietnamese Charsets: Automatic encoding detection (UTF-8, UTF-16, TCVN3, Windows-1258, VNI) for TXT files.\n• Voice Engine (TTS): Native integration with BlackBerry Multimedia Services speech synthesis.\n• Offline Dictionary: Embedded SQLite database for instant word definition lookups without internet.	• PDF & DJVUエンジン: Poppler C++とDjVuLibreを組み合わせたLibris Vector Engineにより高速・高精細な描画を実現。\n• EPUB & FB2パーサー: 軽量なpugixml DOM C++パーサーと高速なminiz展開。\n• ベトナム語文字コード: TXTファイルの文字コード（UTF-8, UTF-16, TCVN3, Windows-1258, VNI）を自動判別。\n• 音声エンジン (TTS): BlackBerry Multimedia Services音声合成とのネイティブ連携。\n• オフライン辞書: 内蔵SQLiteデータベースによりインターネット接続なしで即座に単語の意味を検索。
+SUPPORTED DOCUMENT FORMATS	対応ドキュメント形式
+• EPUB (.epub): EPUB 2.0 & 3.0 standards with embedded fonts, images, and NCX TOC.\n• MOBI (.mobi, .prc): Mobipocket / Kindle eBook format with embedded images & TOC.\n• CBZ (.cbz): Comic book archive with smooth page flipping and ComicInfo parsing.\n• PDF (.pdf): Native vector graphic rendering and Text Reflow OCR mode.\n• DJVU (.djvu, .djv): High-compression scanned books and documents.\n• FB2 (.fb2): FictionBook format with full footnote annotations.\n• TXT (.txt): Plain text with automatic Vietnamese charset decoding.	• EPUB (.epub): 埋め込みフォント・画像・NCX目次に対応したEPUB 2.0 & 3.0規格。\n• MOBI (.mobi, .prc): 埋め込み画像＆目次対応のMobipocket / Kindle電子書籍形式。\n• CBZ (.cbz): 滑らかなページめくりとComicInfo解析に対応したコミックアーカイブ。\n• PDF (.pdf): ネイティブベクター描画およびテキストリフローOCRモード。\n• DJVU (.djvu, .djv): 高圧縮スキャン書籍・文書。\n• FB2 (.fb2): 脚注表示に完全対応したFictionBook形式。\n• TXT (.txt): ベトナム語文字コード自動デコード対応のプレーンテキスト。
+COPYRIGHT & LICENSE	著作権＆ライセンス
+• Author: NhatLee (Libris Developer Team)\n• PDF & DjVu Vector Engine: Libris Engine\n• License: Open-source software under GNU General Public License v2 (GPLv2)\n• Environment: BlackBerry 10 Native SDK 10.3.1, QNX Momentics IDE.	• 作者: NhatLee (Libris開発チーム)\n• PDF & DjVuベクターエンジン: Libris Engine\n• ライセンス: GNU General Public License v2 (GPLv2)に基づくオープンソースソフトウェア\n• 開発環境: BlackBerry 10 Native SDK 10.3.1, QNX Momentics IDE。
+NATIVE BB10 GESTURES	BB10ネイティブジェスチャー
+• Left Bezel Swipe: Slide out native Navigation Drawer (Reading, Recent, Contents, Bookshelf, File Browser). You can also tap the Menu icon on the bottom action bar.\n• Top Bezel Swipe: Pull down standard BlackBerry 10 application menu for quick access to Settings and About.\n• Tap Center Canvas: Toggle full-screen reading mode (hide or show top title bar and bottom toolbar).\n• Swipe Right Edge: Open Action Overflow sheet.	• 左ベゼルスワイプ: ナビゲーションドロワー（読書中、最近読んだ本、目次、本棚、ファイルブラウザ）を引き出します。下部アクションバーのメニューアイコンからも開けます。\n• 上ベゼルスワイプ: BlackBerry 10標準のアプリメニューを引き下げて、設定やアプリ情報に素早くアクセスできます。\n• 画面中央をタップ: 全画面読書モードを切り替え（上部タイトルバーと下部ツールバーの表示/非表示）。\n• 右端をスワイプ: アクションオーバーフローシートを開きます。
+HARDWARE KEYBOARD SHORTCUTS	ハードウェアキーボードショートカット
+• Space: Turn to next page / Pause or Resume Voice (TTS).\n• N: Turn to next page.\n• P / U: Turn to previous page.\n• J / K: Scroll down / up by line (Scroll mode).\n• Z / W: Zoom In / Out font size.\n• G / M: Open Table of Contents (Go to / Menu).\n• T / B: Jump to Top / Bottom of book.\n• R: Rotate PDF page 90°.\n• V: Invert Day / Night reading colors.\n• F: Search keywords in book / Toggle Fullscreen.\n• A / X: Toggle Text-To-Speech voice reading.\n• D / L: Offline dictionary definition & translation lookup.\n• H: Bookmark current page.\n• O: Open new book file from storage or SD card.\n• S: Open Display & Font Settings.\n• I: View Book Information.	• Space: 次のページへ / 音声読み上げ（TTS）の一時停止・再開。\n• N: 次のページへ。\n• P / U: 前のページへ。\n• J / K: 1行下へ / 上へスクロール（スクロールモード時）。\n• Z / W: フォントサイズを拡大 / 縮小。\n• G / M: 目次を開く（移動 / メニュー）。\n• T / B: 本の先頭 / 末尾へジャンプ。\n• R: PDFページを90°回転。\n• V: 昼 / 夜モードの色を反転。\n• F: 本の中を検索 / 全画面表示を切替。\n• A / X: 音声読み上げ（TTS）の開始/停止。\n• D / L: オフライン辞書検索＆翻訳。\n• H: 現在のページにしおりを追加。\n• O: ストレージまたはSDカードから新しい本を開く。\n• S: 表示＆フォント設定を開く。\n• I: 本の詳細情報を表示。
+SPECIAL DEVICE HARDWARE	対応端末の特殊ハードウェア
+• BlackBerry Passport: Touch-enabled physical keyboard allows swiping directly across key rows to turn pages or scroll smoothly without obstructing the screen.\n• BlackBerry Classic (Q20): Optical Trackpad navigation provides precision line scrolling and physical navigation button support.	• BlackBerry Passport: タッチ対応物理キーボード上で指をスワイプし、画面を遮ることなくページめくりや滑らかなスクロールが行えます。\n• BlackBerry Classic (Q20): 光学式トラックパッドによる精密な行スクロールおよび物理ナビゲーションキー操作に対応。
+CHANGELOG BY BUILD	ビルド別更新履歴
+• Build 65 - 66 (Latest):\n  - Monochrome Library Icon: Converted Library tab icon to clean black-and-white, matching the native BlackBerry 10 design.\n  - Complete Bilingual Sync: 100% unified English and Vietnamese for About, Help, Settings, and Action menus.\n  - Minimalist Reading Card: Removed distracting borders and redundant badges for a clean reading card.\n  - Polished Voice Reading (TTS): Refined text-to-speech reading on book pages, with Spacebar pause/play and auto-page turning.\n  - Streamlined UI Descriptions: Condensed menu labels and settings descriptions for quick glancing on compact BB10 screens.\n\n• Build 50 - 64:\n  - Persistent Data Storage: Automatically saves and restores reading history and progress in shared documents across reinstalls.\n  - Offline SQLite Dictionary: Instant word definition and translation popup when selecting text, no internet required.\n  - Reading Statistics Sheet: Detailed tracking of reading sessions, reading speed, and completion estimates.\n  - Comprehensive Keyboard Shortcuts: Full physical keyboard navigation for BlackBerry Passport, Classic Q20, and Q10.\n\n• Build 30 - 49 (Version 2.0.0):\n  - 5-Tab Navigation Drawer: Native slide-out menu with Reading, Recent, Contents, Bookshelf, and File Browser.\n  - Optimized Libris Engine: High-performance rendering for PDF and DJVU with intelligent memory page caching.\n  - Automatic Vietnamese Charset Detection: Seamlessly reads TXT files in UTF-8, UTF-16, TCVN3, Windows-1258, and VNI.\n  - Full Info Screen: Standard BB10 page layout featuring About, Keyboard Guides, and Version Changelog.\n\n• Version 1.0.0 (Initial Release):\n  - Native BlackBerry Cascades C++ / Qt 4.8 e-book reader launch.\n  - EPUB 2/3 parser with cover image extraction and NCX TOC navigation.\n  - Active Frame cover displaying reading progress on the homescreen.	• Build 65 - 66（最新）:\n  - モノクロームの本棚アイコン: 本棚タブのアイコンをBlackBerry 10ネイティブデザインに合わせたシンプルな白黒アイコンに変更。\n  - バイリンガル表記の完全統一: アプリ情報、ヘルプ、設定、アクションメニューの表記を100%統一。\n  - ミニマルな読書カード: 目立つ枠線や余分なバッジを削除し、すっきりとしたカードデザインに刷新。\n  - 音声読み上げ（TTS）の洗練: ページ読み上げを改善し、Spaceキーでの再生/一時停止や自動ページ送りに対応。\n  - UI説明文の最適化: BB10のコンパクトな画面で一目で把握できるようメニューや設定の説明を簡潔化。\n\n• Build 50 - 64:\n  - 永続データ保存: 再インストール後も引き継げるよう、共有ドキュメント内に読書履歴と進捗を自動保存・復元。\n  - オフラインSQLite辞書: テキスト選択時にインターネット接続なしで即座に単語の意味や翻訳をポップアップ表示。\n  - 読書統計シート: 読書セッション、読書速度、完了予測を詳細に記録。\n  - 充実したキーボードショートカット: BlackBerry Passport、Classic Q20、Q10向けの完全な物理キーボード操作。\n\n• Build 30 - 49（バージョン 2.0.0）:\n  - 5タブ ナビゲーションドロワー: 読書中、最近読んだ本、目次、本棚、ファイルブラウザを備えたネイティブスライドメニュー。\n  - Librisエンジンの最適化: 賢いページキャッシュによる高速なPDFおよびDJVU描画。\n  - ベトナム語文字コード自動判別: UTF-8、UTF-16、TCVN3、Windows-1258、VNI形式のTXTファイルをシームレスに表示。\n  - 充実した情報画面: アプリ情報、キーボードガイド、更新履歴を備えた標準BB10ページレイアウト。\n\n• バージョン 1.0.0（初回リリース）:\n  - ネイティブBlackBerry Cascades C++ / Qt 4.8電子書籍リーダーのリリース。\n  - 表紙画像抽出およびNCX目次ナビゲーション対応EPUB 2/3パーサー。\n  - ホーム画面に読書進捗を表示するActive Frameカバー対応。
+Go to (Contents)	移動（目次）
+Add Bookmark	しおりを追加
+Remove Bookmark	しおりを削除
+Text Reflow	テキストリフロー
+Invert Colors (Night / Day)	色を反転（夜 / 昼）
+Stop Voice	音声を停止
+PDF OPTIONS	PDFオプション
+Back to Bookshelf	本棚に戻る
+Book Information	本の情報
+CONTENTS & NAVIGATION	目次＆ナビゲーション
+Read this book	この本を読む
+COLLECTION & STATUS	コレクション＆状態
+Show:	表示:
+Currently reading only	読書中のみ
+All books on device	端末内のすべての本
+★ Favorites	★ お気に入り
+📚 Reading List	📚 読書リスト
+✓ Finished	✓ 読了
+○ Unread	○ 未読
+Format:	形式:
+Filter and sort preferences are saved automatically.	絞り込みと並べ替えの設定は自動的に保存されます。
+Remove from Favorites	お気に入りから削除
+Add to Favorites	お気に入りに追加
+Favorite	お気に入り
+Remove from Reading List	読書リストから削除
+Add to Reading List	読書リストに追加
+Mark as Unread	未読にする
+Mark as Finished	読了にする
+Remove from Library	ライブラリから削除
+Rescan Library	ライブラリを再スキャン
+Added to favorites: 	お気に入りに追加: 
+Removed from favorites: 	お気に入りから削除: 
+Added to reading list: 	読書リストに追加: 
+Removed from reading list: 	読書リストから削除: 
+Marked as finished: 	読了にしました: 
+Marked as unread: 	未読にしました: 
+Removed from library: 	ライブラリから削除: 
+Read: 	既読: 
+BOOK DESCRIPTION	本の概要
+Read Now	今すぐ読む
+Open Book File	書籍ファイルを開く
+Cover	表紙
+Date Modified	更新日時
+Path	パス
+File path	ファイルパス
+File Size	ファイルサイズ
+Progress	進捗
+KEY FEATURES	主な機能
+p. 	p. 
+Previous page	前のページ
+Next page	次のページ
+Very small (14px)	極小 (14px)
+Very large (26px)	極大 (26px)
+Bookmarks & Notes	しおり＆メモ
+Notes & Bookmarks	メモ＆しおり
+Bookmarks	しおり
+Bookmark Page	しおりを追加
+Bookmarked: 	しおりを追加しました: 
+Bookmark removed	しおりを削除しました
++ Bookmark Current Page	+ 現在のページにしおりを追加
+Page Bookmarked (Tap to remove)	しおり登録済み（タップで削除）
+No bookmarks yet	しおりはまだありません
+No bookmarks or notes yet	しおりやメモはまだありません
+Bookmark pages or save quotes while reading to revisit them here.	読書中にしおりを挟んだり引用を保存すると、ここで見返すことができます。
+Tap '+ Bookmark Current Page' or press 'H' while reading to save this page.	読書中に「+ 現在のページにしおりを追加」をタップするか「H」キーを押すと、このページを保存できます。
+Go to page	ページへ移動
+Bookmark Note	しおりのメモ
+This bookmark:	このしおり:
+Filter bookmarks or notes...	しおりやメモを絞り込み...
+Highlights	ハイライト
+Notes	メモ
+Highlight Note	ハイライトのメモ
+HIGHLIGHTS & NOTES	ハイライト＆メモ
+Highlights & Notes	ハイライト＆メモ
+No highlights yet	ハイライトはまだありません
+Select text while reading and tap 'Highlight' to save and add notes.	読書中にテキストを選択して「ハイライト」をタップすると、保存してメモを追加できます。
+This book	この本
+All books	すべての本
+Filter quotes or notes...	引用やメモを絞り込み...
+Quote:	引用:
+Your note:	あなたのメモ:
+Note:	メモ:
+Enter note for this quote...	この引用へのメモを入力...
+Color:	色:
+Yellow	黄
+Green	緑
+Blue	青
+Pink	ピンク
+Orange	オレンジ
+Purple	紫
+Red	赤
+Save Note	メモを保存
+Edit note	メモを編集
+Add note	メモを追加
+Read quote	引用を読み上げ
+Delete Highlight	ハイライトを削除
+Delete	削除
+View	表示
+saved quotes	件の保存された引用
+Reading Statistics	読書統計
+Reading Stats	読書統計
+Statistics Calendar	統計カレンダー
+View monthly reading calendar, streaks & daily details	月間読書カレンダー、連続記録、日別詳細を表示
+MONTHLY READING CALENDAR	月間読書カレンダー
+MONTHLY TOTAL TIME	月間合計時間
+READING DAYS	読書日数
+DAILY AVERAGE	1日平均
+LONGEST STREAK	最長連続記録
+SELECTED DAY DETAILS	選択した日の詳細
+ALL-TIME READING SUMMARY	累計読書サマリー
+Total cumulative reading time	累計読書時間
+Total days with reading	合計読書日数
+Current reading streak	現在の連続読書日数
+Single day reading record	1日の最高読書記録
+Bookshelf reading summary	本棚の読書サマリー
+No reading activity on this day.	この日の読書記録はありません。
+No reading time recorded	読書時間の記録なし
+Total reading time: 	合計読書時間: 
+Less	少ない
+More	多い
+consecutive days	日連続
+days	日
+finished	読了
+reading	読書中
+None	なし
+Progress: 	進捗: 
+Mon	月
+Tue	火
+Wed	水
+Thu	木
+Fri	金
+Sat	土
+Sun	日
+Date	日付
+Calendar	カレンダー
+By Book	本別
+Trends	傾向
+SELECTED BOOK	選択中の本
+ALL BOOKS IN STATS	統計内のすべての本
+LAST 7 DAYS TREND	過去7日間の傾向
+DOCUMENT FORMAT DISTRIBUTION	ドキュメント形式の内訳
+Continue Reading This Book	この本の続きを読む
+TIME READ	読書時間
+ESTIMATED REMAINING	推定残り時間
+READING SPEED	読書速度
+PAGES READ	読んだページ数
+THIS WEEK TOTAL	今週の合計
+RECORD	最高記録
+ALL-TIME OVERVIEW	全期間の概要
+TOTAL READING TIME	合計読書時間
+TOTAL READING DAYS	合計読書日数
+CURRENT STREAK	現在の連続記録
+Longest reading streak record	最長連続読書記録
+BEST READING DAY	最高読書日
+No book reading data yet. Open a book to start tracking statistics!	読書データはまだありません。本を開いて統計の記録を始めましょう！
+DATA STORAGE & BACKUP	データ保存＆バックアップ
+Persistent storage directory:	永続保存ディレクトリ:
+Backup Now	今すぐバックアップ
+Restore	復元
+Data synced to 	データを同期しました: 
+Successfully restored all data from external storage.	外部ストレージからすべてのデータを復元しました。
+Data is synchronized with external storage.	データは外部ストレージと同期されています。
+Restored data from JSON file.	JSONファイルからデータを復元しました。
+External storage ready: 	外部ストレージの準備完了: 
+Libris automatically saves your reading history, per-book progress, currently reading book, and highlights into shared external storage. When you reinstall or update the app, your reading data will be 100% preserved.	Librisは読書履歴、本ごとの進捗、現在読んでいる本、ハイライトを共有外部ストレージに自動保存します。アプリを再インストールまたはアップデートしても、読書データは100%保持されます。
+Library	ライブラリ
+Files	ファイル
+Book Table of Contents	本の目次
+RECENT BOOKS	最近読んだ本
+Please close the book before opening a new one	新しい本を開く前に現在の本を閉じてください
+Failed to initialize reading interface	読書画面の初期化に失敗しました
+Failed to initialize reading interface:\n	読書画面の初期化に失敗しました:\n
+Cannot open book. File may be corrupted or unsupported.	本を開けません。ファイルが破損しているか未対応の形式です。
+Open a book from 'Library' or tap 'Open File' to start reading with Libris!	「ライブラリ」から本を開くか「ファイルを開く」をタップしてLibrisで読書を始めましょう！
+Libris	Libris
+Libris TTS	Libris TTS
+List View	リスト表示
+Grid View	グリッド表示
+Read from Start	最初から読む
+No favorite books	お気に入りの本がありません
+No favorite books yet	お気に入りの本はまだありません
+Tap the bookmark icon in the reader to add books to Favorites.	リーダー内のしおりアイコンをタップして本をお気に入りに追加できます。
+Your bookshelf is empty or you haven't marked any favorite books.\nOpen a file or browse folders to start reading and add favorites!	本棚が空か、お気に入りに登録された本がありません。\nファイルを開くかフォルダを参照して読書を始め、お気に入りを追加しましょう！
+Text Mode (Reflow OCR)	テキストモード (リフローOCR)
+Bookmark Book	本にしおりを挟む
+To Bookshelf	本棚へ
+Book info	本の情報
+Themes, fonts & page margins	テーマ、フォント＆ページ余白
+Reading progress, battery & clock	読書進捗、電池残量＆時計
+Voices, languages & offline playback	音声、言語＆オフライン再生
+Bookshelf layout & rescan data	本棚レイアウト＆データ再スキャン
+Version 2.0 & help guide	バージョン2.0＆ヘルプガイド
+Font Family	フォント種類
+Sample text: Preview font size, theme color, and page margins.	サンプルテキスト：フォントサイズ、テーマ色、ページ余白をプレビューできます。
+Rotate PDF page:	PDFページを回転:
+PDF DOCUMENT OPTIONS	PDFドキュメントオプション
+Paged	ページ送り
+ITEMS SHOWN AT PAGE BOTTOM	ページ下部の表示項目
+Time clock	時計
+Bookshelf view style	本棚の表示スタイル
+Mosaic Grid	モザイクグリッド
+RESCAN BOOK DATA	書籍データの再スキャン
+Rescan all storage and memory card	すべてのストレージとメモリカードを再スキャン
+Libris automatically saves your entire reading history, per-book progress, current reading book, and highlights to shared external storage. When you reinstall or update the app, all reading data is 100% preserved.	Librisは読書履歴全体、本ごとの進捗、現在読んでいる本、ハイライトを共有外部ストレージに自動保存します。アプリを再インストールまたはアップデートしても、すべての読書データは100%保持されます。
+VOICE ENGINE & VOICES	音声エンジン＆ボイス
+Voice engine	音声エンジン
+Google Translate TTS	Google翻訳 TTS
+Google Gemini AI	Google Gemini AI
+Google AI Studio API Key:	Google AI Studio APIキー:
+Test API Key	APIキーをテスト
+Testing connection...	接続をテスト中...
+AI Model	AIモデル
+AI Voice	AI音声
+Reading style	読み上げスタイル
+Auto by book genre	本のジャンルに合わせて自動
+Storytelling, expressive	物語風・表情豊か
+Formal, authoritative	フォーマル・重厚
+Relaxed, soothing	リラックス・穏やか
+Custom	カスタム
+LANGUAGE & SPEED	言語＆速度
+Content language	コンテンツの言語
+Slow	遅い
+Fast	速い
+Very fast	とても速い
+Preview Selected Voice	選択した音声をプレビュー
+PLAYBACK & OFFLINE OPTIONS	再生＆オフラインオプション
+Playback mode	再生モード
+Online	オンライン
+Offline	オフライン
+Auto next chapter	自動で次の章へ
+Download entire chapter for Offline listening	オフライン再生用に章全体をダウンロード
+Downloading: 	ダウンロード中: 
+Puck (Male - Warm, Natural)	Puck（男性 - 温かみがあり自然）
+Charon (Male - Deep, Expressive)	Charon（男性 - 深みがあり表現豊か）
+Kore (Female - Clear, Elegant)	Kore（女性 - 明瞭で上品）
+Fenrir (Male - Decisive, Authoritative)	Fenrir（男性 - 力強く堂々とした）
+Aoede (Female - Gentle, Soothing)	Aoede（女性 - 優しく穏やか）
+Zephyr (Female - Dynamic, Expressive)	Zephyr（女性 - 生き生きと表現豊か）
+Leda (Female - Calm, Warm)	Leda（女性 - 落ち着きがあり温かい）
+Gemini 2.5 Flash (Recommended)	Gemini 2.5 Flash（推奨）
+Gemini 2.5 Flash (Native Audio)	Gemini 2.5 Flash（ネイティブオーディオ）
+Gemini 3.8 Flash TTS	Gemini 3.8 Flash TTS
+Vietnamese (vi)	ベトナム語 (vi)
+English - US (en-US)	英語 - 米国 (en-US)
+English - UK (en-GB)	英語 - 英国 (en-GB)
+English - Australia (en-AU)	英語 - オーストラリア (en-AU)
+English - India (en-IN)	英語 - インド (en-IN)
+French - France (fr-FR)	フランス語 - フランス (fr-FR)
+French - Canada (fr-CA)	フランス語 - カナダ (fr-CA)
+Spanish - Spain (es-ES)	スペイン語 - スペイン (es-ES)
+Spanish - Latin America (es-US)	スペイン語 - 中南米 (es-US)
+German (de)	ドイツ語 (de)
+Russian (ru)	ロシア語 (ru)
+Chinese - Simplified (zh-CN)	中国語 - 簡体字 (zh-CN)
+Chinese - Taiwan (zh-TW)	中国語 - 台湾 (zh-TW)
+Chinese - Cantonese/HK (zh-HK)	中国語 - 広東語/香港 (zh-HK)
+Japanese (ja)	日本語 (ja)
+Korean (ko)	韓国語 (ko)
+Monthly	月間
+Weekly	週間
+WEEKLY READING ACTIVITY	週間読書アクティビティ
+TOTAL WEEK TIME	今週の合計時間
+This week	今週
+consecutive reading days	日連続読書
+per active reading day	読書した日1日あたり
+reading time this month	今月の読書時間
+completion rate	読了率
+Read	既読
+No reading activity	読書記録なし
+ALL-TIME TOTAL READING	累計読書時間
+✦ Reading List	✦ 読書リスト
+View mode:	表示モード:
+No grouping	グループなし
+BOOKSHELF VIEW STYLE	本棚の表示スタイル
+Open folder	フォルダを開く
+No book currently open	開いている本はありません
+Today: 	今日: 
+Book	本
+Mark as unread	未読にする
+Remove from Recent	履歴から削除
+Removed from recent: 	履歴から削除しました: 
+Removed from recent	履歴から削除しました
+Added to favorites	お気に入りに追加しました
+Removed from favorites	お気に入りから削除しました
+Added to reading list	読書リストに追加しました
+Removed from reading list	読書リストから削除しました
+Unknown author	著者不明
+Page %1 / %2	ページ %1 / %2
+%1 pages	%1ページ
+Chapter %1	第%1章
+Chapter %1 / %2	第%1章 / 全%2章
+%1 chapters	%1章
+Cannot connect to local server. Uploading to cloud (dpaste)...	ローカルサーバーに接続できません。クラウド (dpaste) にアップロード中...
+Uploaded log to cloud and copied link: %1	ログをクラウドにアップロードし、リンクをコピーしました: %1
+Cannot send over network. Saved report to: Documents/Libris_Debug.log	ネットワーク経由で送信できません。レポートを Documents/Libris_Debug.log に保存しました
+Connection timed out. Saved report to: Documents/Libris_Debug.log	接続がタイムアウトしました。レポートを Documents/Libris_Debug.log に保存しました
+Successfully sent directly to dev server (%1:8080)!	開発サーバー (%1:8080) への直接送信に成功しました！
+Low (0.8x)	低い (0.8x)
+Normal (1.0x)	標準 (1.0x)
+High (1.2x)	高い (1.2x)
+Very high (1.4x)	とても高い (1.4x)
+Translation error: 	翻訳エラー: 
+Cannot connect to online dictionary: 	オンライン辞書に接続できません: 
+No definition found for this word.	この単語の定義が見つかりませんでした。
+Cannot parse translation results.	翻訳結果を解析できません。
+Display	表示
+Theme & font	テーマ＆フォント
+Page turn mode	ページめくりモード
+Footer	フッター
+Progress, battery & clock	進捗、電池残量＆時計
+Engine & voices	エンジン＆音声
+Layout & scan	レイアウト＆スキャン
+Version & help	バージョン＆ヘルプ
+Bookmark	しおり
+Unmark	しおり解除
+Original PDF	元のPDF
+Read (TTS)	読み上げ (TTS)
+Stop (TTS)	停止 (TTS)
+Info	情報
+No recent books	最近読んだ本はありません
+Open a book from Library or select Open File to read.	ライブラリから本を開くか「ファイルを開く」を選択してください。
+Filter	絞り込み
+Grid	グリッド
+Bookshelf is empty. Open a file or browse folders to start reading!	本棚が空です。ファイルを開くかフォルダを参照して読書を始めましょう！
+Engine	エンジン
+Google API Key:	Google APIキー:
+Test	テスト
+Testing...	テスト中...
+Voice	音声
+Puck (Male - Warm)	Puck（男性 - 温かい）
+Charon (Male - Deep)	Charon（男性 - 深い）
+Kore (Female - Clear)	Kore（女性 - 明瞭）
+Fenrir (Male - Strong)	Fenrir（男性 - 力強い）
+Aoede (Female - Gentle)	Aoede（女性 - 優しい）
+Zephyr (Female - Dynamic)	Zephyr（女性 - 生き生き）
+Leda (Female - Calm)	Leda（女性 - 穏やか）
+Model	モデル
+Gemini 2.5 Flash	Gemini 2.5 Flash
+Style	スタイル
+Auto	自動
+Story	物語
+Formal	フォーマル
+Relaxed	リラックス
+Language	言語
+PLAYBACK & OFFLINE	再生＆オフライン
+Mode	モード
+Download chapter for offline	オフライン用に章をダウンロード
+Clear cache	キャッシュを消去
+INTERFACE	インターフェース
+Preset Size	プリセットサイズ
+MARGINS	余白
+Sample preview text.	サンプルプレビューテキストです。
+Invert:	色反転:
+Rotate:	回転:
+Page Turn	ページめくり
+FOOTER ITEMS	フッター項目
+Battery	電池残量
+Display style	表示スタイル
+SCAN DATA	データスキャン
+Rescan all storage	全ストレージを再スキャン
+DATA BACKUP	データバックアップ
+Auto-backup progress and notes to shared storage.	進捗とメモを共有ストレージに自動バックアップします。
+Month	月
+Week	週
+MONTHLY CALENDAR	月間カレンダー
+WEEKLY ACTIVITY	週間アクティビティ
+ALL-TIME STATS	全期間統計
+Themes, fonts & color schemes	テーマ、フォント＆配色
+Layout, file scan & reading history	レイアウト、ファイルスキャン＆読書履歴
+Engine, AI voice & reading speed	エンジン、AI音声＆読み上げ速度
+Chapter title, progress, battery & clock	章タイトル、進捗、電池残量＆時計
+Scroll & page turn mode	スクロール＆ページめくりモード
+Libris version & user guide	Librisバージョン＆ユーザーガイド
+Continuous Scroll Mode	連続スクロールモード
+Page Turn Mode	ページめくりモード
+Continuous Scroll	連続スクロール
+Swipe Page Turn	スワイプページめくり
+Switched to Continuous Scroll Mode	連続スクロールモードに切り替えました
+Switched to Page Turn Mode	ページめくりモードに切り替えました
+Invert Page Colors	ページの色を反転
+Invert PDF text and page background colors	PDFのテキストと背景色を反転します
+Auto-advance to next chapter when finished	読み終えたら自動で次の章へ進む
+Show current chapter title in footer	フッターに現在の章タイトルを表示
+Show page numbers and reading progress	ページ番号と読書進捗を表示
+Show current time in footer	フッターに現在時刻を表示
+Show device battery percentage	端末の電池残量を表示
+Clear Reading History	読書履歴を消去
+Clear History	履歴を消去
+Clear All Reading History	すべての読書履歴を消去
+All recent books and reading progress will be cleared. Bookmarks and highlights will be preserved.\n\nAre you sure you want to proceed?	最近読んだ本と読書進捗がすべて消去されます。しおりとハイライトは保持されます。\n\n続行してもよろしいですか？
+Cleared recent reading history and reset progress.	最近の読書履歴を消去し、進捗をリセットしました。
+Cleared all reading history.	すべての読書履歴を消去しました。
+OPDS Book Catalogs	OPDS書籍カタログ
+OPDS Catalogs	OPDSカタログ
+Add OPDS Catalog	OPDSカタログを追加
+Edit Catalog	カタログを編集
+Edit	編集
+Delete Catalog	カタログを削除
+Restore Defaults	初期設定に戻す
+Open Catalog	カタログを開く
+Home	ホーム
+Add Catalog	カタログを追加
+Add New Catalog	新しいカタログを追加
+Try Again	再試行
+Book Catalog	書籍カタログ
+Download Book	本をダウンロード
+Download Book to Device (	端末に本をダウンロード (
+SUMMARY	あらすじ
+No summary or description available for this book.	この本のあらすじや説明はありません。
+Format: 	形式: 
+Read Now ›	今すぐ読む ›
+View Summary & Details	あらすじ＆詳細を見る
+Search in this catalog...	このカタログ内を検索...
+Catalog added successfully!	カタログを追加しました！
+Catalog updated successfully!	カタログを更新しました！
+Download complete: 	ダウンロード完了: 
+Restored default catalogs.	デフォルトのカタログを復元しました。
+Too many redirects (Redirect loop)!	リダイレクトが多すぎます（リダイレクトループ）！
+Server requires modern HTTPS TLS/ciphers unsupported by BlackBerry 10.	サーバーがBlackBerry 10未対応の新しいHTTPS TLS/暗号方式を要求しています。
+Server denied access (HTTP 403 / Bot Protection).	サーバーがアクセスを拒否しました（HTTP 403 / Bot保護）。
+SSL/TLS handshake error: Server requires a newer TLS version or cipher.	SSL/TLSハンドシェイクエラー：サーバーがより新しいTLSバージョンまたは暗号方式を要求しています。
+Too many download redirects (Redirect loop)!	ダウンロードのリダイレクトが多すぎます（リダイレクトループ）！
+Server blocked download (HTTP 403 / Cloudflare Protection).	サーバーがダウンロードをブロックしました（HTTP 403 / Cloudflare保護）。
+SSL handshake error while downloading book. Server requires newer TLS.	本のダウンロード中にSSLハンドシェイクエラーが発生しました。サーバーが新しいTLSを要求しています。
+CATALOG INFORMATION	カタログ情報
+Display Name:	表示名:
+e.g., My Calibre, Kavita Server...	例：マイCalibre、Kavitaサーバー...
+OPDS URL (*):	OPDS URL (*):
+Description / Notes (optional):	説明 / メモ（任意）:
+Personal home book library	自宅の個人用書籍ライブラリ
+SUGGESTED CATALOG TEMPLATES (TAP TO AUTO-FILL)	おすすめカタログテンプレート（タップで自動入力）
+Calibre Server	Calibreサーバー
+Calibre server on local Wi-Fi	ローカルWi-Fi上のCalibreサーバー
+Kavita reading server	Kavita読書サーバー
+Komga comics and book library	Komgaコミック＆書籍ライブラリ
+http://<PC-IP-Address>:8080/opds	http://<PCのIPアドレス>:8080/opds
+ACCOUNT AUTHENTICATION (IF REQUIRED)	アカウント認証（必要な場合）
+If server requires login (HTTP Basic Auth), enter credentials below:	サーバーにログイン（HTTP Basic認証）が必要な場合は以下に入力してください:
+Username:	ユーザー名:
+Password:	パスワード:
+Leave blank if no password required	パスワード不要の場合は空欄
+Server access password	サーバーアクセス用パスワード
+QUICK CALIBRE CONNECTION GUIDE	Calibreクイック接続ガイド
+Steps to connect to your PC:	PCへの接続手順:
+1. Open Calibre on PC -> Click 'Connect/share' -> 'Start content server'.\n	1. PCでCalibreを開き、「接続/共有」→「コンテンツサーバーを開始」をクリックします。\n
+2. Ensure BlackBerry device and PC are connected to the same Wi-Fi.\n	2. BlackBerry端末とPCが同じWi-Fiネットワークに接続されていることを確認します。\n
+3. Find PC IP address (e.g. 192.168.1.15) and enter: http://192.168.1.15:8080/opds above.\n	3. PCのIPアドレス（例: 192.168.1.15）を確認し、上の欄に http://192.168.1.15:8080/opds のように入力します。\n
+4. Tap 'Save Catalog' to start browsing your full book collection!	4. 「カタログを保存」をタップして蔵書の閲覧を始めましょう！
+Apply ›	適用 ›
+Save Catalog	カタログを保存
+Search & Filter	検索＆絞り込み
+Search by filename, title, author...	ファイル名、書名、著者名で検索...
+Clear Filter & Search	絞り込みと検索をクリア
+No matching files or folders found	一致するファイルやフォルダが見つかりません
+Tap anywhere to dismiss	画面のどこかをタップして閉じる
+Loading and scanning book library...	書籍ライブラリを読み込み・スキャン中...
+Version 2.0.0 (Build 200) • BlackBerry 10	バージョン 2.0.0 (Build 200) • BlackBerry 10
+• Build 67 - 69 (Latest):\n  - Smart Chapter Name Detection: Automatically extracts actual chapter titles from EPUB, TXT, and FB2 content instead of generic 'Chapter 1, Chapter 2...'\n  - Clean Badges: Removed '#' prefix from index/page count badges for a clean look.\n  - Larger TOC Font Size: Increased font size in Table of Contents for effortless readability on compact BlackBerry screens.\n  - Streamlined Translation & Dictionary: Condensed 'From:' labels and removed redundant icons in dictionary search dialog.\n  - Monochrome Library Icon: Clean black-and-white icon matching the native BlackBerry 10 design.\n  - Minimalist Reading Card: Removed borders and badges for a sleek currently-reading card.\n\n• Build 65 - 66:\n  - Complete Bilingual Sync: 100% unified English and Vietnamese for About, Help, Settings, and Action menus.\n  - Polished Voice Reading (TTS): Refined text-to-speech reading on book pages, with Spacebar pause/play and auto-page turning.\n  - Streamlined UI Descriptions: Condensed menu labels and settings descriptions for quick glancing on compact BB10 screens.\n\n• Build 50 - 64:\n  - Persistent Data Storage: Automatically saves and restores reading history and progress in shared documents across reinstalls.\n  - Offline SQLite Dictionary: Instant word definition and translation popup when selecting text, no internet required.\n  - Reading Statistics Sheet: Detailed tracking of reading sessions, reading speed, and completion estimates.\n  - Comprehensive Keyboard Shortcuts: Full physical keyboard navigation for BlackBerry Passport, Classic Q20, and Q10.\n\n• Build 30 - 49 (Version 2.0.0):\n  - 5-Tab Navigation Drawer: Native slide-out menu with Reading, Recent, Contents, Bookshelf, and File Browser.\n  - Optimized Libris Engine: High-performance rendering for PDF and DJVU with intelligent memory page caching.\n  - Automatic Vietnamese Charset Detection: Seamlessly reads TXT files in UTF-8, UTF-16, TCVN3, Windows-1258, and VNI.\n  - Full Info Screen: Standard BB10 page layout featuring About, Keyboard Guides, and Version Changelog.\n\n• Version 1.0.0 (Initial Release):\n  - Native BlackBerry Cascades C++ / Qt 4.8 e-book reader launch.\n  - EPUB 2/3 parser with cover image extraction and NCX TOC navigation.\n  - Active Frame cover displaying reading progress on the homescreen.	• Build 67 - 69（最新）:\n  - スマート章タイトル検出: EPUB、TXT、FB2の本文から「Chapter 1, 2...」ではなく実際の章タイトルを自動抽出。\n  - クリーンなバッジ: 番号やページ数バッジから「#」記号を削除しすっきり表示。\n  - 目次フォントの大型化: コンパクトなBlackBerry画面でも読みやすいよう目次の文字サイズを拡大。\n  - 翻訳＆辞書の洗練: 「翻訳元:」ラベルを簡潔化し、辞書検索ダイアログの不要なアイコンを削除。\n  - モノクローム本棚アイコン: BlackBerry 10ネイティブデザインに調和する白黒アイコンを採用。\n  - ミニマルな読書カード: 枠線や余分なバッジを外し、洗練された読書中カードを実現。\n\n• Build 65 - 66:\n  - バイリンガル表記の完全統一: アプリ情報、ヘルプ、設定、アクションメニューの表記を100%統一。\n  - 音声読み上げ（TTS）の洗練: ページ読み上げを改善し、Spaceキーでの再生/一時停止や自動ページ送りに対応。\n  - UI説明文の最適化: BB10のコンパクトな画面で一目で把握できるようメニューや設定の説明を簡潔化。\n\n• Build 50 - 64:\n  - 永続データ保存: 再インストール後も引き継げるよう、共有ドキュメント内に読書履歴と進捗を自動保存・復元。\n  - オフラインSQLite辞書: テキスト選択時にインターネット接続なしで即座に単語の意味や翻訳をポップアップ表示。\n  - 読書統計シート: 読書セッション、読書速度、完了予測を詳細に記録。\n  - 充実したキーボードショートカット: BlackBerry Passport、Classic Q20、Q10向けの完全な物理キーボード操作。\n\n• Build 30 - 49（バージョン 2.0.0）:\n  - 5タブ ナビゲーションドロワー: 読書中、最近読んだ本、目次、本棚、ファイルブラウザを備えたネイティブスライドメニュー。\n  - Librisエンジンの最適化: 賢いページキャッシュによる高速なPDFおよびDJVU描画。\n  - ベトナム語文字コード自動判別: UTF-8、UTF-16、TCVN3、Windows-1258、VNI形式のTXTファイルをシームレスに表示。\n  - 充実した情報画面: アプリ情報、キーボードガイド、更新履歴を備えた標準BB10ページレイアウト。\n\n• バージョン 1.0.0（初回リリース）:\n  - ネイティブBlackBerry Cascades C++ / Qt 4.8電子書籍リーダーのリリース。\n  - 表紙画像抽出およびNCX目次ナビゲーション対応EPUB 2/3パーサー。\n  - ホーム画面に読書進捗を表示するActive Frameカバー対応。
+PUBLIC CATALOGS	公開カタログ
+PERSONAL CATALOGS (CALIBRE, KAVITA...)	個人用カタログ (CALIBRE, KAVITA...)
+Calibre Server (Sample)	Calibreサーバー（サンプル）
+Local Wi-Fi Calibre sample (press & hold to edit IP)	ローカルWi-Fi Calibreサンプル（長押しでIPを編集）
+Over 70,000 free books worldwide	世界中で70,000冊以上の無料電子書籍
+Beautifully formatted public domain classic books	美しく整形されたパブリックドメインの名作書籍
+Popular free books across many genres	多様なジャンルの人気無料電子書籍
+New Catalogs	新規カタログ
+Custom user catalogs	ユーザー追加カタログ
+Subcategory	サブカテゴリ
+Next Page ›	次のページ ›
+Tap to view more books	タップしてさらに本を表示
+Connecting to server...	サーバーに接続中...
+Downloading	ダウンロード中
+Cannot create file to save book on device!	端末に本を保存するファイルを作成できません！
+Cannot parse OPDS XML catalog structure!	OPDS XMLカタログ構造を解析できません！
+No books or items found.	本または項目が見つかりません。
+Invalid book download link!	無効な書籍ダウンロードリンクです！
+Connection error: %1	接続エラー: %1
+Download failed: %1	ダウンロード失敗: %1
+Response is not a valid OPDS Atom feed.	応答が有効なOPDS Atomフィードではありません。
+Untitled Book	無題の本
+Another download is in progress, please wait!	別のダウンロードが進行中です。しばらくお待ちください！
+Download cancelled	ダウンロードをキャンセルしました
+Page %1	ページ %1
+Search: "%1"	検索: "%1"
+%1 items	%1件
+Catalog filter	カタログ絞り込み
+Catalog group	カタロググループ
+Cannot parse OPDS 2.0 JSON catalog structure!	OPDS 2.0 JSONカタログ構造を解析できません！
+OPDS catalog URL not found (HTTP 404).	OPDSカタログURLが見つかりません (HTTP 404)。
+Server blocked book download (HTTP 403 / Bot protection).	サーバーが書籍のダウンロードをブロックしました (HTTP 403 / Bot保護)。
+Server internal error (HTTP %1).	サーバー内部エラー (HTTP %1)。
+Server timed out or gateway error (HTTP %1).	サーバーのタイムアウトまたはゲートウェイエラー (HTTP %1)。
+Server returned an empty response.	サーバーから空の応答が返されました。
+Server returned an HTML web page instead of an OPDS feed (%1).	サーバーがOPDSフィードではなくHTMLウェブページを返しました (%1)。
+Server returned an HTML web page instead of an OPDS feed.	サーバーがOPDSフィードではなくHTMLウェブページを返しました。
+Download server is down for maintenance or overloaded (HTTP 503 Service Unavailable). Please try again later.	ダウンロードサーバーがメンテナンス中または過負荷です (HTTP 503 Service Unavailable)。しばらくしてから再試行してください。
+Server requires authentication (HTTP 401). Check your username and password.	サーバー認証が必要です (HTTP 401)。ユーザー名とパスワードを確認してください。
+Server is down for maintenance or temporarily unavailable (HTTP 503 Service Unavailable). Please try again later.	サーバーがメンテナンス中または一時的に利用できません (HTTP 503 Service Unavailable)。しばらくしてから再試行してください。
+Too many requests to server (HTTP 429). Please wait a moment and try again.	サーバーへのリクエストが多すぎます (HTTP 429)。しばらく待ってから再試行してください。
+Google Translate (Auto)	Google翻訳（自動）
+Libris greeting! API connection successful.	Librisからこんにちは！API接続に成功しました。
+Offline Mode: This sentence is not cached yet. Tap 'Download' to pre-cache the whole chapter.	オフラインモード：この文はまだキャッシュされていません。「ダウンロード」をタップして章全体を事前キャッシュしてください。
+Base64 audio data truncated.	Base64音声データが途中で切れています。
+Base64 audio format invalid.	Base64音声形式が無効です。
+Audio data from Gemini is too short.	Geminiからの音声データが短すぎます。
+Received audio data is invalid. Please check network connection or API Key.	受信した音声データが無効です。ネットワーク接続またはAPIキーを確認してください。
+Cannot download audio file from server: 	サーバーから音声ファイルをダウンロードできません: 
+Gemini API Error (%1): %2	Gemini APIエラー (%1): %2
+Gemini Error: 	Geminiエラー: 
+Connection error while fetching voice. Check network connection or TTS server.	音声の取得中に接続エラーが発生しました。ネットワーク接続またはTTSサーバーを確認してください。
+Error response from Gemini API.	Gemini APIからエラー応答が返されました。
+Gemini response contains no audio data.	Geminiの応答に音声データが含まれていません。
+Please enter your Gemini API Key in Voice Settings (get free at aistudio.google.com).	音声設定でGemini APIキーを入力してください（aistudio.google.comで無料取得可能）。
+Please enter Google AI Studio API Key before testing.	テストする前にGoogle AI Studio APIキーを入力してください。
+Hello, this is Libris online voice reading.	こんにちは、こちらはLibrisのオンライン音声読み上げです。
+Connecting and verifying API Key with Google AI Studio...	Google AI Studioに接続してAPIキーを確認中...
+Test cancelled.	テストをキャンセルしました。
+Gemini API Rate Limit exceeded. Please wait a few seconds and try again.	Gemini APIのレート制限に達しました。数秒待ってから再試行してください。
+✓ Connected successfully (200 OK - %1 ms)! Valid API Key ('%2' text response).	✓ 接続成功 (200 OK - %1 ms)！有効なAPIキーです（'%2' テキスト応答）。
+✓ Connected successfully (200 OK - %1 ms)! Valid API Key, playing sample audio.	✓ 接続成功 (200 OK - %1 ms)！有効なAPIキーです。サンプル音声を再生中。
+✗ Error 400 (Bad Request): Invalid API Key or unsupported model.\nDetails: %1	✗ エラー 400 (Bad Request): 無効なAPIキーまたは未対応のモデルです。\n詳細: %1
+✗ Error 403 (Forbidden): API Key rejected or lacks permissions.\nDetails: %1	✗ エラー 403 (Forbidden): APIキーが拒否されたか権限が不足しています。\n詳細: %1
+✗ Error 404 (Not Found): Model '%1' does not exist on v1beta API.\nDetails: %2	✗ エラー 404 (Not Found): モデル '%1' はv1beta APIに存在しません。\n詳細: %2
+✗ Error 429 (Rate Limit): Quota / rate limit exceeded. Please wait a moment and retry.	✗ エラー 429 (Rate Limit): クォータ/レート制限を超過しました。しばらく待ってから再試行してください。
+✗ HTTP Error %1: %2	✗ HTTPエラー %1: %2
+✗ Connection error: %1 (Please check Wi-Fi / 3G connection)	✗ 接続エラー: %1（Wi-Fi / 3G接続を確認してください）
+✗ Response has no audio: %1	✗ 応答に音声がありません: %1
+Noun	名詞
+Verb	動詞
+Adjective	形容詞
+Adverb	副詞
+Preposition	前置詞
+Conjunction	接続詞
+Pronoun	代名詞
+Interjection	間投詞
+★ Meaning: 	★ 意味: 
+Page %1 (Current page)	ページ %1（現在のページ）
+Part %1	第%1部
+Text Document	テキスト文書
+FB2 Document	FB2文書
+Introduction	はじめに
+Plain Text	プレーンテキスト
+Libris - Startup Failed	Libris - 起動失敗
+Cannot load main UI asset:///main.qml:\n\n	メインUI asset:///main.qml を読み込めません:\n\n
+%1 books	%1冊
+Not opened	未開封
+Book completed	この本を読了しました
+~%1 remaining	残り約%1
+Read more to estimate	推定にはもう少し読む必要があります
+Calculating...	計算中...
+sec / page	秒 / ページ
+min / page	分 / ページ
+pages / hr	ページ / 時間
+unknown author	著者不明
+Showing	表示中
+BAT: 	電池: 
+Scan complete! Total: %1 books found.	スキャン完了！合計 %1冊の本が見つかりました。
+SLEEP TIMER	スリープタイマー
+Auto-stop after	自動停止までの時間
+Off (No timer)	オフ（タイマーなし）
+15 minutes	15分
+30 minutes	30分
+45 minutes	45分
+60 minutes	60分
+At the end of this chapter	この章の終わりで停止
+Status: Will stop at the end of chapter.	状態：章の終わりで自動停止します。
+Remaining time: 	残り時間: 
+Timer	タイマー
+Sleep timer: 	スリープタイマー: 
+Sleep timer cancelled	スリープタイマーを解除しました
+Timer: Stop at end of chapter	タイマー：章の終わりで停止
+Column layout	段組レイアウト
+Auto (2 columns on Passport)	自動（Passportでは2段組）
+1 column (Full screen)	1段組（全画面）
+2 columns (Book spread)	2段組（見開き表示）
+COMICS & MANGA	コミック＆マンガ
+Manga Mode (Right-to-Left)	マンガモード（右から左）
+Tap left edge to turn next, swipe right-to-left to read	左端タップで次のページへ、右から左へスワイプして読みます
+Manga RTL (On)	マンガRTL (オン)
+Manga RTL (Off)	マンガRTL (オフ)
+Manga Mode enabled (Right-to-Left)	マンガモードを有効にしました（右から左）
+Manga Mode disabled (Left-to-Right)	マンガモードを無効にしました（左から右）
+Footnote	脚注
+Export .MD	.MD出力
+Saved to Documents: 	Documentsに保存しました: 
+No notes or bookmarks to export.	エクスポートするメモやしおりがありません。
+Wi-Fi Book Drop	Wi-Fiブックドロップ
+WiFi Book Drop Server	Wi-Fiブックドロップサーバー
+● SERVER ACTIVE	● サーバー稼働中
+○ SERVER STOPPED	○ サーバー停止中
+Turn on the switch above to start the wireless book upload server.	上のスイッチをオンにして、ワイヤレス書籍アップロードサーバーを起動します。
+Open a browser on your PC or phone on the same Wi-Fi network and visit the address above to transfer books wirelessly.	同じWi-Fiネットワーク上のPCやスマホでブラウザを開き、上記のアドレスにアクセスするとワイヤレスで本を転送できます。
+No Wi-Fi IP detected. Please connect to a Wi-Fi network.	Wi-Fi IPが検出されません。Wi-Fiネットワークに接続してください。
+Save folder: /accounts/1000/shared/books (Auto-updates library)	保存先フォルダ: /accounts/1000/shared/books（ライブラリを自動更新）
+BOOKS RECEIVED IN SESSION	このセッションで受信した本
+No books transferred yet	転送された本はまだありません
+files	ファイル
+ min	 分
+0 min	0分
+ • Favorites	 • お気に入り
+Document Read	既読ドキュメント
+End of Chapter	章の終わり
+Off	オフ
+Stop	停止
+Swap	入替
+Prev	前へ
+Favorite Books	お気に入りの本
+Reading List	読書リスト
+Current Book	現在の本
+This Book	この本
+Scope: Current Book	対象：現在の本
+Scope: Entire Library	対象：ライブラリ全体
+No notes yet	メモはまだありません
+Highlight text while reading to save quotes and notes.	読書中にテキストをハイライトすると引用やメモを保存できます。
+Press 'H' or tap the bookmark button in the reader to save a page.	「H」キーを押すかリーダー内のしおりボタンをタップしてページを保存します。
+Bookmark pages or highlight passages while reading to review them here.	読書中にページにしおりを挟んだり文章をハイライトすると、ここで見返せます。
+Tap the star icon to add a book to Favorites.	星アイコンをタップすると本をお気に入りに追加できます。
+Bookshelf is Empty	本棚は空です
+Your bookshelf is empty. Open a file or browse folders to start reading!	本棚が空です。ファイルを開くかフォルダを参照して読書を始めましょう！
+SEARCH RESULTS (%1)	検索結果 (%1)
+Try another keyword or clear your filters.	別のキーワードを試すかフィルタをクリアしてください。
+Go to page 	ページへ移動 
+Font size: 	フォントサイズ: 
+Swipe Page Mode	スワイプページモード
+Theme: Light	テーマ: ライト
+Theme: Dark (AMOLED)	テーマ: ダーク (AMOLED)
+Theme: Sepia	テーマ: セピア
+Retrying over HTTP...	HTTPで再試行中...
+Version 2.0.0 (Build 200) - BlackBerry 10	バージョン 2.0.0 (Build 200) - BlackBerry 10
+Pure C++ and Cascades Native eBook Reader for BlackBerry 10.	BlackBerry 10向け純粋C++＆Cascadesネイティブ電子書籍リーダー。
+Libris is a Native Cascades eBook reader for BlackBerry 10 supporting multiple formats, smooth swipe gestures, offline dictionary, and TTS voice reading.	Librisは多彩な形式、滑らかなスワイプ操作、オフライン辞書、TTS音声読み上げに対応したBlackBerry 10向けネイティブCascades電子書籍リーダーです。
+Supports EPUB, PDF, MOBI, AZW3, PRC, FB2, TXT, CBZ, DJVU.	対応形式: EPUB, PDF, MOBI, AZW3, PRC, FB2, TXT, CBZ, DJVU。
+CORE TECHNOLOGIES & ENGINES	コア技術＆エンジン
+NATIVE NAVIGATION GESTURES	ネイティブナビゲーションジェスチャー
+PHYSICAL KEYBOARD SHORTCUTS	物理キーボードショートカット
+RELEASE CHANGELOG	リリース更新履歴
+Document Core: Poppler C++, DjVuLibre, pugixml DOM, and miniz.\nVietnamese Encodings: Auto-detects UTF-8, UTF-16, TCVN3, Windows-1258, VNI.\nVoice Reading (TTS): BlackBerry Multimedia Services, Google TTS, and Gemini AI.\nOffline Dictionary: Embedded on-device SQLite database.	ドキュメントコア: Poppler C++, DjVuLibre, pugixml DOM, miniz。\nベトナム語文字コード: UTF-8, UTF-16, TCVN3, Windows-1258, VNIを自動検出。\n音声読み上げ (TTS): BlackBerry Multimedia Services, Google TTS, Gemini AI。\nオフライン辞書: 端末内蔵SQLiteデータベース。
+EPUB (.epub): EPUB 2.0 & 3.0 standard with embedded fonts and NCX Table of Contents.\nMOBI / AZW3 (.mobi, .azw, .azw3, .kf8, .prc): Mobipocket / Kindle KF8 eBooks with TOC, CSS, and embedded images.\nCBZ (.cbz): Compressed comic books with smooth page flipping and ComicInfo metadata.\nPDF (.pdf): Native graphic pages and Reflow text reading mode.\nDJVU (.djvu, .djv): High-compression scanned documents.\nFB2 (.fb2): FictionBook XML with footnotes.\nTXT (.txt): Plain text with automatic encoding detection.	EPUB (.epub): 埋め込みフォント・NCX目次対応のEPUB 2.0 & 3.0規格。\nMOBI / AZW3 (.mobi, .azw, .azw3, .kf8, .prc): 目次・CSS・埋め込み画像対応のMobipocket / Kindle KF8電子書籍。\nCBZ (.cbz): 滑らかなページめくりとComicInfoメタデータ対応の圧縮コミック。\nPDF (.pdf): ネイティブグラフィックページおよびリフローテキスト読書モード。\nDJVU (.djvu, .djv): 高圧縮スキャンドキュメント。\nFB2 (.fb2): 脚注付きFictionBook XML。\nTXT (.txt): 文字コード自動判別対応プレーンテキスト。
+Author: NhatLee (Libris Developer Team)\nPDF & DjVu Vector Renderer: Libris PDF/DjVu Engine\nLicense: GNU General Public License v2 (GPLv2)\nEnvironment: BlackBerry 10 Native SDK 10.3.1	作者: NhatLee (Libris開発チーム)\nPDF & DjVuベクターレンダラー: Libris PDF/DjVu Engine\nライセンス: GNU General Public License v2 (GPLv2)\n開発環境: BlackBerry 10 Native SDK 10.3.1
+Swipe from left edge: Open the sliding Sidebar drawer.\nSwipe from top edge: Open BlackBerry 10 Application Menu.\nTap center of screen: Toggle title bar and action toolbar.\nSwipe from right edge: Open extended overflow action menu.	左端からスワイプ: スライド式サイドバードロワーを開きます。\n上端からスワイプ: BlackBerry 10アプリメニューを開きます。\n画面中央をタップ: タイトルバーとアクションツールバーを切り替えます。\n右端からスワイプ: 拡張オーバーフローメニューを開きます。
+Space / Backspace: Next / Prev page (or TTS)\nN / P: Next / Prev chapter · T / B: Top / Bottom\nU: Jump back · Enter: Fullscreen\nZ / X: Font size + / - · D: Cycle reading theme\nG / F / M / H: TOC / Search / Bookmark / Notes\nL / A: Dictionary / TTS · O: Shortcuts overlay\nOutside reader: V (Grid/List), O (Open), W (Wi-Fi), K (OPDS), R (Refresh)	Space / Backspace: 次 / 前のページ（またはTTS）\nN / P: 次 / 前の章 · T / B: 先頭 / 末尾\nU: 元の位置に戻る · Enter: 全画面\nZ / X: フォントサイズ +/- · D: テーマ切替\nG / F / M / H: 目次 / 検索 / しおり / メモ\nL / A: 辞書 / TTS · O: ショートカット一覧\n本棚画面: V (グリッド/リスト), O (開く), W (Wi-Fi), K (OPDS), R (更新)
+Space / Backspace: Next / Prev page (or TTS)\nN / P: Next / Prev chapter · T / B: Top / Bottom\nU: Jump back · Enter: Fullscreen\nZ / X: Font size + / - · D: Cycle reading theme\nG / F / M / H: TOC / Search / Bookmark / Notes\nL / A: Dictionary / TTS · O: This help	Space / Backspace: 次 / 前のページ（またはTTS）\nN / P: 次 / 前の章 · T / B: 先頭 / 末尾\nU: 元の位置に戻る · Enter: 全画面\nZ / X: フォントサイズ +/- · D: テーマ切替\nG / F / M / H: 目次 / 検索 / しおり / メモ\nL / A: 辞書 / TTS · O: このヘルプ
+BlackBerry Passport: Swipe on the touch keyboard to turn pages/scroll; pinch with two fingers on the keyboard to zoom.\nBlackBerry Classic: Use the optical Trackpad to navigate and scroll pages.	BlackBerry Passport: タッチキーボードをスワイプしてページめくり/スクロール、2本指ピンチで拡大/縮小。\nBlackBerry Classic: 光学式トラックパッドで操作およびページスクロール。
+Zoom: %1%	拡大率: %1%
+Version 2.0.0 (Build 200):\n- Monochrome Black & White palette with Emerald accents following BlackBerry 10 design.\n- Removed cluttered labels and redundant badges.\n- Real chapter title extraction from EPUB, TXT, and FB2 content.\n- Optimized offline dictionary and TTS voice reading.\n- Smooth keyboard & optical trackpad navigation for Passport, Classic, and Q10.\n\nVersion 2.0.0 (Previous Builds):\n- Native 5-tab Navigation Drawer: Reading, Recent, TOC, Library, Files.\n- Automatic Vietnamese charset detection (TCVN3, Windows-1258, VNI, UTF-8).\n- Persistent sync of reading history and settings to safe storage.	バージョン 2.0.0 (Build 200):\n- BlackBerry 10デザインに準拠したモノクロ＆エメラルドアクセント配色。\n- 煩雑なラベルや余分なバッジを削除。\n- EPUB、TXT、FB2本文からの実際の章タイトル抽出。\n- オフライン辞書とTTS音声読み上げの最適化。\n- Passport、Classic、Q10向けの滑らかなキーボード＆トラックパッド操作。\n\nバージョン 2.0.0（以前のビルド）:\n- ネイティブ5タブナビゲーションドロワー：読書中、最近読んだ本、目次、ライブラリ、ファイル。\n- ベトナム語文字コード自動検出（TCVN3, Windows-1258, VNI, UTF-8）。\n- 読書履歴と設定を安全なストレージへ永続同期。
+Unable to open PDF/DjVu file.	PDF/DjVuファイルを開けません。
+Unable to open or decode PDF/DjVu file (error %1).	PDF/DjVuファイルを開けないかデコードできません（エラー %1）。
+Translation error:	翻訳エラー:
+Version %1 (Build %2) - BlackBerry 10	バージョン %1 (Build %2) - BlackBerry 10
+Current version: %1 (Build %2)	現在のバージョン: %1 (Build %2)
+7-DAY TOTAL	7日間合計
+No reading	読書なし
+Import	インポート
+Import Books	本をインポート
+IMPORT BOOKS TO LIBRIS	LIBRISに本をインポート
+Auto-Crop PDF	PDF自動余白カット
+Night Invert	夜間色反転
+Today's Goal	今日の目標
+CURRENTLY READING	現在読書中
+Export Markdown	Markdownエクスポート
+All Files	すべてのファイル
+AMOLED Black	AMOLEDブラック
+More Settings...	詳細設定...
+1 column	1段組
+2 column	2段組
+Continuous	連続スクロール
+PAGE TURN	ページめくり
+COLUMN LAYOUT	段組レイアウト
+READING THEME	読書テーマ
+FONT FAMILY	フォント種類
+FONT SIZE	フォントサイズ
+COLUMNS	段数
+LINE SPACING	行間
+Read book	本を読む
+Updated	更新済み
+Other Recent Books	その他の最近読んだ本
+Goal	目標
+ON	オン
+OFF	オフ
+Ready	準備完了
+Author	著者
+Internal	内部
+SD Card	SDカード
+Reset All	すべてリセット
+Filter parts / chapters...	部 / 章を絞り込み...
+READING EXPERIENCE	読書体験
+FEATURES & LIBRARY	機能＆ライブラリ
+APPLICATION	アプリケーション
+PDF Auto-Crop enabled	PDF自動余白カットを有効にしました
+PDF Auto-Crop disabled	PDF自動余白カットを無効にしました
+Notes exported: 	メモをエクスポートしました: 
+No notes to export	エクスポートするメモがありません
+Wi-Fi Drop	Wi-Fi Drop
+OPDS	OPDS
+Libris version & guide	Librisバージョン＆ガイド
+Tap to start server	タップしてサーバーを起動
+Download from public & Calibre OPDS feeds	公開およびCalibre OPDSフィードからダウンロード
+Sync & Scan Library	ライブラリを同期＆スキャン
+Browse Folders	フォルダを参照
+Reset	リセット
+Shelves	シェルフ
+Manage Shelves	シェルフを管理
+Add to Shelf	シェルフに追加
+Add to shelf...	シェルフに追加...
+Create Shelf	シェルフを作成
+New shelf name...	新しいシェルフ名...
+Create	作成
+No custom shelves yet	カスタムシェルフはまだありません
+Created shelf: 	シェルフを作成しました: 
+Deleted shelf: 	シェルフを削除しました: 
+Delete Shelf	シェルフを削除
+Custom Fonts (.ttf / .otf)	カスタムフォント (.ttf / .otf)
+Rescan Fonts	フォントを再スキャン
+Found %1 custom font(s)	%1個のカスタムフォントが見つかりました
+Fonts folder:	フォントフォルダ:
+EYE CARE & AUTOMATION	目の保護＆自動化
+Warm Amber Night Filter	夜間アンバー暖色フィルター
+Warm Filter Intensity	暖色フィルターの濃さ
+Auto Night Theme (20:00 - 06:00)	自動夜間テーマ (20:00 - 06:00)
+Warm Filter	暖色フィルター
+DAILY GOAL & HARDWARE KEYS	1日の目標＆物理キー
+Daily Reading Goal	1日の読書目標
+Volume Key Page Turn	音量キーでページめくり
+Import Font	フォントをインポート
+Import Font (.ttf / .otf)	フォントをインポート (.ttf / .otf)
+Imported and applied font	フォントをインポートして適用しました
+Failed to import this font file	このフォントファイルのインポートに失敗しました
+Use Libris clean defaults	Librisのシンプルな標準設定を使用
+Bold word leads for faster reading	単語の先頭を太字にして速読をサポート
+Warm Amber Filter	アンバー暖色フィルター
+Reduce blue light at night	夜間のブルーライトを軽減
+Focus Reading Ruler	フォーカス読書ルーラー
+Dim surrounding lines	周囲の行を暗くする
+Auto Night Theme	自動夜間テーマ
+AMOLED Dark theme	AMOLEDダークテーマ
+Night Start	夜間開始
+Night End	夜間終了
+Saved per book format	形式ごとに個別保存
+Dark background for PDF pages	PDFページを暗い背景にする
+Tap zones to turn pages & open menu	画面タップ領域でページめくり＆メニュー表示
+Off for swipe-only page turns	オフにするとスワイプのみでページめくり
+Right-to-left reading order	右から左の読み順
+Use Volume keys to turn pages (paused during TTS)	音量キーでページめくり（TTS再生中は一時無効）
+Vol Up = next, Vol Down = prev	音量＋＝次のページ、音量－＝前のページ
+Page number & percentage	ページ番号とパーセンテージ
+3px progress line above footer	フッター上部の3px進捗ライン
+Minutes left in chapter	章の残り時間（分）
+Press Volume Down for next page, Volume Up for previous page (auto-releases during TTS)	音量－で次のページ、音量＋で前のページ（TTS中は自動解除）
+TODAY'S HIGHLIGHT	今日のハイライト
+Export Quote Card PNG	引用カードPNGを出力
+Saved Quote Card: 	引用カードを保存しました: 
+Unable to export Quote Card	引用カードを出力できません
+Auto-Scroll	自動スクロール
+On Device	端末内
+Shelf	シェルフ
+MAX STREAK	最長連続
+TODAY'S GOAL	今日の目標
+Goal: 	目標: 
+READ DAYS	読書日数
+AVG / DAY	1日平均
+MONTH TOTAL	月間合計
+streak	連続
+active days	読書日
+min/day	分/日
+month	月
+reading time	読書時間
+other books	冊の他の本
+Auto-switch to AMOLED Dark at night and Sepia in daytime	夜間はAMOLEDダーク、昼間はセピアに自動切替
+Apply a warm eye-comfort tint for night reading	夜間読書向けに目に優しい暖色フィルターを適用
+1. Open Calibre on PC -> 'Connect/share' -> 'Start Content server'.	1. PCでCalibreを開き、「接続/共有」→「コンテンツサーバーを開始」を選択します。
+2. Ensure your BlackBerry and PC are on the same Wi-Fi network.	2. BlackBerryとPCが同じWi-Fiネットワークに接続されていることを確認してください。
+3. Find your PC IP (e.g. 192.168.1.15) and enter: http://192.168.1.15:8080/opds above.	3. PCのIP（例: 192.168.1.15）を確認し、上に http://192.168.1.15:8080/opds と入力してください。
+Focus Mode (Reading Ruler)	フォーカスモード（読書ルーラー）
+Dim surrounding text, tap to move reading band	周囲の文字を暗くし、タップで読書帯を移動
+Focus Mode	フォーカスモード
+Focus Mode (On)	フォーカスモード (オン)
+Focus Mode enabled	フォーカスモードを有効にしました
+Focus Mode disabled	フォーカスモードを無効にしました
+Read Next Volume	次の巻を読む
+Share Quote Card	引用カードを共有
+Save Word	単語を保存
+Save to Flashcard	単語帳に保存
+Saved to vocabulary book!	単語帳に保存しました！
+Flashcard	フラッシュカード
+Total cards:	合計カード数:
+Export CSV (Anki)	CSV出力 (Anki)
+Exported CSV: 	CSVを出力しました: 
+Unable to export CSV	CSVを出力できません
+No vocabulary cards yet.\nLook up or translate a word and tap 'Save Word' to practice with Flashcards.	単語カードはまだありません。\n単語を調べるか翻訳して「単語を保存」をタップするとフラッシュカードで練習できます。
+Tap card to flip	タップしてカードをめくる
+Mastered ✓	習得済み ✓
+Mark as Learning	学習中に戻す
+Source:	出典:
+‹ Prev	‹ 前へ
+Flip Card	カードをめくる
+Next ›	次へ ›
+queued	待機中
+Added to download queue	ダウンロードキューに追加しました
+Export .librisbackup	.librisbackupをエクスポート
+Import .librisbackup	.librisbackupをインポート
+Backup created: 	バックアップを作成しました: 
+Unable to create backup archive	バックアップアーカイブを作成できません
+Select .librisbackup file	.librisbackupファイルを選択
+Restored data from backup archive!	バックアップアーカイブからデータを復元しました！
+Invalid or corrupted backup archive	無効または破損したバックアップアーカイブです
+IMPORT SOURCES	インポート元
+DEVICE LIBRARY	端末ライブラリ
+Choose files from device storage or SD card	端末ストレージまたはSDカードからファイルを選択
+No matching chapters found	一致する章が見つかりません
+No matching results found	一致する結果が見つかりません
+Entire library	ライブラリ全体
+bookmarks	件のしおり
+notes	件のメモ
+Delete Bookmark	しおりを削除
+Confirm Delete	削除の確認
+Are you sure you want to delete this bookmark?	このしおりを削除してもよろしいですか？
+Are you sure you want to delete this highlight?	このハイライトを削除してもよろしいですか？
+FOOTER PREVIEW	フッタープレビュー
+Chapter 3: The Quiet Night	第3章：静かな夜
+All footer items are hidden	すべてのフッター項目が非表示です
+LAST 7 DAYS	過去7日間
+ALL-TIME	全期間
+BY FORMAT	形式別
+WEEK TOTAL	週間合計
+CHAPTER PROGRESS	章の進捗
+Also in library:	ライブラリ内の他の本:
+No reading data yet	読書データはまだありません
+eSpeak-NG (Offline)	eSpeak-NG (オフライン)
+Vietnamese regional accent	ベトナム語の方言アクセント
+Northern	北部
+Southern	南部
+Central	中部
+eSpeak-NG voice style	eSpeak-NGの声質
+Female - Smooth	女性 - 滑らか
+Female - Bright	女性 - 明るい
+Male - Standard	男性 - 標準
+Male - Warm	男性 - 温かみ
+Klatt - Clear	Klatt - 明瞭
+Nguyen voice	Nguyen音声
+Offline mode: downloaded audio plays first; uncached sentences are read by the built-in eSpeak-NG.	オフラインモード：ダウンロード済み音声を優先再生し、未キャッシュの文は内蔵eSpeak-NGで読み上げます。
+Pause	一時停止
+Play	再生
+Source	ソース
+Standard (smoothest)	標準（最も滑らか）
+Offline mode: cached audio or eSpeak-NG	オフラインモード：キャッシュ済み音声またはeSpeak-NG
+Online mode	オンラインモード
+Skip	スキップ
+Welcome	ようこそ
+Native E-Book Reader for BlackBerry 10	BlackBerry 10向けネイティブ電子書籍リーダー
+Choose Language	言語を選択
+Select your preferred language	希望する言語を選択してください
+Choose Theme	テーマを選択
+Add Books	本を追加
+Storage & SD Card	ストレージ＆SDカード
+/shared/books & MicroSD	/shared/books ＆ microSD
+Drop books & web articles over Wi-Fi	Wi-Fi経由で本やWeb記事を送信
+Browse & download free e-books online	オンラインで無料電子書籍を探してダウンロード
+Gestures & Shortcuts	ジェスチャー＆ショートカット
+Tap center	中央をタップ
+Swipe left edge: Open 5-tab menu	左端スワイプ: 5タブメニューを開く
+Tap center: Toggle toolbars	中央タップ: ツールバー表示切替
+Tap / swipe edge: Turn page	端をタップ/スワイプ: ページめくり
+Tap any zone above to try gestures	上の各エリアをタップしてジェスチャーを試せます
+Space / J, K: Turn pages smoothly	Space / J, K: 滑らかにページめくり
+Z / W: Increase or decrease font size	Z / W: フォントサイズを拡大/縮小
+D: Cycle Dark / Sepia / Light theme	D: ダーク/セピア/ライトテーマを切替
+R: Toggle Reading Ruler	R: 読書ルーラーを切替
+V: Toggle Bionic Reading	V: Bionic Readingを切替
+?: Show all keyboard shortcuts	?: すべてのキーボードショートカットを表示
+Notes, Dictionary & TTS	メモ、辞書＆TTS
+Highlights & Quote Card	ハイライト＆引用カード
+Highlight, annotate & export PNG cards	ハイライト、注釈＆PNGカード出力
+Select text for instant lookup	テキスト選択で即座に辞書検索
+Text-to-Speech (TTS)	音声読み上げ (TTS)
+Offline eSpeak-NG & Cloud TTS	オフラインeSpeak-NG＆クラウドTTS
+Ready to Read!	読書の準備が整いました！
+Replay anytime in About → Guide.	アプリ情報 → ガイドからいつでも見直せます。
+Replay step-by-step walkthrough	ステップバイステップガイドをもう一度見る
+IN BOOKS	本の中
+Reader background color	読書画面の背景色
+Bug Report & Feedback	バグ報告＆フィードバック
+Send email to nhatlm0910@gmail.com (optional log)	nhatlm0910@gmail.com へメール送信（ログ添付可）
+Edit daily reading goal	1日の読書目標を編集
+Review & Notes	レビュー＆メモ
+Write a short review or impression...	短いレビューや感想を書く...
+Save Review	レビューを保存
+Review saved	レビューを保存しました
+Hide metadata editor	メタデータ編集を隠す
+Edit Book Info (Title / Author / Series)	本の情報を編集（書名 / 著者 / シリーズ）
+Book title	書名
+Volume (e.g. 1)	巻数（例: 1）
+Save Changes	変更を保存
+Book info updated	本の情報を更新しました
+Goal:	目標:
+Shuffle	シャッフル
+Delete vocabulary word?	単語を削除しますか？
+Are you sure you want to remove this word?	この単語を削除してもよろしいですか？
+Save Quote Card	引用カードを保存
+Unable to create Quote Card	引用カードを作成できません
+No previous position	前の位置がありません
+Returned to previous position	前の位置に戻りました
+1x · Continuous Scroll	1x · 連続スクロール
+BB10 Keyboard Shortcuts	BB10キーボードショートカット
+Reading Ruler enabled	読書ルーラーを有効にしました
+Reading Ruler disabled	読書ルーラーを無効にしました
+PDF horizontal scroll locked	PDFの横スクロールをロックしました
+PDF horizontal scroll unlocked	PDFの横スクロールロックを解除しました
+Bionic Reading enabled	Bionic Readingを有効にしました
+Bionic Reading disabled	Bionic Readingを無効にしました
+You've been reading for a stretch — rest your eyes for 20 seconds!	しばらく読み続けました — 20秒間目を休めましょう！
+Rotate Page 90°	ページを90°回転
+Zoom Page	ページを拡大/縮小
+Bionic Reading	Bionic Reading
+Enter daily goal in minutes (5 - 240 min):	1日の目標時間（分）を入力 (5 - 240分):
+Bug Report / Feedback (nhatlm0910@gmail.com)	バグ報告 / フィードバック (nhatlm0910@gmail.com)
+Send a bug report or feedback via BlackBerry Hub Email to nhatlm0910@gmail.com. Attaching logs is optional.	BlackBerry Hubメール経由で nhatlm0910@gmail.com にバグ報告やフィードバックを送信します。ログの添付は任意です。
+REPORT DETAILS	報告内容
+Category	カテゴリ
+Bug Report	バグ報告
+Book open / render issue	本が開けない / 表示の問題
+Feature suggestion	機能のリクエスト
+Short subject (e.g. EPUB open issue)...	件名（例: EPUBが開けない）...
+Describe the bug or feature suggestion in detail...	バグの内容や機能要望を詳しく記入してください...
+TECHNICAL OPTIONS	技術オプション
+Attach technical log	技術ログを添付
+Attach ~60 recent log lines	直近約60行のログを添付
+Send Email to nhatlm0910@gmail.com	nhatlm0910@gmail.com へメール送信
+Please enter a subject or description before sending.	送信前に件名または説明を入力してください。
+Opening Email composer to nhatlm0910@gmail.com...	nhatlm0910@gmail.com 宛のメール作成画面を開いています...
+Unable to open the Email app on this device.	この端末でメールアプリを開けません。
+Text Alignment	テキストの配置
+Justify	両端揃え
+Align Left	左揃え
+Ignore Book CSS	本のCSSを無視
+Use Libris styling instead of embedded book CSS	埋め込みCSSの代わりにLibrisのスタイルを使用
+Paragraph Indent	段落字下げ
+None (0)	なし (0)
+Standard (1.5em)	標準 (1.5em)
+Deep (2.2em)	深い (2.2em)
+Paragraph Spacing	段落間隔
+Font Weight	フォントの太さ
+Regular (400)	標準 (400)
+Medium (500)	中太 (500)
+SemiBold (600)	太字 (600)
+Dark Mode Text Brightness	ダークモード時の文字輝度
+Crisp	くっきり
+Soft	ソフト
+Ultra Soft (Night)	超ソフト（夜間向け）
+Bold the first half of each word for faster reading	各単語の前半を太字にして速読をサポート
+Thin Progress Bar	極細進捗バー
+Show a 3px progress bar above the footer	フッター上部に3pxの進捗バーを表示
+Remaining Time Estimate	残り時間予測
+Show estimated minutes left in chapter in footer	フッターに章の推定残り時間（分）を表示
+Restore backup?	バックアップを復元しますか？
+This will overwrite your current reading progress, notes, and settings with the backup. Continue?	現在の読書進捗、メモ、設定がバックアップの内容で上書きされます。続行しますか？
+Invert Volume Keys	音量キーの動作を反転
+Press Volume Up for next page, Volume Down for previous page	音量＋で次のページ、音量－で前のページへ移動
+Eye Break Reminder (Pomodoro)	目の休憩リマインダー (Pomodoro)
+Browser → BB10	ブラウザ → BB10
+Online catalogs	オンラインカタログ
+Controls	操作
+Tap to try	タップして試す
+Swipe left · Menu	左スワイプ · メニュー
+Tap center · Toggle bars	中央タップ · バー切替
+Tap edge · Turn page	端タップ · ページめくり
+Space · Turn page	Space · ページめくり
+Z / W · Font size	Z / W · フォントサイズ
+D · Switch theme	D · テーマ切替
+R · Reading Ruler	R · 読書ルーラー
+V · Bionic Reading	V · Bionic Reading
+? · All shortcuts	? · 全ショートカット
+Reading Tools	読書ツール
+Ready!	準備完了！
+Swipe left to continue ›	左にスワイプして続行 ›
+Auto-scans internal storage & SD card	内部ストレージ＆SDカードを自動スキャン
+Open any browser to send books wirelessly	任意のブラウザからワイヤレスで本を送信
+Browse & download books from OPDS catalogs	OPDSカタログから本を探してダウンロード
+Happy accidental discovery	思いがけない素敵な発見
+Z · W · Font size	Z · W · フォントサイズ
+O · All shortcuts	O · 全ショートカット
+Space: Turn page / TTS\nJ / K or N / P: Page / Chapter prev-next\nZ / W: Increase / decrease font size\nD / C / A: Theme / Scroll / Read aloud (TTS)\nM / H / F / G: Bookmark / Notes / Search / TOC\nL / I / S: Dictionary / Info / Settings\nR / V: Reading Ruler (or Rotate PDF) / Bionic Reading\nU / Backspace: Jump back\nO: Show / hide shortcuts	Space: ページ送り / TTS\nJ / K または N / P: ページ / 章の前後移動\nZ / W: フォントサイズ拡大 / 縮小\nD / C / A: テーマ / スクロール / 音声読み上げ (TTS)\nM / H / F / G: しおり / メモ / 検索 / 目次\nL / I / S: 辞書 / 情報 / 設定\nR / V: 読書ルーラー（またはPDF回転）/ Bionic Reading\nU / Backspace: 元の位置へ戻る\nO: ショートカット表示 / 非表示
+Z · X · Font size	Z · X · フォントサイズ
+Space / Backspace: Next / Prev page (or TTS)\nJ / K: Next / Prev page · N / P: Next / Prev chapter\nT / B: Top / Bottom · U: Jump back · Enter: Fullscreen\nZ / X: Font size + / - · D: Cycle reading theme\nC / R / V: Scroll / Reading Ruler / Bionic Reading\nG / F / M / H: TOC / Search / Bookmark / Notes\nL / A / I / S: Dictionary / Read TTS / Info / Settings\nW / Q: PDF Reflow / Lock PDF scroll · O: This help	Space / Backspace: 次 / 前のページ（またはTTS）\nJ / K: 次 / 前のページ · N / P: 次 / 前の章\nT / B: 先頭 / 末尾 · U: 元の位置へ · Enter: 全画面\nZ / X: フォントサイズ +/- · D: テーマ切替\nC / R / V: スクロール / 読書ルーラー / Bionic Reading\nG / F / M / H: 目次 / 検索 / しおり / メモ\nL / A / I / S: 辞書 / TTS読み上げ / 情報 / 設定\nW / Q: PDFリフロー / PDFスクロール固定 · O: このヘルプ
+Turn pages prev / next (or play TTS)	前 / 次のページへ移動（またはTTS再生）
+Increase / decrease font size	フォントサイズを拡大 / 縮小
+Cycle theme: Dark · Sepia · Light	テーマを切替: ダーク · セピア · ライト
+Toggle Reading Ruler focus band	読書ルーラーのフォーカス帯を切替
+Toggle Bionic Reading for faster focus	集中して速く読むBionic Readingを切替
+Swipe left for menu · Press O for all shortcuts	左スワイプでメニュー · Oキーで全ショートカット表示
+CONTROLS	操作
+Passport Keyboard & Gestures	Passportキーボード＆ジェスチャー
+Tap any key below or press a physical key to inspect	下のキーをタップするか物理キーを押して機能を確認
+Touch gestures: Tap Left / Right to turn page · Center for menu	タッチ操作：左 / 右タップでページめくり · 中央でメニュー
+PDF	PDF
+APPEARANCE	外観
+TOOLS	ツール
+Lock PDF horizontal scroll	PDF横スクロールをロック
+Toggle PDF Reflow	PDFリフローを切替
+Reading Ruler / Rotate PDF	読書ルーラー / PDF回転
+Jump to top	先頭へ移動
+Jump back	前の位置へ戻る
+Shortcuts overlay	ショートカット一覧
+Previous chapter	前の章
+Read aloud (TTS)	音声読み上げ (TTS)
+Open Settings	設定を開く
+Cycle reading theme	読書テーマを切替
+Search in book	本の中を検索
+Open Table of Contents	目次を開く
+Next page / Scroll down	次のページ / 下へスクロール
+Prev page / Scroll up	前のページ / 上へスクロール
+Dictionary lookup	辞書で調べる
+Increase font size	フォントサイズを大きく
+Decrease font size	フォントサイズを小さく
+Toggle Paged / Scroll mode	ページ / スクロールモード切替
+Next page / Play-Pause TTS	次のページ / TTS再生・一時停止
+Jump to bottom	末尾へ移動
+Next chapter	次の章
+Toggle Bookmark	しおりを追加 / 削除
+Fullscreen mode	全画面モード
+Keep horizontal position locked while zooming PDF pages.	PDFページの拡大時に横方向の位置を固定します。
+Reflow PDF into clean, readable flowing text.	PDFを読みやすいリフローテキストに変換します。
+Toggle Reading Ruler focus band, or rotate PDF pages.	読書ルーラーのフォーカス帯を切り替えるか、PDFページを回転します。
+Jump straight to the top of the current chapter or page.	現在の章またはページの先頭へ即座に移動します。
+Return to your previous reading position after jumping.	ジャンプ前の読書位置に戻ります。
+View book metadata, progress, and reading statistics.	本のメタデータ、進捗、読書統計を表示します。
+Quickly show or hide the full shortcuts reference.	全ショートカット一覧を素早く表示/非表示にします。
+Move back to the previous chapter in the book.	本の前の章へ戻ります。
+Start or stop automatic text-to-speech playback.	自動音声読み上げを開始または停止します。
+Open reader appearance and behavior settings.	リーダーの外観と動作設定を開きます。
+Cycle between Dark, Sepia, and Light reading themes.	ダーク、セピア、ライトの読書テーマを順番に切り替えます。
+Search for keywords or phrases across the whole book.	本全体からキーワードやフレーズを検索します。
+Open the chapter list to jump to any section.	章の一覧を開いて任意のセクションへ移動します。
+Open your saved bookmarks, highlights, and notes.	保存したしおり、ハイライト、メモを開きます。
+Advance to the next page or scroll down one step.	次のページへ進むか1段階下へスクロールします。
+Go back one page or scroll up one step.	前のページへ戻るか1段階上へスクロールします。
+Look up word definitions while reading.	読書中に単語の意味を調べます。
+Go back to the previous page or scroll up one step.	前のページへ戻るか1段階上へスクロールします。
+Increase reading font size by one step immediately.	読書用フォントサイズをすぐに1段階大きくします。
+Decrease reading font size by one step immediately.	読書用フォントサイズをすぐに1段階小さくします。
+Switch between paginated turning and continuous scroll.	ページめくりと連続スクロールを切り替えます。
+Bold word prefixes to help your eyes scan faster.	単語の先頭を太字にして視線の移動を速めます。
+Turn to next page, or play / pause TTS when active.	次のページへ進むか、有効時はTTSを再生/一時停止します。
+Jump straight to the bottom of the current chapter or page.	現在の章またはページの末尾へ即座に移動します。
+Advance quickly to the next chapter in the book.	本の次の章へ素早く進みます。
+Save or remove a bookmark on the current page.	現在のページにしおりを保存または削除します。
+Hide or show the status bar for distraction-free reading.	ステータスバーを非表示/表示にして読書に集中します。
+Daily reading goal completed!	今日の読書目標を達成しました！
+Need	あと
+min left	分必要です
+Keyboard & Gestures	キーボード＆ジェスチャー
+Brightness	画面の明るさ
+Reader Screen Brightness	読書画面の明るさ
+Saved independently per book format (EPUB, PDF, CBZ...)	本の形式（EPUB, PDF, CBZ...）ごとに個別に保存されます
+Access PIN: 	アクセスPIN: 
+OCR Text	OCRテキスト
+Select Text (OCR)	テキスト選択 (OCR)
+Reflow	リフロー
+This PDF page has no OCR text layer.	このPDFページにはOCRテキストレイヤーがありません。
+This PDF page has no OCR text layer for text-to-speech.	このPDFページには音声読み上げ用のOCRテキストレイヤーがありません。
+%1 characters selected	%1文字選択中
+Long-press text to select a passage, or use an action below.	テキストを長押しして範囲選択するか、下の操作を使用してください。
+Copy Page	ページをコピー
+Highlight	ハイライト
+Highlight saved	ハイライトを保存しました
+ACCESS PIN	アクセスPIN
+Enter this code in your browser to unlock	ブラウザでこのコードを入力してロック解除
+Delete File from Device	端末からファイルを削除
+Delete file from device?	端末からファイルを削除しますか？
+Delete Permanently	完全に削除
+The file "%1" will be permanently deleted from device storage. Are you sure?	ファイル「%1」は端末ストレージから完全に削除されます。よろしいですか？
+Deleted file: 	ファイルを削除しました: 
+Failed to delete file from storage.	ストレージからファイルを削除できませんでした。
+Read from this page (TTS)	このページから読み上げ (TTS)
+Page %1/%2	ページ %1/%2
+OCR	OCR
+Auto (Internal & SD Card)	自動（内部ストレージ＆SDカード）
+folders	フォルダ
+External SD (%1)	外部SD (%1)
+Scan Folders	スキャン対象フォルダ
+Choose Scan Folders...	スキャンフォルダを選択...
+Choose Book Scan Folders	書籍スキャンフォルダを選択
+Scan Now	今すぐスキャン
+Auto mode: Scanning all internal & SD storage	自動モード：すべての内部＆SDストレージをスキャン中
+Scanning %1 selected folders:	選択した%1個のフォルダをスキャン中:
+Remove	削除
+Select storage volume to browse folders	フォルダを参照するストレージを選択
+✓ Selected	✓ 選択済み
++ Select This	+ これを選択
+Select	選択
+Select This Folder	このフォルダを選択
+Deselect This Folder	このフォルダの選択を解除
+Scanning book library...	書籍ライブラリをスキャン中...
+App Update	アプリ更新
+Update available: 	利用可能なアップデート: 
+CURRENT VERSION	現在のバージョン
+Update source: GitHub (MN1356/libris-reader-bb10)	更新元: GitHub (MN1356/libris-reader-bb10)
+Install flow: Downloads .bar into barinstaller folder, closes the app, wait ~2 minutes before reopening.	インストール手順：.barをbarinstallerフォルダにダウンロードしてアプリを終了し、約2分待ってから再度開きます。
+Checking...	確認中...
+Check GitHub for Updates	GitHubでアップデートを確認
+NEW GITHUB RELEASE	新しいGITHUBリリース
+New Version: 	新バージョン: 
+Download & Install via BarInstaller	BarInstallerでダウンロード＆インストール
+Cancel Download	ダウンロードをキャンセル
+Move to BarInstaller & Quit	BarInstallerへ移動して終了
+Install via BarInstaller	BarInstallerでインストール
+Later	後で
+Update %1 downloaded and ready for BarInstaller:\n%2\n\nThe app will close automatically before installation.\nPlease WAIT ABOUT 2 MINUTES before reopening Libris!	アップデート %1 をダウンロードし、BarInstallerの準備が整いました:\n%2\n\nインストールの前にアプリが自動的に終了します。\nLibrisを再び開くまで約2分間お待ちください！
+Checking GitHub for updates...	GitHubでアップデートを確認中...
+No GitHub releases found yet.	GitHubリリースはまだありません。
+Update check failed: 	アップデート確認に失敗: 
+Invalid response from GitHub.	GitHubからの応答が無効です。
+Latest release (%1) has no .bar file attached.	最新リリース (%1) には.barファイルが添付されていません。
+New version available: %1	新バージョンが利用可能です: %1
+You are on the latest version (%1).	最新バージョン (%1) を使用しています。
+Cannot write file to BarInstaller folder.	BarInstallerフォルダにファイルを書き込めません。
+Downloading update...	アップデートをダウンロード中...
+Downloading: %1%	ダウンロード中: %1%
+Update download failed: 	アップデートのダウンロードに失敗: 
+Downloaded .bar file is invalid or corrupted.	ダウンロードした.barファイルは無効または破損しています。
+Download complete! Ready for BarInstaller.	ダウンロード完了！BarInstallerの準備が整いました。
+Update download cancelled.	アップデートのダウンロードをキャンセルしました。
+Failed to move .bar file into BarInstaller folder.	.barファイルをBarInstallerフォルダに移動できませんでした。
+Recognizing Vietnamese OCR...	ベトナム語OCRを認識中...
+Vietnamese OCR	ベトナム語OCR
+Vietnamese OCR completed	ベトナム語OCRの認識が完了しました
+No text recognized on this page	このページでテキストが認識されませんでした
+READER TAP ZONES	リーダーのタップ領域
+Choose where to tap your screen to go back, advance pages, and open the reading menu:	戻る、次のページへ進む、読書メニューを開くための画面タップ位置を選択してください:
+Left (Back) • Center (Menu) • Right (Next)	左（戻る）• 中央（メニュー）• 右（次へ）
+Left (Back) • Wide Right (Next) • Bottom (Menu)	左（戻る）• 右広め（次へ）• 下（メニュー）
+Wide Left (Next) • Right (Back) • Bottom (Menu)	左広め（次へ）• 右（戻る）• 下（メニュー）
+Top (Back) • Middle (Menu) • Bottom (Next)	上（戻る）• 中央（メニュー）• 下（次へ）
+Tap to turn pages	タップでページめくり
+On: tap or swipe to turn pages • Off: swipe only	オン：タップまたはスワイプでページめくり • オフ：スワイプのみ
+Select Multiple	複数選択
+Select More...	さらに選択...
+None selected	未選択
+%1 selected	%1件選択中
+Select All	すべて選択
+Deselect All	すべて解除
+No books selected.	本が選択されていません。
+Added %1 books to favorites	%1冊をお気に入りに追加しました
+Removed %1 books from favorites	%1冊をお気に入りから削除しました
+Added %1 books to reading list	%1冊を読書リストに追加しました
+Removed %1 books from reading list	%1冊を読書リストから削除しました
+Marked %1 books as read	%1冊を読了にしました
+Marked %1 books as unread	%1冊を未読にしました
+Removed %1 books from library	%1冊をライブラリから削除しました
+Delete selected files?	選択したファイルを削除しますか？
+%1 selected book files will be permanently deleted from storage. Are you sure?	選択した%1個の書籍ファイルはストレージから完全に削除されます。よろしいですか？
+Deleted %1 files from storage.	%1個のファイルをストレージから削除しました。
+Added to shelf: 	シェルフに追加: 
+Removed from shelf: 	シェルフから削除: 
+Accent	アクセント
+American (US)	アメリカ英語 (US)
+British (UK)	イギリス英語 (UK)
+International (Standard)	国際標準 (Standard)
+Rotate to Landscape	横向きに回転
+Rotate to Portrait	縦向きに回転
+Monday	月曜日
+Tuesday	火曜日
+Wednesday	水曜日
+Thursday	木曜日
+Friday	金曜日
+Saturday	土曜日
+Sunday	日曜日
+January	1月
+February	2月
+March	3月
+April	4月
+May	5月
+June	6月
+July	7月
+August	8月
+September	9月
+October	10月
+November	11月
+December	12月
+Week %1/%2 - %3/%4/%5	第%1/%2週 - %3/%4/%5
+<1m	<1分
+%1m	%1分
+%1h%2m	%1時間%2分
+%1h	%1時間
+Calibrating...	調整中...
+min/pg	分/頁
+sec/pg	秒/頁
+p	p
+Search by title, author or browse folders...	書名、著者名で検索またはフォルダを参照...
+Ready to receive books	本を受信する準備完了
+Drag &amp; drop eBook files here	電子書籍ファイルをここにドラッグ &amp; ドロップ
+or click to browse files from your computer / phone	またはクリックしてPC/スマホからファイルを選択
+Select Book Files	書籍ファイルを選択
+Transfer Queue	転送キュー
+Device Library &amp; Backup	端末ライブラリ &amp; バックアップ
+Download .librisbackup	.librisbackupをダウンロード
+Load Books	本を読み込む
+Click 'Load Books' to view and download books from BlackBerry to your PC.	「本を読み込む」をクリックすると、BlackBerry内の本を表示してPCにダウンロードできます。
+Uploaded files are automatically saved to	アップロードされたファイルは自動的に次の場所に保存されます
+and immediately indexed in your Libris Reader library on BlackBerry 10.	そしてBlackBerry 10のLibris Readerライブラリに即座に登録されます。
+Queued...	待機中...
+Uploading: 	アップロード中: 
+Saved to Libris	Librisに保存しました
+Upload failed	アップロードに失敗しました
+Connection error	接続エラー
+Loading books...	本を読み込み中...
+No books found in library.	ライブラリに本が見つかりません。
+Failed to load book list.	本のリストを読み込めませんでした。
+Enter Book Drop Access PIN	Book DropアクセスPINを入力
+Enter the 6-digit PIN displayed on your BlackBerry 10 screen.	BlackBerry 10画面に表示されている6桁のPINを入力してください。
+Unlock	ロック解除
+Incorrect PIN. Please re-enter the 6 digits.	PINが正しくありません。6桁の数字を再入力してください。
+Too many wrong attempts. Wait 30s and try again.	誤入力が多すぎます。30秒待ってから再試行してください。
+PIN session changed or expired. Please unlock again.	PINセッションが変更または期限切れになりました。再度ロック解除してください。
+PIN unlocked	PINロック解除完了
+Lock	ロック

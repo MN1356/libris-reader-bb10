@@ -1579,11 +1579,9 @@ QString WiFiDropServer::getHtmlPage() const
 "</html>";
 
     BookManager *bm = qobject_cast<BookManager*>(parent());
-    bool isEn = (bm && bm->language() == "en");
 
     struct HtmlI18nToken { const char *key; const char *vi; const char *en; };
     static const HtmlI18nToken tokens[] = {
-        { "__L_LANG__", "vi", "en" },
         { "__L_READY__", "Sẵn sàng nhận sách", "Ready to receive books" },
         { "__L_DROP_TITLE__", "Kéo & thả tệp sách vào đây", "Drag &amp; drop eBook files here" },
         { "__L_DROP_SUB__", "hoặc bấm để duyệt tệp từ máy tính / điện thoại", "or click to browse files from your computer / phone" },
@@ -1617,10 +1615,11 @@ QString WiFiDropServer::getHtmlPage() const
     };
 
     QString html = QString::fromUtf8(page);
+    html.replace(QLatin1String("__L_LANG__"), bm ? bm->language() : QString("en"));
     const int count = sizeof(tokens) / sizeof(tokens[0]);
     for (int i = 0; i < count; ++i) {
-        html.replace(QLatin1String(tokens[i].key),
-                     QString::fromUtf8(isEn ? tokens[i].en : tokens[i].vi));
+        QString val = bm ? bm->tr(QString::fromUtf8(tokens[i].vi)) : QString::fromUtf8(tokens[i].en);
+        html.replace(QLatin1String(tokens[i].key), val);
     }
     return html;
 }

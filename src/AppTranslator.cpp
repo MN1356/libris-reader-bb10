@@ -1,4 +1,8 @@
 #include "AppTranslator.hpp"
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QStringList>
 
 AppTranslator::AppTranslator(QObject *parent)
     : QTranslator(parent)
@@ -2278,12 +2282,174 @@ void AppTranslator::initTranslations()
     // --- Manual Reader Screen Rotation ---
     add("Xoay màn hình ngang", "Rotate to Landscape", "Xoay màn hình ngang");
     add("Xoay màn hình dọc", "Rotate to Portrait", "Xoay màn hình dọc");
+
+    // --- Unified Multi-Language C++ / QML Strings ---
+    add("Thứ Hai", "Monday", "Thứ Hai");
+    add("Thứ Ba", "Tuesday", "Thứ Ba");
+    add("Thứ Tư", "Wednesday", "Thứ Tư");
+    add("Thứ Năm", "Thursday", "Thứ Năm");
+    add("Thứ Sáu", "Friday", "Thứ Sáu");
+    add("Thứ Bảy", "Saturday", "Thứ Bảy");
+    add("Chủ Nhật", "Sunday", "Chủ Nhật");
+
+    add("Tháng 1", "January", "Tháng 1");
+    add("Tháng 2", "February", "Tháng 2");
+    add("Tháng 3", "March", "Tháng 3");
+    add("Tháng 4", "April", "Tháng 4");
+    add("Tháng 5", "May", "Tháng 5");
+    add("Tháng 6", "June", "Tháng 6");
+    add("Tháng 7", "July", "Tháng 7");
+    add("Tháng 8", "August", "Tháng 8");
+    add("Tháng 9", "September", "Tháng 9");
+    add("Tháng 10", "October", "Tháng 10");
+    add("Tháng 11", "November", "Tháng 11");
+    add("Tháng 12", "December", "Tháng 12");
+
+    add("Tuần %1/%2 - %3/%4/%5", "Week %1/%2 - %3/%4/%5", "Tuần %1/%2 - %3/%4/%5");
+    add("<1p", "<1m", "<1p");
+    add("%1p", "%1m", "%1p");
+    add("%1g%2p", "%1h%2m", "%1g%2p");
+    add("%1g", "%1h", "%1g");
+    add("Đang hiệu chỉnh", "Calibrating...", "Đang hiệu chỉnh");
+    add("phút/trang", "min/pg", "phút/trang");
+    add("giây/trang", "sec/pg", "giây/trang");
+    add("tr.", "p", "tr.");
+    add("Tìm theo tên sách, tác giả hoặc chọn thư mục...", "Search by title, author or browse folders...", "Tìm theo tên sách, tác giả hoặc chọn thư mục...");
+
+    // --- Wi-Fi Book Drop Web UI ---
+    add("Sẵn sàng nhận sách", "Ready to receive books", "Sẵn sàng nhận sách");
+    add("Kéo & thả tệp sách vào đây", "Drag &amp; drop eBook files here", "Kéo & thả tệp sách vào đây");
+    add("hoặc bấm để duyệt tệp từ máy tính / điện thoại", "or click to browse files from your computer / phone", "hoặc bấm để duyệt tệp từ máy tính / điện thoại");
+    add("Chọn Tệp Sách", "Select Book Files", "Chọn Tệp Sách");
+    add("Danh sách truyền tệp", "Transfer Queue", "Danh sách truyền tệp");
+    add("Thư viện trên máy &amp; Sao lưu", "Device Library &amp; Backup", "Thư viện trên máy &amp; Sao lưu");
+    add("Tải .librisbackup", "Download .librisbackup", "Tải .librisbackup");
+    add("Tải danh sách", "Load Books", "Tải danh sách");
+    add("Bấm 'Tải danh sách' để xem và tải sách từ BlackBerry về máy tính.", "Click 'Load Books' to view and download books from BlackBerry to your PC.", "Bấm 'Tải danh sách' để xem và tải sách từ BlackBerry về máy tính.");
+    add("Tệp tải lên sẽ được lưu tự động vào thư mục", "Uploaded files are automatically saved to", "Tệp tải lên sẽ được lưu tự động vào thư mục");
+    add("và tức thì hiển thị trong thư viện Libris Reader trên BlackBerry 10.", "and immediately indexed in your Libris Reader library on BlackBerry 10.", "và tức thì hiển thị trong thư viện Libris Reader trên BlackBerry 10.");
+    add("Chờ truyền...", "Queued...", "Chờ truyền...");
+    add("Đang truyền: ", "Uploading: ", "Đang truyền: ");
+    add("Đã lưu vào Libris", "Saved to Libris", "Đã lưu vào Libris");
+    add("Lỗi truyền tệp", "Upload failed", "Lỗi truyền tệp");
+    add("Lỗi kết nối", "Connection error", "Lỗi kết nối");
+    add("Đang tải danh sách...", "Loading books...", "Đang tải danh sách...");
+    add("Chưa có sách nào trong thư viện.", "No books found in library.", "Chưa có sách nào trong thư viện.");
+    add("Không thể tải danh sách sách.", "Failed to load book list.", "Không thể tải danh sách sách.");
+    add("Nhập mã PIN truy cập Book Drop", "Enter Book Drop Access PIN", "Nhập mã PIN truy cập Book Drop");
+    add("Xem mã PIN 6 số đang hiển thị trên màn hình BlackBerry 10.", "Enter the 6-digit PIN displayed on your BlackBerry 10 screen.", "Xem mã PIN 6 số đang hiển thị trên màn hình BlackBerry 10.");
+    add("Mở khóa", "Unlock", "Mở khóa");
+    add("Sai mã PIN. Vui lòng nhập lại 6 số trên điện thoại.", "Incorrect PIN. Please re-enter the 6 digits.", "Sai mã PIN. Vui lòng nhập lại 6 số trên điện thoại.");
+    add("Nhập sai quá nhiều lần. Vui lòng đợi 30 giây rồi thử lại.", "Too many wrong attempts. Wait 30s and try again.", "Nhập sai quá nhiều lần. Vui lòng đợi 30 giây rồi thử lại.");
+    add("Phiên PIN đã thay đổi hoặc hết hạn. Vui lòng nhập lại.", "PIN session changed or expired. Please unlock again.", "Phiên PIN đã thay đổi hoặc hết hạn. Vui lòng nhập lại.");
+    add("Đã xác thực PIN", "PIN unlocked", "Đã xác thực PIN");
+    add("Khóa lại", "Lock", "Khóa lại");
+}
+
+QStringList AppTranslator::supportedLanguages()
+{
+    QStringList list;
+    list << "vi" << "en" << "zh-CN" << "zh-TW" << "es" << "fr" << "de" << "ru" << "ja" << "pt";
+    return list;
+}
+
+bool AppTranslator::isSupportedLanguage(const QString &lang)
+{
+    return supportedLanguages().contains(lang);
+}
+
+QString AppTranslator::unescapeTsv(const QString &s)
+{
+    QString out;
+    out.reserve(s.length());
+    for (int i = 0; i < s.length(); ++i) {
+        QChar ch = s.at(i);
+        if (ch == QChar('\\') && i + 1 < s.length()) {
+            QChar next = s.at(i + 1);
+            if (next == QChar('n')) {
+                out.append(QChar('\n'));
+                ++i;
+                continue;
+            } else if (next == QChar('r')) {
+                out.append(QChar('\r'));
+                ++i;
+                continue;
+            } else if (next == QChar('t')) {
+                out.append(QChar('\t'));
+                ++i;
+                continue;
+            } else if (next == QChar('\\')) {
+                out.append(QChar('\\'));
+                ++i;
+                continue;
+            }
+        }
+        out.append(ch);
+    }
+    return out;
+}
+
+void AppTranslator::loadOverlay(const QString &lang)
+{
+    m_overlay.clear();
+    if (lang.isEmpty() || lang == "en" || lang == "vi") {
+        return;
+    }
+
+    QStringList candidates;
+    candidates << ("app/native/assets/i18n/" + lang + ".tsv")
+               << (QCoreApplication::applicationDirPath() + "/../app/native/assets/i18n/" + lang + ".tsv")
+               << (QDir::currentPath() + "/app/native/assets/i18n/" + lang + ".tsv")
+               << (QDir::currentPath() + "/assets/i18n/" + lang + ".tsv");
+
+    QString foundPath;
+    for (int i = 0; i < candidates.size(); ++i) {
+        if (QFile::exists(candidates.at(i))) {
+            foundPath = candidates.at(i);
+            break;
+        }
+    }
+    if (foundPath.isEmpty()) {
+        return;
+    }
+
+    QFile f(foundPath);
+    if (!f.open(QIODevice::ReadOnly)) {
+        return;
+    }
+
+    while (!f.atEnd()) {
+        QByteArray rawLine = f.readLine();
+        while (rawLine.endsWith('\n') || rawLine.endsWith('\r')) {
+            rawLine.chop(1);
+        }
+        if (rawLine.isEmpty()) {
+            continue;
+        }
+        int tabIdx = rawLine.indexOf('\t');
+        if (tabIdx <= 0) {
+            continue;
+        }
+        QString key = unescapeTsv(QString::fromUtf8(rawLine.left(tabIdx).constData(), tabIdx));
+        QByteArray valBytes = rawLine.mid(tabIdx + 1);
+        QString val = unescapeTsv(QString::fromUtf8(valBytes.constData(), valBytes.size()));
+        if (!key.isEmpty() && !val.isEmpty()) {
+            m_overlay.insert(key, val);
+        }
+    }
+    f.close();
 }
 
 void AppTranslator::setLanguage(const QString &lang)
 {
+    if (!isSupportedLanguage(lang)) {
+        return;
+    }
+    m_language = lang;
     if (lang == "en" || lang == "vi") {
-        m_language = lang;
+        m_overlay.clear();
+    } else {
+        loadOverlay(lang);
     }
 }
 
@@ -2311,7 +2477,7 @@ QString AppTranslator::translate(const char *context, const char *sourceText,
             return m_en.value(keyLatin);
         }
         return keyUtf8;
-    } else {
+    } else if (m_language == "vi") {
         if (m_vi.contains(keyUtf8)) {
             return m_vi.value(keyUtf8);
         }
@@ -2320,6 +2486,23 @@ QString AppTranslator::translate(const char *context, const char *sourceText,
         }
         // Always return proper UTF-8 rather than empty (which triggers Latin-1 fallback in Qt 4!)
         return keyUtf8;
+    } else {
+        QString enVal = keyUtf8;
+        if (m_en.contains(keyUtf8)) {
+            enVal = m_en.value(keyUtf8);
+        } else if (m_en.contains(keyLatin)) {
+            enVal = m_en.value(keyLatin);
+        }
+
+        if (m_overlay.contains(enVal)) {
+            QString trVal = m_overlay.value(enVal);
+            if (!trVal.isEmpty()) return trVal;
+        }
+        if (m_overlay.contains(keyUtf8)) {
+            QString trVal = m_overlay.value(keyUtf8);
+            if (!trVal.isEmpty()) return trVal;
+        }
+        return enVal;
     }
 }
 

@@ -3556,7 +3556,7 @@ Page {
                               (ttsManager.ttsProvider === "gemini" ?
                                (ttsManager.geminiVoice + " • " + ttsManager.geminiModel) :
                                ttsManager.ttsProvider === "espeak" ? ttsManager.voiceDisplayName :
-                               (ttsManager.voiceDisplayName !== "" ? ttsManager.voiceDisplayName : (bookManager.language === "en" ? "Google Translate" : "Google Dịch"))) +
+                               (ttsManager.voiceDisplayName !== "" ? ttsManager.voiceDisplayName : qsTr("Google Dịch"))) +
                               " (" + (ttsManager.currentSentenceIndex + 1) + "/" + ttsManager.totalSentences + ")" +
                               (ttsManager.isSleepTimerActive ? (" • ⏱ " + ttsManager.sleepTimerDisplayStr) : "")
                         textStyle.base: SystemDefaults.TextStyles.SmallText

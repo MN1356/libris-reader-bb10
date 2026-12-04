@@ -1,0 +1,1687 @@
+Bookshelf	Estante
+Finished	Concluídos
+No books in Bookshelf	Nenhum livro na Estante
+Overview	Visão Geral
+Reading Overview	Visão Geral de Leitura
+File Browser	Navegador de Arquivos
+Currently Reading	Lendo Agora
+Currently reading	Lendo agora
+No books currently being read	Nenhum livro sendo lido no momento
+Choose a book from 'File Browser' to start reading.	Escolha um livro em 'Navegador de Arquivos' para começar a ler.
+Menu	Menu
+MENU	MENU
+TOOLS & UTILITIES	FERRAMENTAS E UTILITÁRIOS
+NAVIGATION	NAVEGAÇÃO
+VIEW MODE	MODO DE EXIBIÇÃO
+UTILITIES	UTILITÁRIOS
+Search Books	Buscar Livros
+Search by title or author...	Buscar por título ou autor...
+Results	Resultados
+BlackBerry 10 E-Book Reader	Leitor de E-Books BlackBerry 10
+Native e-Book Reader	Leitor de E-Books Nativo
+Internal & SD Card	Memória Interna e Cartão SD
+← Up	← Subir
+Back	Voltar
+items	itens
+books	livros
+MicroSD Card	Cartão MicroSD
+MicroSD Card Storage	Armazenamento do Cartão MicroSD
+External memory card	Cartão de memória externo
+Books Folder	Pasta de Livros
+Documents	Documentos
+Downloads	Downloads
+Internal Storage	Armazenamento Interno
+Internal Device Storage	Armazenamento Interno do Dispositivo
+Device Storage	Armazenamento do Dispositivo
+Go up one level	Subir um nível
+All shared storage	Todo o armazenamento compartilhado
+Loading and scanning library...	Carregando e analisando a biblioteca...
+Opening book...	Abrindo livro...
+Please wait a moment...	Aguarde um momento...
+Rendering content...	Renderizando conteúdo...
+Rendering page...	Renderizando página...
+Settings	Configurações
+App Settings	Configurações do App
+About	Sobre
+Download Offline	Baixar Offline
+Done	Concluído
+Cancel	Cancelar
+Exit	Sair
+Close Libris	Fechar o Libris
+Exit application	Sair do aplicativo
+Exit Application	Sair do Aplicativo
+Exit Libris	Sair do Libris
+Do you want to save reading progress and exit the application?	Deseja salvar o progresso de leitura e sair do aplicativo?
+Save progress and completely close Libris (prevent background running)	Salvar o progresso e fechar completamente o Libris (evita execução em segundo plano)
+Save progress and completely close application?	Salvar o progresso e fechar completamente o aplicativo?
+Close	Fechar
+Save	Salvar
+Tap to dismiss	Toque para dispensar
+Detailed View	Lista Detalhada
+Mosaic View	Grade (Mosaico)
+View: Detailed List	Exibição: Lista Detalhada
+View: Mosaic Grid	Exibição: Grade (Mosaico)
+View: Detailed List (tap to toggle)	Exibição: Lista Detalhada (toque para alternar)
+View: Mosaic Grid (tap to toggle)	Exibição: Grade (toque para alternar)
+Mosaic	Mosaico
+Detailed	Detalhado
+List	Lista
+All Books	Todos os Livros
+New	Novos
+Filter & Sort	Filtrar e Ordenar
+Open file...	Abrir arquivo...
+Open file from device...	Abrir arquivo do dispositivo...
+Rescan	Reanalisar
+Rescan library	Reanalisar biblioteca
+No books found	Nenhum livro encontrado
+Copy e-books into microSD card or internal storage, then tap 'Rescan' or switch to 'File Browser'.	Copie e-books para o cartão microSD ou armazenamento interno e toque em 'Reanalisar' ou mude para 'Navegador de Arquivos'.
+Copy e-books (.epub, .txt, .fb2, .pdf, .djvu, .cbz, .mobi) to microSD card or documents folder, then tap 'Rescan' or 'Open file...'.	Copie e-books (.epub, .txt, .fb2, .pdf, .djvu, .cbz, .mobi) para o cartão microSD ou pasta documentos e toque em 'Reanalisar' ou 'Abrir arquivo...'.
+No matching books	Nenhum livro correspondente
+No books match the current search keyword or format filter.	Nenhum livro corresponde à busca ou ao filtro de formato atual.
+Reset filters & search	Redefinir filtros e busca
+Modified: 	Modificado: 
+Unknown	Desconhecido
+TXT Document	Documento TXT
+PDF Document	Documento PDF
+DjVu Document	Documento DjVu
+CBZ Comic Book	Quadrinho CBZ
+MOBI eBook	eBook MOBI
+EPUB eBook	eBook EPUB
+FB2 FictionBook	FictionBook FB2
+Filter & Sort Books	Filtrar e Ordenar Livros
+Bookshelf (Reading & Finished)	Estante (Lendo e Concluídos)
+Currently Reading only	Somente Lendo Agora
+GROUP BOOKS BY	AGRUPAR LIVROS POR
+Group by:	Agrupar por:
+No grouping (Default)	Sem agrupamento (Padrão)
+By Author	Por Autor
+By Series	Por Série
+ • By Author	 • Por Autor
+ • By Series	 • Por Série
+Standalone Books	Livros Avulsos
+Series	Séries
+QUICK SEARCH	BUSCA RÁPIDA
+Search title or author...	Buscar título ou autor...
+Clear search	Limpar busca
+SORT BOOKS BY	ORDENAR LIVROS POR
+Criteria	Critério
+Date modified (Newest first)	Data de modificação (Mais recentes)
+Date modified (Oldest first)	Data de modificação (Mais antigos)
+Title (A → Z)	Título (A → Z)
+Title (Z → A)	Título (Z → A)
+Author (A → Z)	Autor (A → Z)
+File size (Largest first)	Tamanho do arquivo (Maior primeiro)
+FILTER BY FORMAT	FILTRAR POR FORMATO
+All	Todos
+DISPLAY MODE	MODO DE EXIBIÇÃO
+Mosaic (Grid)	Mosaico (Grade)
+Detailed List	Lista Detalhada
+Filters and sort preferences are automatically saved.	As preferências de filtro e ordenação são salvas automaticamente.
+READING TIME STATS	ESTATÍSTICAS DE TEMPO DE LEITURA
+Today	Hoje
+Total Time	Tempo Total
+Today's Reading Time	Tempo de Leitura Hoje
+Total Reading Time	Tempo Total de Leitura
+Keep up your daily reading habit	Mantenha seu hábito diário de leitura
+READING VOLUME & PROGRESS	VOLUME E PROGRESSO DE LEITURA
+In Library	Na Biblioteca
+Reading	Lendo
+Completed	Concluídos
+Average Progress	Progresso Médio
+Library Completion Rate	Taxa de Conclusão da Biblioteca
+READING HISTORY	HISTÓRICO DE LEITURA
+No reading history yet	Nenhum histórico de leitura ainda
+Open a book from 'Bookshelf' to start tracking your reading time and progress!	Abra um livro na 'Estante' para começar a acompanhar seu tempo e progresso de leitura!
+Time read: 	Tempo lido: 
+Continue	Continuar
+hours	horas
+minutes	minutos
+seconds	segundos
+Less than 1 min	Menos de 1 min
+Book Details	Detalhes do Livro
+Details	Detalhes
+Genre	Gênero
+Description	Descrição
+Show more	Mostrar mais
+Show less	Mostrar menos
+Not specified	Não especificado
+No description available for this book.	Nenhuma descrição disponível para este livro.
+File Path	Caminho do Arquivo
+chapters	capítulos
+pages	páginas
+Reading Progress	Progresso de Leitura
+PUBLICATION & FILE INFO	INFORMAÇÕES DE PUBLICAÇÃO E ARQUIVO
+Previous	Anterior
+Next	Próxima
+Previous Chapter	Capítulo Anterior
+Next Chapter	Próximo Capítulo
+Reader Settings	Configurações de Leitura
+Theme	Tema
+Full screen	Tela cheia
+Exit full screen	Sair da tela cheia
+Light	Claro
+Invert Colors	Inverter Cores
+Mode: Paged	Modo: Paginado
+Mode: Scroll	Modo: Rolagem
+Text Reflow (OCR)	Refluxo de Texto (OCR)
+Original PDF View	Visualização PDF Original
+Rotate 90°	Girar 90°
+Zoom in +	Aumentar zoom +
+Zoom out -	Diminuir zoom -
+Font size +	Tamanho da fonte +
+Font size -	Tamanho da fonte -
+Chapter	Capítulo
+Chapter 	Capítulo 
+Page	Página
+Page 	Página 
+Cover Page	Capa
+Find	Localizar
+Read aloud	Leitura em voz alta
+Read Aloud (TTS)	Leitura em Voz Alta (TTS)
+Stop reading	Parar leitura
+Stop TTS	Parar TTS
+Loading audio...	Carregando áudio...
+Speed	Velocidade
+VOICE READER	LEITOR DE VOZ
+Speech speed	Velocidade da fala
+Voice Pitch	Tom da Voz
+Pitch	Tom
+Deep / Low	Grave / Baixo
+High	Agudo
+Very High	Muito Agudo
+Online TTS Source	Fonte TTS Online
+Google TTS - Natural (Recommended)	Google TTS - Natural (Recomendado)
+Google TTS - Fast (Mobile)	Google TTS - Rápido (Móvel)
+Google APIs TTS	Google APIs TTS
+Test Voice	Testar Voz
+Clear audio cache	Limpar cache de áudio
+Audio cache cleared.	Cache de áudio limpo.
+All audio cache cleared.	Todo o cache de áudio foi limpo.
+READING SETTINGS	CONFIGURAÇÕES DE LEITURA
+Reading Settings	Configurações de Leitura
+Apply	Aplicar
+FOOTER INFORMATION	INFORMAÇÕES DO RODAPÉ
+Current chapter	Capítulo atual
+Book progress	Progresso do livro
+Battery level	Nível da bateria
+Time	Hora
+Page turning	Virada de página
+Swipe	Deslizar
+Scroll	Rolar
+Swipe or tap screen edges to turn page. Tap center for menu.	Deslize ou toque nas bordas da tela para virar a página. Toque no centro para abrir o menu.
+Background color	Cor de fundo
+Dark	Escuro
+Sepia	Sépia
+Font size:	Tamanho da fonte:
+Font size	Tamanho da fonte
+Quick Font Size Presets	Predefinições Rápidas de Fonte
+Very Small (14px)	Muito Pequeno (14px)
+Small (16px)	Pequeno (16px)
+Normal (18px)	Normal (18px)
+Large (22px)	Grande (22px)
+Very Large (26px)	Muito Grande (26px)
+Very small	Muito pequeno
+Small	Pequeno
+Standard	Padrão
+Large	Grande
+Very large	Muito grande
+Line spacing	Espaçamento entre linhas
+Tight	Compacto
+Loose	Amplo
+PAGE MARGINS	MARGENS DA PÁGINA
+Top:	Superior:
+Bottom:	Inferior:
+Left:	Esquerda:
+Right:	Direita:
+Reset margins (16px)	Redefinir margens (16px)
+Reading Font Family	Família de Fonte de Leitura
+Default (Slate Pro)	Padrão (Slate Pro)
+Clean (Sans-Serif)	Limpa (Sans-Serif)
+Classic Book (Serif)	Livro Clássico (Serif)
+News & Editorial	Notícias e Editorial
+Classic Novel	Romance Clássico
+Typewriter (Monospace)	Máquina de Escrever (Monospace)
+Book Default	Padrão do Livro
+Original embedded stylesheet	Folha de estilo original incorporada
+Rotate PDF:	Girar PDF:
+Invert PDF colors:	Inverter cores do PDF:
+Sample preview: Font size, background color, and page margins when reading.	Pré-visualização: tamanho da fonte, cor de fundo e margens da página ao ler.
+Sample text: Font size, background color and line spacing in reader.	Texto de exemplo: tamanho da fonte, cor de fundo e espaçamento entre linhas no leitor.
+BOOKSHELF & LANGUAGE	ESTANTE E IDIOMA
+THEME	TEMA
+Bookshelf display style	Estilo de exibição da Estante
+Detailed list	Lista detalhada
+App language	Idioma do aplicativo
+TTS Voice Language	Idioma da Voz TTS
+Auto Detect (Recommended)	Detecção Automática (Recomendado)
+Slow 0.8x	Lento 0.8x
+Normal 1.0x	Normal 1.0x
+Fast 1.25x	Rápido 1.25x
+Very fast 1.5x	Muito rápido 1.5x
+Rescan storage & SD card	Reanalisar armazenamento e cartão SD
+Automatically scans for books on SD card and storage.	Busca livros automaticamente no cartão SD e no armazenamento interno.
+Native E-Book Reader for BlackBerry 10.\n• Supported formats: EPUB, TXT, FB2, PDF, DJVU, CBZ, MOBI\n• PDF & DJVU engine: Poppler & Libris Vector Engine C++\n• Optimized for touchscreens and keyboards (Q10, Classic, Passport).	Leitor de E-Books Nativo para BlackBerry 10.\n• Formatos suportados: EPUB, TXT, FB2, PDF, DJVU, CBZ, MOBI\n• Motor PDF e DJVU: Poppler e Libris Vector Engine C++\n• Otimizado para telas sensíveis ao toque e teclados (Q10, Classic, Passport).
+Continue Reading ›	Continuar Lendo ›
+Continue Reading	Continuar Lendo
+Unknown Author	Autor Desconhecido
+Read 	Lido 
+Unread	Não lido
+Select book to open	Selecionar livro para abrir
+Date modified: Newest	Data de modificação: Mais recente
+Date modified: Oldest	Data de modificação: Mais antiga
+Title: A to Z	Título: A a Z
+Title: Z to A	Título: Z a A
+Author: A to Z	Autor: A a Z
+File size: Largest	Tamanho do arquivo: Maior
+LANGUAGE / NGÔN NGỮ	IDIOMA / LANGUAGE
+THEME & COLORS	TEMA E CORES
+Dark (OLED)	Escuro (OLED)
+READING MODE (EPUB, TXT, FB2)	MODO DE LEITURA (EPUB, TXT, FB2)
+Paged (Horizontal swipe)	Paginado (Deslize horizontal)
+Continuous scroll (Vertical)	Rolagem contínua (Vertical)
+CONTENT FONT SIZE	TAMANHO DA FONTE DO CONTEÚDO
+A - (Smaller)	A - (Menor)
+A + (Larger)	A + (Maior)
+Sample text: This font size and color scheme will be applied while reading.	Texto de exemplo: este tamanho de fonte e esquema de cores serão aplicados durante a leitura.
+HOME DISPLAY MODE	MODO DE EXIBIÇÃO INICIAL
+LIBRARY MANAGEMENT	GERENCIAMENTO DA BIBLIOTECA
+Deep scans all folders on microSD (Book, Books, Download, Documents, etc.) and internal storage.	Analisa profundamente todas as pastas no microSD (Book, Books, Download, Documents, etc.) e no armazenamento interno.
+ABOUT APPLICATION	SOBRE O APLICATIVO
+Native E-Book Reader for BlackBerry 10.\n• Supported formats: EPUB, TXT, FB2, PDF, DJVU, CBZ, MOBI\n• PDF & DJVU Engine: Poppler & Libris Vector Engine C++\n• Optimized for touchscreens & hardware keyboards (Q10/Classic/Passport).	Leitor de E-Books Nativo para BlackBerry 10.\n• Formatos suportados: EPUB, TXT, FB2, PDF, DJVU, CBZ, MOBI\n• Motor PDF e DJVU: Poppler e Libris Vector Engine C++\n• Otimizado para telas de toque e teclados físicos (Q10/Classic/Passport).
+Select Book (EPUB, TXT, FB2, PDF, DJVU, CBZ, MOBI)	Selecionar Livro (EPUB, TXT, FB2, PDF, DJVU, CBZ, MOBI)
+Table of Contents	Sumário
+Filter chapters...	Filtrar capítulos...
+Search	Buscar
+Search in Book	Buscar no Livro
+Find in Chapter	Localizar no Capítulo
+Enter search keyword...	Digite o termo de busca...
+Enter word to find in chapter	Digite a palavra para localizar no capítulo
+Full Book	Livro Inteiro
+In Chapter	No Capítulo
+Search Results	Resultados da Busca
+Results: 	Resultados: 
+Found %1 results in chapter	Encontrados %1 resultados no capítulo
+Result %1 in chapter	Resultado %1 no capítulo
+No search results found.	Nenhum resultado encontrado.
+No results found in chapter	Nenhum resultado encontrado no capítulo
+No results found in chapter.	Nenhum resultado encontrado no capítulo.
+No results found in book.	Nenhum resultado encontrado no livro.
+Try searching with a shorter keyword.	Tente buscar com uma palavra-chave mais curta.
+Searching across book...	Buscando no livro...
+▲ Prev	▲ Ant.
+▼ Next	▼ Próx.
+Chapters	Capítulos
+Pages	Páginas
+Modified	Modificado
+Reading Time	Tempo de Leitura
+Dictionary	Dicionário
+Translate	Traduzir
+Dictionary & Translate	Dicionário e Tradução
+Dictionary & Translation	Dicionário e Tradução
+Offline Dict	Dicionário Offline
+Online Dict	Dicionário Online
+Translate Tools	Ferramentas de Tradução
+Enter word to lookup...	Digite a palavra para consultar...
+Enter text to translate...	Digite o texto para traduzir...
+Lookup	Consultar
+Online Lookup	Consulta Online
+Translate Now	Traduzir Agora
+Copy	Copiar
+Speak (TTS)	Falar (TTS)
+Copied to clipboard	Copiado para a área de transferência
+Looking up online...	Consultando online...
+Looking up online dictionary...	Consultando dicionário online...
+Translating text...	Traduzindo texto...
+Original Text	Texto Original
+Source text:	Texto de origem:
+Translation	Tradução
+Translation:	Tradução:
+From:	De:
+Translate to:	Traduzir para:
+To:	Para:
+Auto Detect	Detecção Automática
+Suggestions: 	Sugestões: 
+No online dictionary definitions found.	Nenhuma definição encontrada no dicionário online.
+Top translation engines:	Principais motores de tradução:
+Text Reflow Mode	Modo de Refluxo de Texto
+Original Page Mode	Modo Página Original
+No OCR text layer found	Nenhuma camada de texto OCR encontrada
+This PDF page contains scanned images with no OCR text layer.	Esta página PDF contém imagens digitalizadas sem camada de texto OCR.
+Tap Reflow on the toolbar to return to original page view.	Toque em Refluxo na barra de ferramentas para retornar à visualização original.
+Reading 	Lendo 
+Open in Browser	Abrir no Navegador
+Google Translate	Google Tradutor
+Bing Translator	Bing Tradutor
+DeepL Translator	DeepL Tradutor
+Cambridge Dictionary	Dicionário Cambridge
+Soha Dictionary	Dicionário Soha
+English	Inglês
+Vietnamese	Vietnamita
+French	Francês
+German	Alemão
+Russian	Russo
+Chinese (Simplified)	Chinês (Simplificado)
+Chinese (Traditional)	Chinês (Tradicional)
+Japanese	Japonês
+Korean	Coreano
+Spanish	Espanhol
+Portuguese	Português
+Italian	Italiano
+Thai	Tailandês
+Indonesian	Indonésio
+Arabic	Árabe
+Import books...	Importar livros...
+Read %1%	Lido %1%
+Native e-Book reader for BlackBerry 10.\n• Version: 2.0.0\n• Formats: EPUB, TXT, FB2, PDF, DJVU, CBZ, MOBI\n• Built with BlackBerry Cascades Qt C++.	Leitor de e-Books nativo para BlackBerry 10.\n• Versão: 2.0.0\n• Formatos: EPUB, TXT, FB2, PDF, DJVU, CBZ, MOBI\n• Desenvolvido com BlackBerry Cascades Qt C++.
+Recent	Recentes
+Contents	Sumário
+Open	Abrir
+Open File	Abrir Arquivo
+Open Bookshelf	Abrir Estante
+Go to Parent Folder	Ir para Pasta Superior
+Refresh	Atualizar
+Recent Books	Livros Recentes
+RECENTLY READ BOOKS	LIVROS LIDOS RECENTEMENTE
+No recently opened books	Nenhum livro aberto recentemente
+Untitled	Sem título
+Open a book from 'Bookshelf' or tap 'Open File' to start reading!	Abra um livro da 'Estante' ou toque em 'Abrir Arquivo' para começar a ler!
+No table of contents available	Nenhum sumário disponível
+Open a book from 'Bookshelf' or 'Recent' to view chapters and navigate quickly.	Abra um livro da 'Estante' ou 'Recentes' para ver os capítulos e navegar rapidamente.
+Go to Bookshelf	Ir para a Estante
+Filter by chapter title...	Filtrar por título do capítulo...
+Folder is empty or contains no compatible books	A pasta está vazia ou não contém livros compatíveis
+Total time	Tempo total
+READING TIME STATISTICS	ESTATÍSTICAS DE TEMPO DE LEITURA
+READING TIME	TEMPO DE LEITURA
+In library	Na biblioteca
+Average progress	Progresso médio
+Maintain a daily reading habit to expand your knowledge!	Mantenha o hábito diário de leitura para ampliar seu conhecimento!
+View full library ›	Ver biblioteca completa ›
+OVERVIEW	VISÃO GERAL
+BOOKSHELF PROGRESS	PROGRESSO DA ESTANTE
+Start Reading	Começar a Ler
+Open a book from memory card or browse bookshelf to start tracking your reading progress.	Abra um livro do cartão de memória ou navegue na estante para começar a acompanhar seu progresso de leitura.
+Total accumulated	Total acumulado
+Average completion progress	Progresso médio de conclusão
+View all in Recent	Ver tudo em Recentes
+Display & Appearance	Exibição e Aparência
+Font, font size, line spacing, reading theme	Fonte, tamanho da fonte, espaçamento entre linhas, tema de leitura
+Reading & Scrolling	Leitura e Rolagem
+Reading & Navigation	Leitura e Navegação
+Page turning, scroll mode, Q20 trackpad, Passport touch	Virada de página, modo de rolagem, trackpad Q20, toque do Passport
+Footer Information	Informações do Rodapé
+Chapter title, progress %, battery and real-time clock	Título do capítulo, progresso %, bateria e relógio em tempo real
+Text-To-Speech (TTS)	Leitura em Voz Alta (TTS)
+Voice Reader (TTS)	Leitor de Voz (TTS)
+Voice language, playback speed and audio cache	Idioma da voz, velocidade de reprodução e cache de áudio
+Bookshelf & Management	Estante e Gerenciamento
+Mosaic/List view, grouping, book folder scanning	Exibição em mosaico/lista, agrupamento, análise de pastas de livros
+About Application	Sobre o Aplicativo
+Libris v2.0, technology and device support	Libris v2.0, tecnologia e suporte a dispositivos
+THEME & APPEARANCE	TEMA E APARÊNCIA
+FONT SIZE & SPACING	TAMANHO DA FONTE E ESPAÇAMENTO
+Line Spacing	Espaçamento entre Linhas
+Normal	Normal
+Wide	Amplo
+TEXT PREVIEW	PRÉ-VISUALIZAÇÃO DE TEXTO
+Sample text: Font size, background color and margins applied while reading.	Texto de exemplo: tamanho da fonte, cor de fundo e margens aplicados durante a leitura.
+READING MODE	MODO DE LEITURA
+Page turn method	Método de virada de página
+FOOTER DISPLAY ITEMS	ITENS EXIBIDOS NO RODAPÉ
+Current chapter title	Título do capítulo atual
+Show reading chapter title in the footer	Mostrar o título do capítulo atual no rodapé
+Overall book progress	Progresso geral do livro
+Reading progress (% and page)	Progresso de leitura (% e página)
+Show current page and percentage (%) completed	Mostrar página atual e porcentagem (%) concluída
+Device battery level	Nível da bateria do dispositivo
+Monitor phone battery percentage while reading	Acompanhar a porcentagem da bateria enquanto lê
+Real-time clock	Relógio em tempo real
+Clock	Relógio
+Show current hour:minute without pulling down notification shade	Mostrar hora:minuto atual sem puxar a barra de notificações
+QUICK ACTIONS	AÇÕES RÁPIDAS
+Enable All	Ativar Tudo
+Disable All	Desativar Tudo
+Tip: The footer is discreetly integrated at the bottom of the screen with subtle text colors matching light, sepia and dark modes.	Dica: o rodapé fica integrado discretamente na parte inferior da tela, com cores suaves compatíveis com os modos claro, sépia e escuro.
+VOICE CONFIGURATION	CONFIGURAÇÃO DE VOZ
+Voice Speed	Velocidade da Voz
+AUDIO CACHE	CACHE DE ÁUDIO
+Clear cached temporary audio files to free up device storage.	Limpe os arquivos temporários de áudio em cache para liberar espaço no dispositivo.
+SMART READING FEATURES	RECURSOS DE LEITURA INTELIGENTE
+• Intelligent sentence boundary detection matching natural cadence.\n• Continuous playback across chapter transitions.\n• Integrated floating audio controls inside reader canvas.	• Detecção inteligente de limites de frases acompanhando a cadência natural.\n• Reprodução contínua entre transições de capítulos.\n• Controles de áudio flutuantes integrados diretamente na tela de leitura.
+BOOKSHELF VIEW	EXIBIÇÃO DA ESTANTE
+RESCAN BOOKS	REANALISAR LIVROS
+Rescan all storage and MicroSD card	Reanalisar todo o armazenamento e cartão MicroSD
+Help	Ajuda
+Changelog	Histórico de Alterações
+Version 2.0.0 (Build 66) • BlackBerry 10	Versão 2.0.0 (Build 66) • BlackBerry 10
+Native C++ & Cascades e-Book Reader handcrafted for BlackBerry 10.	Leitor de E-Books nativo em C++ e Cascades criado especialmente para BlackBerry 10.
+Libris delivers a native, fluid, and optimized e-reading experience for BlackBerry 10. Features a slide-out Navigation Drawer, comprehensive e-book format support, instant offline dictionary definitions, and Text-To-Speech (TTS) voice reading.	O Libris oferece uma experiência de leitura nativa, fluida e otimizada para BlackBerry 10. Conta com menu lateral deslizante, suporte abrangente a formatos de e-book, dicionário offline instantâneo e leitura em voz alta (TTS).
+CORE ENGINES & TECHNOLOGY	MOTORES E TECNOLOGIA
+• PDF & DJVU Engine: Libris Vector Engine combining Poppler C++ and DjVuLibre for crisp, fast rendering.\n• EPUB & FB2 Parser: Lightweight pugixml DOM parser C++ and high-speed miniz decompression.\n• Vietnamese Charsets: Automatic encoding detection (UTF-8, UTF-16, TCVN3, Windows-1258, VNI) for TXT files.\n• Voice Engine (TTS): Native integration with BlackBerry Multimedia Services speech synthesis.\n• Offline Dictionary: Embedded SQLite database for instant word definition lookups without internet.	• Motor PDF e DJVU: Libris Vector Engine combinando Poppler C++ e DjVuLibre para renderização rápida e nítida.\n• Analisador EPUB e FB2: Analisador DOM pugixml C++ leve e descompressão miniz de alta velocidade.\n• Codificações de Texto: Detecção automática de codificação (UTF-8, UTF-16, TCVN3, Windows-1258, VNI) para arquivos TXT.\n• Motor de Voz (TTS): Integração nativa com a síntese de fala BlackBerry Multimedia Services.\n• Dicionário Offline: Banco de dados SQLite integrado para consulta instantânea de definições sem internet.
+SUPPORTED DOCUMENT FORMATS	FORMATOS DE DOCUMENTO SUPORTADOS
+• EPUB (.epub): EPUB 2.0 & 3.0 standards with embedded fonts, images, and NCX TOC.\n• MOBI (.mobi, .prc): Mobipocket / Kindle eBook format with embedded images & TOC.\n• CBZ (.cbz): Comic book archive with smooth page flipping and ComicInfo parsing.\n• PDF (.pdf): Native vector graphic rendering and Text Reflow OCR mode.\n• DJVU (.djvu, .djv): High-compression scanned books and documents.\n• FB2 (.fb2): FictionBook format with full footnote annotations.\n• TXT (.txt): Plain text with automatic Vietnamese charset decoding.	• EPUB (.epub): Padrões EPUB 2.0 e 3.0 com fontes incorporadas, imagens e sumário NCX.\n• MOBI (.mobi, .prc): Formato Mobipocket / Kindle com imagens e sumário incorporados.\n• CBZ (.cbz): Arquivo de quadrinhos com virada de página suave e leitura de ComicInfo.\n• PDF (.pdf): Renderização vetorial nativa e modo de refluxo de texto OCR.\n• DJVU (.djvu, .djv): Livros e documentos digitalizados de alta compressão.\n• FB2 (.fb2): Formato FictionBook com notas de rodapé completas.\n• TXT (.txt): Texto simples com decodificação automática de caracteres.
+COPYRIGHT & LICENSE	DIREITOS AUTORAIS E LICENÇA
+• Author: NhatLee (Libris Developer Team)\n• PDF & DjVu Vector Engine: Libris Engine\n• License: Open-source software under GNU General Public License v2 (GPLv2)\n• Environment: BlackBerry 10 Native SDK 10.3.1, QNX Momentics IDE.	• Autor: NhatLee (Equipe de Desenvolvimento Libris)\n• Motor Vetorial PDF e DjVu: Libris Engine\n• Licença: Software de código aberto sob licença GNU General Public License v2 (GPLv2)\n• Ambiente: BlackBerry 10 Native SDK 10.3.1, QNX Momentics IDE.
+NATIVE BB10 GESTURES	GESTOS NATIVOS DO BB10
+• Left Bezel Swipe: Slide out native Navigation Drawer (Reading, Recent, Contents, Bookshelf, File Browser). You can also tap the Menu icon on the bottom action bar.\n• Top Bezel Swipe: Pull down standard BlackBerry 10 application menu for quick access to Settings and About.\n• Tap Center Canvas: Toggle full-screen reading mode (hide or show top title bar and bottom toolbar).\n• Swipe Right Edge: Open Action Overflow sheet.	• Deslizar da Borda Esquerda: Abre o menu lateral nativo (Lendo, Recentes, Sumário, Estante, Navegador de Arquivos). Também é possível tocar no ícone Menu na barra inferior.\n• Deslizar da Borda Superior: Puxa o menu padrão do aplicativo BlackBerry 10 para acesso rápido a Configurações e Sobre.\n• Toque no Centro da Tela: Alterna o modo tela cheia (oculta ou mostra as barras superior e inferior).\n• Deslizar da Borda Direita: Abre o menu de ações adicionais.
+HARDWARE KEYBOARD SHORTCUTS	ATALHOS DO TECLADO FÍSICO
+• Space: Turn to next page / Pause or Resume Voice (TTS).\n• N: Turn to next page.\n• P / U: Turn to previous page.\n• J / K: Scroll down / up by line (Scroll mode).\n• Z / W: Zoom In / Out font size.\n• G / M: Open Table of Contents (Go to / Menu).\n• T / B: Jump to Top / Bottom of book.\n• R: Rotate PDF page 90°.\n• V: Invert Day / Night reading colors.\n• F: Search keywords in book / Toggle Fullscreen.\n• A / X: Toggle Text-To-Speech voice reading.\n• D / L: Offline dictionary definition & translation lookup.\n• H: Bookmark current page.\n• O: Open new book file from storage or SD card.\n• S: Open Display & Font Settings.\n• I: View Book Information.	• Espaço: Avançar página / Pausar ou retomar voz (TTS).\n• N: Avançar para a próxima página.\n• P / U: Voltar para a página anterior.\n• J / K: Rolar linha para baixo / cima (modo Rolagem).\n• Z / W: Aumentar / Diminuir tamanho da fonte.\n• G / M: Abrir Sumário (Ir para / Menu).\n• T / B: Ir para o Início / Fim do livro.\n• R: Girar página PDF 90°.\n• V: Inverter cores de leitura Dia / Noite.\n• F: Buscar palavras no livro / Alternar Tela Cheia.\n• A / X: Ligar/Desligar leitura em voz alta (TTS).\n• D / L: Consultar dicionário offline e tradução.\n• H: Adicionar marcador na página atual.\n• O: Abrir novo livro do armazenamento ou cartão SD.\n• S: Abrir Configurações de Exibição e Fonte.\n• I: Ver Informações do Livro.
+SPECIAL DEVICE HARDWARE	HARDWARE ESPECIAL DE DISPOSITIVOS
+• BlackBerry Passport: Touch-enabled physical keyboard allows swiping directly across key rows to turn pages or scroll smoothly without obstructing the screen.\n• BlackBerry Classic (Q20): Optical Trackpad navigation provides precision line scrolling and physical navigation button support.	• BlackBerry Passport: O teclado físico sensível ao toque permite deslizar diretamente sobre as teclas para virar páginas ou rolar suavemente sem cobrir a tela.\n• BlackBerry Classic (Q20): A navegação pelo Trackpad Óptico oferece rolagem precisa por linha e suporte aos botões físicos de navegação.
+CHANGELOG BY BUILD	HISTÓRICO POR COMPILAÇÃO
+• Build 65 - 66 (Latest):\n  - Monochrome Library Icon: Converted Library tab icon to clean black-and-white, matching the native BlackBerry 10 design.\n  - Complete Bilingual Sync: 100% unified English and Vietnamese for About, Help, Settings, and Action menus.\n  - Minimalist Reading Card: Removed distracting borders and redundant badges for a clean reading card.\n  - Polished Voice Reading (TTS): Refined text-to-speech reading on book pages, with Spacebar pause/play and auto-page turning.\n  - Streamlined UI Descriptions: Condensed menu labels and settings descriptions for quick glancing on compact BB10 screens.\n\n• Build 50 - 64:\n  - Persistent Data Storage: Automatically saves and restores reading history and progress in shared documents across reinstalls.\n  - Offline SQLite Dictionary: Instant word definition and translation popup when selecting text, no internet required.\n  - Reading Statistics Sheet: Detailed tracking of reading sessions, reading speed, and completion estimates.\n  - Comprehensive Keyboard Shortcuts: Full physical keyboard navigation for BlackBerry Passport, Classic Q20, and Q10.\n\n• Build 30 - 49 (Version 2.0.0):\n  - 5-Tab Navigation Drawer: Native slide-out menu with Reading, Recent, Contents, Bookshelf, and File Browser.\n  - Optimized Libris Engine: High-performance rendering for PDF and DJVU with intelligent memory page caching.\n  - Automatic Vietnamese Charset Detection: Seamlessly reads TXT files in UTF-8, UTF-16, TCVN3, Windows-1258, and VNI.\n  - Full Info Screen: Standard BB10 page layout featuring About, Keyboard Guides, and Version Changelog.\n\n• Version 1.0.0 (Initial Release):\n  - Native BlackBerry Cascades C++ / Qt 4.8 e-book reader launch.\n  - EPUB 2/3 parser with cover image extraction and NCX TOC navigation.\n  - Active Frame cover displaying reading progress on the homescreen.	• Build 65 - 66 (Mais recente):\n  - Ícone Monocromático da Biblioteca: Ícone da aba Biblioteca convertido para preto e branco, combinando com o design nativo do BlackBerry 10.\n  - Sincronização Bilíngue Completa: 100% unificado para Sobre, Ajuda, Configurações e menus de Ação.\n  - Cartão de Leitura Minimalista: Remoção de bordas e selos redundantes para um visual limpo.\n  - Leitura em Voz Alta (TTS) Aprimorada: Leitura refinada nas páginas, com pausa/reprodução na Barra de Espaço e virada automática de página.\n  - Descrições Simplificadas: Rótulos e descrições resumidos para leitura rápida em telas compactas do BB10.\n\n• Build 50 - 64:\n  - Armazenamento Persistente: Salva e restaura automaticamente o histórico e o progresso de leitura em documentos compartilhados entre reinstalações.\n  - Dicionário SQLite Offline: Pop-up instantâneo de definição e tradução ao selecionar texto, sem precisar de internet.\n  - Painel de Estatísticas de Leitura: Acompanhamento detalhado de sessões, velocidade de leitura e estimativa de conclusão.\n  - Atalhos de Teclado Completos: Navegação completa por teclado físico para BlackBerry Passport, Classic Q20 e Q10.\n\n• Build 30 - 49 (Versão 2.0.0):\n  - Gaveta de Navegação com 5 Abas: Menu lateral nativo com Lendo, Recentes, Sumário, Estante e Navegador de Arquivos.\n  - Libris Engine Otimizado: Renderização de alto desempenho para PDF e DJVU com cache inteligente em memória.\n  - Detecção Automática de Codificação: Leitura fluida de arquivos TXT em UTF-8, UTF-16, TCVN3, Windows-1258 e VNI.\n  - Tela de Informações Completa: Layout padrão BB10 com Sobre, Guia de Teclado e Histórico de Versões.\n\n• Versão 1.0.0 (Lançamento Inicial):\n  - Lançamento do leitor de e-books nativo BlackBerry Cascades C++ / Qt 4.8.\n  - Analisador EPUB 2/3 com extração de capa e navegação por sumário NCX.\n  - Active Frame exibindo o progresso de leitura na tela inicial.
+Go to (Contents)	Ir para (Sumário)
+Add Bookmark	Adicionar Marcador
+Remove Bookmark	Remover Marcador
+Text Reflow	Refluxo de Texto
+Invert Colors (Night / Day)	Inverter Cores (Noite / Dia)
+Stop Voice	Parar Voz
+PDF OPTIONS	OPÇÕES DE PDF
+Back to Bookshelf	Voltar para a Estante
+Book Information	Informações do Livro
+CONTENTS & NAVIGATION	SUMÁRIO E NAVEGAÇÃO
+Read this book	Ler este livro
+COLLECTION & STATUS	COLEÇÃO E STATUS
+Show:	Mostrar:
+Currently reading only	Somente lendo agora
+All books on device	Todos os livros no dispositivo
+★ Favorites	★ Favoritos
+📚 Reading List	📚 Lista de Leitura
+✓ Finished	✓ Concluídos
+○ Unread	○ Não lidos
+Format:	Formato:
+Filter and sort preferences are saved automatically.	As preferências de filtro e ordenação são salvas automaticamente.
+Remove from Favorites	Remover dos Favoritos
+Add to Favorites	Adicionar aos Favoritos
+Favorite	Favorito
+Remove from Reading List	Remover da Lista de Leitura
+Add to Reading List	Adicionar à Lista de Leitura
+Mark as Unread	Marcar como Não Lido
+Mark as Finished	Marcar como Concluído
+Remove from Library	Remover da Biblioteca
+Rescan Library	Reanalisar Biblioteca
+Added to favorites: 	Adicionado aos favoritos: 
+Removed from favorites: 	Removido dos favoritos: 
+Added to reading list: 	Adicionado à lista de leitura: 
+Removed from reading list: 	Removido da lista de leitura: 
+Marked as finished: 	Marcado como concluído: 
+Marked as unread: 	Marcado como não lido: 
+Removed from library: 	Removido da biblioteca: 
+Read: 	Lido: 
+BOOK DESCRIPTION	DESCRIÇÃO DO LIVRO
+Read Now	Ler Agora
+Open Book File	Abrir Arquivo do Livro
+Cover	Capa
+Date Modified	Data de Modificação
+Path	Caminho
+File path	Caminho do arquivo
+File Size	Tamanho do Arquivo
+Progress	Progresso
+KEY FEATURES	RECURSOS PRINCIPAIS
+p. 	p. 
+Previous page	Página anterior
+Next page	Próxima página
+Very small (14px)	Muito pequeno (14px)
+Very large (26px)	Muito grande (26px)
+Bookmarks & Notes	Marcadores e Notas
+Notes & Bookmarks	Notas e Marcadores
+Bookmarks	Marcadores
+Bookmark Page	Marcar Página
+Bookmarked: 	Página marcada: 
+Bookmark removed	Marcador removido
++ Bookmark Current Page	+ Marcar Página Atual
+Page Bookmarked (Tap to remove)	Página Marcada (Toque para remover)
+No bookmarks yet	Nenhum marcador ainda
+No bookmarks or notes yet	Nenhum marcador ou nota ainda
+Bookmark pages or save quotes while reading to revisit them here.	Marque páginas ou salve citações enquanto lê para revisitá-las aqui.
+Tap '+ Bookmark Current Page' or press 'H' while reading to save this page.	Toque em '+ Marcar Página Atual' ou pressione 'H' durante a leitura para salvar esta página.
+Go to page	Ir para a página
+Bookmark Note	Nota do Marcador
+This bookmark:	Este marcador:
+Filter bookmarks or notes...	Filtrar marcadores ou notas...
+Highlights	Destaques
+Notes	Notas
+Highlight Note	Nota do Destaque
+HIGHLIGHTS & NOTES	DESTAQUES E NOTAS
+Highlights & Notes	Destaques e Notas
+No highlights yet	Nenhum destaque ainda
+Select text while reading and tap 'Highlight' to save and add notes.	Selecione o texto durante a leitura e toque em 'Destacar' para salvar e adicionar notas.
+This book	Este livro
+All books	Todos os livros
+Filter quotes or notes...	Filtrar citações ou notas...
+Quote:	Citação:
+Your note:	Sua nota:
+Note:	Nota:
+Enter note for this quote...	Digite uma nota para esta citação...
+Color:	Cor:
+Yellow	Amarelo
+Green	Verde
+Blue	Azul
+Pink	Rosa
+Orange	Laranja
+Purple	Roxo
+Red	Vermelho
+Save Note	Salvar Nota
+Edit note	Editar nota
+Add note	Adicionar nota
+Read quote	Ler citação
+Delete Highlight	Excluir Destaque
+Delete	Excluir
+View	Ver
+saved quotes	citações salvas
+Reading Statistics	Estatísticas de Leitura
+Reading Stats	Estatísticas de Leitura
+Statistics Calendar	Calendário de Estatísticas
+View monthly reading calendar, streaks & daily details	Ver calendário mensal de leitura, sequências e detalhes diários
+MONTHLY READING CALENDAR	CALENDÁRIO MENSAL DE LEITURA
+MONTHLY TOTAL TIME	TEMPO TOTAL NO MÊS
+READING DAYS	DIAS DE LEITURA
+DAILY AVERAGE	MÉDIA DIÁRIA
+LONGEST STREAK	MAIOR SEQUÊNCIA
+SELECTED DAY DETAILS	DETALHES DO DIA SELECIONADO
+ALL-TIME READING SUMMARY	RESUMO GERAL DE LEITURA
+Total cumulative reading time	Tempo total acumulado de leitura
+Total days with reading	Total de dias com leitura
+Current reading streak	Sequência atual de leitura
+Single day reading record	Recorde em um único dia
+Bookshelf reading summary	Resumo de leitura da Estante
+No reading activity on this day.	Nenhuma atividade de leitura neste dia.
+No reading time recorded	Nenhum tempo de leitura registrado
+Total reading time: 	Tempo total de leitura: 
+Less	Menos
+More	Mais
+consecutive days	dias consecutivos
+days	dias
+finished	concluídos
+reading	lendo
+None	Nenhum
+Progress: 	Progresso: 
+Mon	Seg
+Tue	Ter
+Wed	Qua
+Thu	Qui
+Fri	Sex
+Sat	Sáb
+Sun	Dom
+Date	Data
+Calendar	Calendário
+By Book	Por Livro
+Trends	Tendências
+SELECTED BOOK	LIVRO SELECIONADO
+ALL BOOKS IN STATS	TODOS OS LIVROS NAS ESTATÍSTICAS
+LAST 7 DAYS TREND	TENDÊNCIA DOS ÚLTIMOS 7 DIAS
+DOCUMENT FORMAT DISTRIBUTION	DISTRIBUIÇÃO POR FORMATO DE DOCUMENTO
+Continue Reading This Book	Continuar Lendo Este Livro
+TIME READ	TEMPO LIDO
+ESTIMATED REMAINING	TEMPO RESTANTE ESTIMADO
+READING SPEED	VELOCIDADE DE LEITURA
+PAGES READ	PÁGINAS LIDAS
+THIS WEEK TOTAL	TOTAL DESTA SEMANA
+RECORD	RECORDE
+ALL-TIME OVERVIEW	VISÃO GERAL HISTÓRICA
+TOTAL READING TIME	TEMPO TOTAL DE LEITURA
+TOTAL READING DAYS	TOTAL DE DIAS DE LEITURA
+CURRENT STREAK	SEQUÊNCIA ATUAL
+Longest reading streak record	Recorde da maior sequência de dias
+BEST READING DAY	MELHOR DIA DE LEITURA
+No book reading data yet. Open a book to start tracking statistics!	Ainda não há dados de leitura. Abra um livro para começar a registrar estatísticas!
+DATA STORAGE & BACKUP	ARMAZENAMENTO E BACKUP DE DADOS
+Persistent storage directory:	Diretório de armazenamento persistente:
+Backup Now	Fazer Backup Agora
+Restore	Restaurar
+Data synced to 	Dados sincronizados em 
+Successfully restored all data from external storage.	Todos os dados foram restaurados do armazenamento externo com sucesso.
+Data is synchronized with external storage.	Os dados estão sincronizados com o armazenamento externo.
+Restored data from JSON file.	Dados restaurados do arquivo JSON.
+External storage ready: 	Armazenamento externo pronto: 
+Libris automatically saves your reading history, per-book progress, currently reading book, and highlights into shared external storage. When you reinstall or update the app, your reading data will be 100% preserved.	O Libris salva automaticamente seu histórico de leitura, progresso por livro, livro atual e destaques no armazenamento externo compartilhado. Ao reinstalar ou atualizar o app, seus dados de leitura serão 100% preservados.
+Library	Biblioteca
+Files	Arquivos
+Book Table of Contents	Sumário do Livro
+RECENT BOOKS	LIVROS RECENTES
+Please close the book before opening a new one	Feche o livro atual antes de abrir outro
+Failed to initialize reading interface	Falha ao inicializar a interface de leitura
+Failed to initialize reading interface:\n	Falha ao inicializar a interface de leitura:\n
+Cannot open book. File may be corrupted or unsupported.	Não foi possível abrir o livro. O arquivo pode estar corrompido ou não ser suportado.
+Open a book from 'Library' or tap 'Open File' to start reading with Libris!	Abra um livro da 'Biblioteca' ou toque em 'Abrir Arquivo' para começar a ler com o Libris!
+Libris	Libris
+Libris TTS	Libris TTS
+List View	Exibição em Lista
+Grid View	Exibição em Grade
+Read from Start	Ler do Início
+No favorite books	Nenhum livro favorito
+No favorite books yet	Nenhum livro favorito ainda
+Tap the bookmark icon in the reader to add books to Favorites.	Toque no ícone de marcador no leitor para adicionar livros aos Favoritos.
+Your bookshelf is empty or you haven't marked any favorite books.\nOpen a file or browse folders to start reading and add favorites!	Sua estante está vazia ou você ainda não marcou livros favoritos.\nAbra um arquivo ou navegue pelas pastas para começar a ler e adicionar favoritos!
+Text Mode (Reflow OCR)	Modo Texto (Refluxo OCR)
+Bookmark Book	Marcar Livro
+To Bookshelf	Para a Estante
+Book info	Info do livro
+Themes, fonts & page margins	Temas, fontes e margens da página
+Reading progress, battery & clock	Progresso de leitura, bateria e relógio
+Voices, languages & offline playback	Vozes, idiomas e reprodução offline
+Bookshelf layout & rescan data	Layout da estante e reanálise de dados
+Version 2.0 & help guide	Versão 2.0 e guia de ajuda
+Font Family	Família da Fonte
+Sample text: Preview font size, theme color, and page margins.	Texto de exemplo: pré-visualize tamanho da fonte, cor do tema e margens da página.
+Rotate PDF page:	Girar página PDF:
+PDF DOCUMENT OPTIONS	OPÇÕES DE DOCUMENTO PDF
+Paged	Paginado
+ITEMS SHOWN AT PAGE BOTTOM	ITENS EXIBIDOS NA PARTE INFERIOR
+Time clock	Relógio
+Bookshelf view style	Estilo de exibição da estante
+Mosaic Grid	Grade Mosaico
+RESCAN BOOK DATA	REANALISAR DADOS DOS LIVROS
+Rescan all storage and memory card	Reanalisar todo o armazenamento e cartão de memória
+Libris automatically saves your entire reading history, per-book progress, current reading book, and highlights to shared external storage. When you reinstall or update the app, all reading data is 100% preserved.	O Libris salva automaticamente todo o histórico de leitura, progresso por livro, livro atual e destaques no armazenamento externo compartilhado. Ao reinstalar ou atualizar o app, todos os dados serão 100% preservados.
+VOICE ENGINE & VOICES	MOTOR DE VOZ E VOZES
+Voice engine	Motor de voz
+Google Translate TTS	Google Tradutor TTS
+Google Gemini AI	Google Gemini AI
+Google AI Studio API Key:	Chave de API do Google AI Studio:
+Test API Key	Testar Chave API
+Testing connection...	Testando conexão...
+AI Model	Modelo de IA
+AI Voice	Voz de IA
+Reading style	Estilo de leitura
+Auto by book genre	Automático por gênero do livro
+Storytelling, expressive	Narrativo, expressivo
+Formal, authoritative	Formal, imponente
+Relaxed, soothing	Relaxado, suave
+Custom	Personalizado
+LANGUAGE & SPEED	IDIOMA E VELOCIDADE
+Content language	Idioma do conteúdo
+Slow	Lento
+Fast	Rápido
+Very fast	Muito rápido
+Preview Selected Voice	Ouvir Voz Selecionada
+PLAYBACK & OFFLINE OPTIONS	OPÇÕES DE REPRODUÇÃO E OFFLINE
+Playback mode	Modo de reprodução
+Online	Online
+Offline	Offline
+Auto next chapter	Avançar capítulo automaticamente
+Download entire chapter for Offline listening	Baixar capítulo inteiro para ouvir Offline
+Downloading: 	Baixando: 
+Puck (Male - Warm, Natural)	Puck (Masculino - Acolhedor, Natural)
+Charon (Male - Deep, Expressive)	Charon (Masculino - Grave, Expressivo)
+Kore (Female - Clear, Elegant)	Kore (Feminino - Claro, Elegante)
+Fenrir (Male - Decisive, Authoritative)	Fenrir (Masculino - Firme, Imponente)
+Aoede (Female - Gentle, Soothing)	Aoede (Feminino - Suave, Relaxante)
+Zephyr (Female - Dynamic, Expressive)	Zephyr (Feminino - Dinâmico, Expressivo)
+Leda (Female - Calm, Warm)	Leda (Feminino - Calmo, Acolhedor)
+Gemini 2.5 Flash (Recommended)	Gemini 2.5 Flash (Recomendado)
+Gemini 2.5 Flash (Native Audio)	Gemini 2.5 Flash (Áudio Nativo)
+Gemini 3.8 Flash TTS	Gemini 3.8 Flash TTS
+Vietnamese (vi)	Vietnamita (vi)
+English - US (en-US)	Inglês - EUA (en-US)
+English - UK (en-GB)	Inglês - Reino Unido (en-GB)
+English - Australia (en-AU)	Inglês - Austrália (en-AU)
+English - India (en-IN)	Inglês - Índia (en-IN)
+French - France (fr-FR)	Francês - França (fr-FR)
+French - Canada (fr-CA)	Francês - Canadá (fr-CA)
+Spanish - Spain (es-ES)	Espanhol - Espanha (es-ES)
+Spanish - Latin America (es-US)	Espanhol - América Latina (es-US)
+German (de)	Alemão (de)
+Russian (ru)	Russo (ru)
+Chinese - Simplified (zh-CN)	Chinês - Simplificado (zh-CN)
+Chinese - Taiwan (zh-TW)	Chinês - Taiwan (zh-TW)
+Chinese - Cantonese/HK (zh-HK)	Chinês - Cantonês/HK (zh-HK)
+Japanese (ja)	Japonês (ja)
+Korean (ko)	Coreano (ko)
+Monthly	Mensal
+Weekly	Semanal
+WEEKLY READING ACTIVITY	ATIVIDADE SEMANAL DE LEITURA
+TOTAL WEEK TIME	TEMPO TOTAL DA SEMANA
+This week	Esta semana
+consecutive reading days	dias consecutivos de leitura
+per active reading day	por dia ativo de leitura
+reading time this month	tempo de leitura neste mês
+completion rate	taxa de conclusão
+Read	Ler
+No reading activity	Nenhuma atividade de leitura
+ALL-TIME TOTAL READING	LEITURA TOTAL HISTÓRICA
+✦ Reading List	✦ Lista de Leitura
+View mode:	Modo de exibição:
+No grouping	Sem agrupamento
+BOOKSHELF VIEW STYLE	ESTILO DE EXIBIÇÃO DA ESTANTE
+Open folder	Abrir pasta
+No book currently open	Nenhum livro aberto no momento
+Today: 	Hoje: 
+Book	Livro
+Mark as unread	Marcar como não lido
+Remove from Recent	Remover de Recentes
+Removed from recent: 	Removido de recentes: 
+Removed from recent	Removido de recentes
+Added to favorites	Adicionado aos favoritos
+Removed from favorites	Removido dos favoritos
+Added to reading list	Adicionado à lista de leitura
+Removed from reading list	Removido da lista de leitura
+Unknown author	Autor desconhecido
+Page %1 / %2	Página %1 / %2
+%1 pages	%1 páginas
+Chapter %1	Capítulo %1
+Chapter %1 / %2	Capítulo %1 / %2
+%1 chapters	%1 capítulos
+Cannot connect to local server. Uploading to cloud (dpaste)...	Não foi possível conectar ao servidor local. Enviando para a nuvem (dpaste)...
+Uploaded log to cloud and copied link: %1	Log enviado para a nuvem e link copiado: %1
+Cannot send over network. Saved report to: Documents/Libris_Debug.log	Não foi possível enviar pela rede. Relatório salvo em: Documents/Libris_Debug.log
+Connection timed out. Saved report to: Documents/Libris_Debug.log	Tempo de conexão esgotado. Relatório salvo em: Documents/Libris_Debug.log
+Successfully sent directly to dev server (%1:8080)!	Enviado diretamente para o servidor de desenvolvimento (%1:8080) com sucesso!
+Low (0.8x)	Baixo (0.8x)
+Normal (1.0x)	Normal (1.0x)
+High (1.2x)	Alto (1.2x)
+Very high (1.4x)	Muito alto (1.4x)
+Translation error: 	Erro de tradução: 
+Cannot connect to online dictionary: 	Não foi possível conectar ao dicionário online: 
+No definition found for this word.	Nenhuma definição encontrada para esta palavra.
+Cannot parse translation results.	Não foi possível interpretar os resultados da tradução.
+Display	Exibição
+Theme & font	Tema e fonte
+Page turn mode	Modo de virada de página
+Footer	Rodapé
+Progress, battery & clock	Progresso, bateria e relógio
+Engine & voices	Motor e vozes
+Layout & scan	Layout e análise
+Version & help	Versão e ajuda
+Bookmark	Marcar
+Unmark	Desmarcar
+Original PDF	PDF Original
+Read (TTS)	Ler (TTS)
+Stop (TTS)	Parar (TTS)
+Info	Info
+No recent books	Nenhum livro recente
+Open a book from Library or select Open File to read.	Abra um livro da Biblioteca ou selecione Abrir Arquivo para ler.
+Filter	Filtro
+Grid	Grade
+Bookshelf is empty. Open a file or browse folders to start reading!	A estante está vazia. Abra um arquivo ou navegue pelas pastas para começar a ler!
+Engine	Motor
+Google API Key:	Chave API Google:
+Test	Testar
+Testing...	Testando...
+Voice	Voz
+Puck (Male - Warm)	Puck (Masculino - Acolhedor)
+Charon (Male - Deep)	Charon (Masculino - Grave)
+Kore (Female - Clear)	Kore (Feminino - Claro)
+Fenrir (Male - Strong)	Fenrir (Masculino - Forte)
+Aoede (Female - Gentle)	Aoede (Feminino - Suave)
+Zephyr (Female - Dynamic)	Zephyr (Feminino - Dinâmico)
+Leda (Female - Calm)	Leda (Feminino - Calmo)
+Model	Modelo
+Gemini 2.5 Flash	Gemini 2.5 Flash
+Style	Estilo
+Auto	Automático
+Story	História
+Formal	Formal
+Relaxed	Relaxado
+Language	Idioma
+PLAYBACK & OFFLINE	REPRODUÇÃO E OFFLINE
+Mode	Modo
+Download chapter for offline	Baixar capítulo para offline
+Clear cache	Limpar cache
+INTERFACE	INTERFACE
+Preset Size	Tamanho Predefinido
+MARGINS	MARGENS
+Sample preview text.	Texto de pré-visualização.
+Invert:	Inverter:
+Rotate:	Girar:
+Page Turn	Virada de Página
+FOOTER ITEMS	ITENS DO RODAPÉ
+Battery	Bateria
+Display style	Estilo de exibição
+SCAN DATA	ANALISAR DADOS
+Rescan all storage	Reanalisar todo o armazenamento
+DATA BACKUP	BACKUP DE DADOS
+Auto-backup progress and notes to shared storage.	Backup automático de progresso e notas no armazenamento compartilhado.
+Month	Mês
+Week	Semana
+MONTHLY CALENDAR	CALENDÁRIO MENSAL
+WEEKLY ACTIVITY	ATIVIDADE SEMANAL
+ALL-TIME STATS	ESTATÍSTICAS GERAIS
+Themes, fonts & color schemes	Temas, fontes e esquemas de cores
+Layout, file scan & reading history	Layout, análise de arquivos e histórico
+Engine, AI voice & reading speed	Motor, voz de IA e velocidade de leitura
+Chapter title, progress, battery & clock	Título do capítulo, progresso, bateria e relógio
+Scroll & page turn mode	Modo de rolagem e virada de página
+Libris version & user guide	Versão do Libris e guia do usuário
+Continuous Scroll Mode	Modo de Rolagem Contínua
+Page Turn Mode	Modo de Virada de Página
+Continuous Scroll	Rolagem Contínua
+Swipe Page Turn	Virada de Página por Deslize
+Switched to Continuous Scroll Mode	Alterado para Modo de Rolagem Contínua
+Switched to Page Turn Mode	Alterado para Modo de Virada de Página
+Invert Page Colors	Inverter Cores da Página
+Invert PDF text and page background colors	Inverter cores do texto e do fundo do PDF
+Auto-advance to next chapter when finished	Avançar automaticamente para o próximo capítulo ao terminar
+Show current chapter title in footer	Mostrar título do capítulo atual no rodapé
+Show page numbers and reading progress	Mostrar número das páginas e progresso de leitura
+Show current time in footer	Mostrar hora atual no rodapé
+Show device battery percentage	Mostrar porcentagem da bateria no rodapé
+Clear Reading History	Limpar Histórico de Leitura
+Clear History	Limpar Histórico
+Clear All Reading History	Limpar Todo o Histórico de Leitura
+All recent books and reading progress will be cleared. Bookmarks and highlights will be preserved.\n\nAre you sure you want to proceed?	Todos os livros recentes e o progresso de leitura serão apagados. Marcadores e destaques serão mantidos.\n\nTem certeza de que deseja continuar?
+Cleared recent reading history and reset progress.	Histórico recente limpo e progresso redefinido.
+Cleared all reading history.	Todo o histórico de leitura foi limpo.
+OPDS Book Catalogs	Catálogos de Livros OPDS
+OPDS Catalogs	Catálogos OPDS
+Add OPDS Catalog	Adicionar Catálogo OPDS
+Edit Catalog	Editar Catálogo
+Edit	Editar
+Delete Catalog	Excluir Catálogo
+Restore Defaults	Restaurar Padrões
+Open Catalog	Abrir Catálogo
+Home	Início
+Add Catalog	Adicionar Catálogo
+Add New Catalog	Adicionar Novo Catálogo
+Try Again	Tentar Novamente
+Book Catalog	Catálogo de Livros
+Download Book	Baixar Livro
+Download Book to Device (	Baixar Livro para o Dispositivo (
+SUMMARY	RESUMO
+No summary or description available for this book.	Nenhum resumo ou descrição disponível para este livro.
+Format: 	Formato: 
+Read Now ›	Ler Agora ›
+View Summary & Details	Ver Resumo e Detalhes
+Search in this catalog...	Buscar neste catálogo...
+Catalog added successfully!	Catálogo adicionado com sucesso!
+Catalog updated successfully!	Catálogo atualizado com sucesso!
+Download complete: 	Download concluído: 
+Restored default catalogs.	Catálogos padrão restaurados.
+Too many redirects (Redirect loop)!	Muitos redirecionamentos (loop de redirecionamento)!
+Server requires modern HTTPS TLS/ciphers unsupported by BlackBerry 10.	O servidor exige HTTPS TLS/cifras modernas não suportadas pelo BlackBerry 10.
+Server denied access (HTTP 403 / Bot Protection).	O servidor negou o acesso (HTTP 403 / Proteção contra bots).
+SSL/TLS handshake error: Server requires a newer TLS version or cipher.	Erro no handshake SSL/TLS: o servidor exige uma versão TLS ou cifra mais recente.
+Too many download redirects (Redirect loop)!	Muitos redirecionamentos no download (loop de redirecionamento)!
+Server blocked download (HTTP 403 / Cloudflare Protection).	O servidor bloqueou o download (HTTP 403 / Proteção Cloudflare).
+SSL handshake error while downloading book. Server requires newer TLS.	Erro no handshake SSL ao baixar o livro. O servidor exige TLS mais recente.
+CATALOG INFORMATION	INFORMAÇÕES DO CATÁLOGO
+Display Name:	Nome de Exibição:
+e.g., My Calibre, Kavita Server...	ex.: Meu Calibre, Servidor Kavita...
+OPDS URL (*):	URL OPDS (*):
+Description / Notes (optional):	Descrição / Notas (opcional):
+Personal home book library	Biblioteca pessoal doméstica
+SUGGESTED CATALOG TEMPLATES (TAP TO AUTO-FILL)	MODELOS DE CATÁLOGO SUGERIDOS (TOQUE PARA PREENCHER)
+Calibre Server	Servidor Calibre
+Calibre server on local Wi-Fi	Servidor Calibre no Wi-Fi local
+Kavita reading server	Servidor de leitura Kavita
+Komga comics and book library	Biblioteca de quadrinhos e livros Komga
+http://<PC-IP-Address>:8080/opds	http://<IP-do-PC>:8080/opds
+ACCOUNT AUTHENTICATION (IF REQUIRED)	AUTENTICAÇÃO DE CONTA (SE NECESSÁRIO)
+If server requires login (HTTP Basic Auth), enter credentials below:	Se o servidor exigir login (HTTP Basic Auth), insira as credenciais abaixo:
+Username:	Usuário:
+Password:	Senha:
+Leave blank if no password required	Deixe em branco se não exigir senha
+Server access password	Senha de acesso ao servidor
+QUICK CALIBRE CONNECTION GUIDE	GUIA RÁPIDO DE CONEXÃO CALIBRE
+Steps to connect to your PC:	Passos para conectar ao seu PC:
+1. Open Calibre on PC -> Click 'Connect/share' -> 'Start content server'.\n	1. Abra o Calibre no PC -> Clique em 'Conectar/compartilhar' -> 'Iniciar servidor de conteúdo'.\n
+2. Ensure BlackBerry device and PC are connected to the same Wi-Fi.\n	2. Certifique-se de que o dispositivo BlackBerry e o PC estão conectados ao mesmo Wi-Fi.\n
+3. Find PC IP address (e.g. 192.168.1.15) and enter: http://192.168.1.15:8080/opds above.\n	3. Veja o endereço IP do PC (ex.: 192.168.1.15) e digite: http://192.168.1.15:8080/opds acima.\n
+4. Tap 'Save Catalog' to start browsing your full book collection!	4. Toque em 'Salvar Catálogo' para navegar por toda a sua coleção de livros!
+Apply ›	Aplicar ›
+Save Catalog	Salvar Catálogo
+Search & Filter	Buscar e Filtrar
+Search by filename, title, author...	Buscar por nome do arquivo, título, autor...
+Clear Filter & Search	Limpar Filtro e Busca
+No matching files or folders found	Nenhum arquivo ou pasta correspondente encontrado
+Tap anywhere to dismiss	Toque em qualquer lugar para dispensar
+Loading and scanning book library...	Carregando e analisando a biblioteca de livros...
+Version 2.0.0 (Build 200) • BlackBerry 10	Versão 2.0.0 (Build 200) • BlackBerry 10
+• Build 67 - 69 (Latest):\n  - Smart Chapter Name Detection: Automatically extracts actual chapter titles from EPUB, TXT, and FB2 content instead of generic 'Chapter 1, Chapter 2...'\n  - Clean Badges: Removed '#' prefix from index/page count badges for a clean look.\n  - Larger TOC Font Size: Increased font size in Table of Contents for effortless readability on compact BlackBerry screens.\n  - Streamlined Translation & Dictionary: Condensed 'From:' labels and removed redundant icons in dictionary search dialog.\n  - Monochrome Library Icon: Clean black-and-white icon matching the native BlackBerry 10 design.\n  - Minimalist Reading Card: Removed borders and badges for a sleek currently-reading card.\n\n• Build 65 - 66:\n  - Complete Bilingual Sync: 100% unified English and Vietnamese for About, Help, Settings, and Action menus.\n  - Polished Voice Reading (TTS): Refined text-to-speech reading on book pages, with Spacebar pause/play and auto-page turning.\n  - Streamlined UI Descriptions: Condensed menu labels and settings descriptions for quick glancing on compact BB10 screens.\n\n• Build 50 - 64:\n  - Persistent Data Storage: Automatically saves and restores reading history and progress in shared documents across reinstalls.\n  - Offline SQLite Dictionary: Instant word definition and translation popup when selecting text, no internet required.\n  - Reading Statistics Sheet: Detailed tracking of reading sessions, reading speed, and completion estimates.\n  - Comprehensive Keyboard Shortcuts: Full physical keyboard navigation for BlackBerry Passport, Classic Q20, and Q10.\n\n• Build 30 - 49 (Version 2.0.0):\n  - 5-Tab Navigation Drawer: Native slide-out menu with Reading, Recent, Contents, Bookshelf, and File Browser.\n  - Optimized Libris Engine: High-performance rendering for PDF and DJVU with intelligent memory page caching.\n  - Automatic Vietnamese Charset Detection: Seamlessly reads TXT files in UTF-8, UTF-16, TCVN3, Windows-1258, and VNI.\n  - Full Info Screen: Standard BB10 page layout featuring About, Keyboard Guides, and Version Changelog.\n\n• Version 1.0.0 (Initial Release):\n  - Native BlackBerry Cascades C++ / Qt 4.8 e-book reader launch.\n  - EPUB 2/3 parser with cover image extraction and NCX TOC navigation.\n  - Active Frame cover displaying reading progress on the homescreen.	• Build 67 - 69 (Mais recente):\n  - Detecção Inteligente de Capítulos: Extrai automaticamente os títulos reais dos capítulos de EPUB, TXT e FB2 em vez de 'Capítulo 1, Capítulo 2...'\n  - Selos Limpos: Remoção do prefixo '#' nos contadores de índice/página para um visual mais limpo.\n  - Fonte Maior no Sumário: Aumento no tamanho da fonte do Sumário para leitura confortável em telas compactas BlackBerry.\n  - Tradução e Dicionário Simplificados: Rótulos 'De:' compactados e ícones redundantes removidos na busca do dicionário.\n  - Ícone Monocromático da Biblioteca: Ícone em preto e branco combinando com o design nativo do BlackBerry 10.\n  - Cartão de Leitura Minimalista: Remoção de bordas e selos para um cartão limpo.\n\n• Build 65 - 66:\n  - Sincronização Bilíngue Completa: 100% unificado para Sobre, Ajuda, Configurações e menus de Ação.\n  - Leitura em Voz Alta (TTS) Aprimorada: Leitura refinada nas páginas, com pausa/reprodução na Barra de Espaço e virada automática de página.\n  - Descrições Simplificadas: Rótulos e descrições resumidos para leitura rápida em telas compactas do BB10.\n\n• Build 50 - 64:\n  - Armazenamento Persistente: Salva e restaura automaticamente o histórico e o progresso de leitura em documentos compartilhados entre reinstalações.\n  - Dicionário SQLite Offline: Pop-up instantâneo de definição e tradução ao selecionar texto, sem precisar de internet.\n  - Painel de Estatísticas de Leitura: Acompanhamento detalhado de sessões, velocidade de leitura e estimativa de conclusão.\n  - Atalhos de Teclado Completos: Navegação completa por teclado físico para BlackBerry Passport, Classic Q20 e Q10.\n\n• Build 30 - 49 (Versão 2.0.0):\n  - Gaveta de Navegação com 5 Abas: Menu lateral nativo com Lendo, Recentes, Sumário, Estante e Navegador de Arquivos.\n  - Libris Engine Otimizado: Renderização de alto desempenho para PDF e DJVU com cache inteligente em memória.\n  - Detecção Automática de Codificação: Leitura fluida de arquivos TXT em UTF-8, UTF-16, TCVN3, Windows-1258 e VNI.\n  - Tela de Informações Completa: Layout padrão BB10 com Sobre, Guia de Teclado e Histórico de Versões.\n\n• Versão 1.0.0 (Lançamento Inicial):\n  - Lançamento do leitor de e-books nativo BlackBerry Cascades C++ / Qt 4.8.\n  - Analisador EPUB 2/3 com extração de capa e navegação por sumário NCX.\n  - Active Frame exibindo o progresso de leitura na tela inicial.
+PUBLIC CATALOGS	CATÁLOGOS PÚBLICOS
+PERSONAL CATALOGS (CALIBRE, KAVITA...)	CATÁLOGOS PESSOAIS (CALIBRE, KAVITA...)
+Calibre Server (Sample)	Servidor Calibre (Exemplo)
+Local Wi-Fi Calibre sample (press & hold to edit IP)	Exemplo de Calibre no Wi-Fi local (pressione e segure para editar o IP)
+Over 70,000 free books worldwide	Mais de 70.000 livros gratuitos no mundo todo
+Beautifully formatted public domain classic books	Livros clássicos em domínio público com ótima formatação
+Popular free books across many genres	Livros gratuitos populares de vários gêneros
+New Catalogs	Novos Catálogos
+Custom user catalogs	Catálogos personalizados do usuário
+Subcategory	Subcategoria
+Next Page ›	Próxima Página ›
+Tap to view more books	Toque para ver mais livros
+Connecting to server...	Conectando ao servidor...
+Downloading	Baixando
+Cannot create file to save book on device!	Não foi possível criar o arquivo para salvar o livro no dispositivo!
+Cannot parse OPDS XML catalog structure!	Não foi possível ler a estrutura XML do catálogo OPDS!
+No books or items found.	Nenhum livro ou item encontrado.
+Invalid book download link!	Link de download do livro inválido!
+Connection error: %1	Erro de conexão: %1
+Download failed: %1	Falha no download: %1
+Response is not a valid OPDS Atom feed.	A resposta não é um feed OPDS Atom válido.
+Untitled Book	Livro Sem Título
+Another download is in progress, please wait!	Outro download está em andamento, aguarde!
+Download cancelled	Download cancelado
+Page %1	Página %1
+Search: "%1"	Busca: "%1"
+%1 items	%1 itens
+Catalog filter	Filtro do catálogo
+Catalog group	Grupo do catálogo
+Cannot parse OPDS 2.0 JSON catalog structure!	Não foi possível ler a estrutura JSON do catálogo OPDS 2.0!
+OPDS catalog URL not found (HTTP 404).	URL do catálogo OPDS não encontrada (HTTP 404).
+Server blocked book download (HTTP 403 / Bot protection).	O servidor bloqueou o download do livro (HTTP 403 / Proteção contra bots).
+Server internal error (HTTP %1).	Erro interno do servidor (HTTP %1).
+Server timed out or gateway error (HTTP %1).	Tempo esgotado ou erro de gateway do servidor (HTTP %1).
+Server returned an empty response.	O servidor retornou uma resposta vazia.
+Server returned an HTML web page instead of an OPDS feed (%1).	O servidor retornou uma página HTML em vez de um feed OPDS (%1).
+Server returned an HTML web page instead of an OPDS feed.	O servidor retornou uma página HTML em vez de um feed OPDS.
+Download server is down for maintenance or overloaded (HTTP 503 Service Unavailable). Please try again later.	Servidor de download em manutenção ou sobrecarregado (HTTP 503 Serviço Indisponível). Tente novamente mais tarde.
+Server requires authentication (HTTP 401). Check your username and password.	O servidor exige autenticação (HTTP 401). Verifique usuário e senha.
+Server is down for maintenance or temporarily unavailable (HTTP 503 Service Unavailable). Please try again later.	O servidor está em manutenção ou temporariamente indisponível (HTTP 503 Serviço Indisponível). Tente novamente mais tarde.
+Too many requests to server (HTTP 429). Please wait a moment and try again.	Muitas solicitações ao servidor (HTTP 429). Aguarde um momento e tente novamente.
+Google Translate (Auto)	Google Tradutor (Auto)
+Libris greeting! API connection successful.	Olá do Libris! Conexão com a API bem-sucedida.
+Offline Mode: This sentence is not cached yet. Tap 'Download' to pre-cache the whole chapter.	Modo Offline: esta frase ainda não está em cache. Toque em 'Baixar' para armazenar o capítulo inteiro.
+Base64 audio data truncated.	Dados de áudio Base64 truncados.
+Base64 audio format invalid.	Formato de áudio Base64 inválido.
+Audio data from Gemini is too short.	Os dados de áudio do Gemini são muito curtos.
+Received audio data is invalid. Please check network connection or API Key.	Os dados de áudio recebidos são inválidos. Verifique a conexão de rede ou a Chave API.
+Cannot download audio file from server: 	Não foi possível baixar o arquivo de áudio do servidor: 
+Gemini API Error (%1): %2	Erro na API Gemini (%1): %2
+Gemini Error: 	Erro Gemini: 
+Connection error while fetching voice. Check network connection or TTS server.	Erro de conexão ao obter a voz. Verifique a rede ou o servidor TTS.
+Error response from Gemini API.	Resposta de erro da API Gemini.
+Gemini response contains no audio data.	A resposta do Gemini não contém dados de áudio.
+Please enter your Gemini API Key in Voice Settings (get free at aistudio.google.com).	Insira sua Chave API do Gemini nas Configurações de Voz (obtenha grátis em aistudio.google.com).
+Please enter Google AI Studio API Key before testing.	Insira a Chave API do Google AI Studio antes de testar.
+Hello, this is Libris online voice reading.	Olá, esta é a leitura em voz alta online do Libris.
+Connecting and verifying API Key with Google AI Studio...	Conectando e verificando a Chave API com o Google AI Studio...
+Test cancelled.	Teste cancelado.
+Gemini API Rate Limit exceeded. Please wait a few seconds and try again.	Limite de requisições da API Gemini excedido. Aguarde alguns segundos e tente novamente.
+✓ Connected successfully (200 OK - %1 ms)! Valid API Key ('%2' text response).	✓ Conectado com sucesso (200 OK - %1 ms)! Chave API válida (resposta em texto de '%2').
+✓ Connected successfully (200 OK - %1 ms)! Valid API Key, playing sample audio.	✓ Conectado com sucesso (200 OK - %1 ms)! Chave API válida, reproduzindo áudio de teste.
+✗ Error 400 (Bad Request): Invalid API Key or unsupported model.\nDetails: %1	✗ Erro 400 (Requisição Inválida): Chave API inválida ou modelo não suportado.\nDetalhes: %1
+✗ Error 403 (Forbidden): API Key rejected or lacks permissions.\nDetails: %1	✗ Erro 403 (Proibido): Chave API rejeitada ou sem permissões.\nDetalhes: %1
+✗ Error 404 (Not Found): Model '%1' does not exist on v1beta API.\nDetails: %2	✗ Erro 404 (Não Encontrado): O modelo '%1' não existe na API v1beta.\nDetalhes: %2
+✗ Error 429 (Rate Limit): Quota / rate limit exceeded. Please wait a moment and retry.	✗ Erro 429 (Limite de Taxa): Cota / limite excedido. Aguarde um momento e tente novamente.
+✗ HTTP Error %1: %2	✗ Erro HTTP %1: %2
+✗ Connection error: %1 (Please check Wi-Fi / 3G connection)	✗ Erro de conexão: %1 (Verifique a conexão Wi-Fi / 3G)
+✗ Response has no audio: %1	✗ A resposta não possui áudio: %1
+Noun	Substantivo
+Verb	Verbo
+Adjective	Adjetivo
+Adverb	Advérbio
+Preposition	Preposição
+Conjunction	Conjunção
+Pronoun	Pronome
+Interjection	Interjeição
+★ Meaning: 	★ Significado: 
+Page %1 (Current page)	Página %1 (Página atual)
+Part %1	Parte %1
+Text Document	Documento de Texto
+FB2 Document	Documento FB2
+Introduction	Introdução
+Plain Text	Texto Simples
+Libris - Startup Failed	Libris - Falha ao Iniciar
+Cannot load main UI asset:///main.qml:\n\n	Não foi possível carregar a interface principal asset:///main.qml:\n\n
+%1 books	%1 livros
+Not opened	Não aberto
+Book completed	Livro concluído
+~%1 remaining	~%1 restantes
+Read more to estimate	Leia mais para estimar
+Calculating...	Calculando...
+sec / page	seg / página
+min / page	min / página
+pages / hr	páginas / h
+unknown author	autor desconhecido
+Showing	Exibindo
+BAT: 	BAT: 
+Scan complete! Total: %1 books found.	Análise concluída! Total: %1 livros encontrados.
+SLEEP TIMER	TEMPORIZADOR
+Auto-stop after	Parar automaticamente após
+Off (No timer)	Desligado (Sem temporizador)
+15 minutes	15 minutos
+30 minutes	30 minutos
+45 minutes	45 minutos
+60 minutes	60 minutos
+At the end of this chapter	Ao final deste capítulo
+Status: Will stop at the end of chapter.	Status: Parará ao final do capítulo.
+Remaining time: 	Tempo restante: 
+Timer	Temporizador
+Sleep timer: 	Temporizador: 
+Sleep timer cancelled	Temporizador cancelado
+Timer: Stop at end of chapter	Temporizador: Parar no fim do capítulo
+Column layout	Layout de colunas
+Auto (2 columns on Passport)	Automático (2 colunas no Passport)
+1 column (Full screen)	1 coluna (Tela cheia)
+2 columns (Book spread)	2 colunas (Página dupla)
+COMICS & MANGA	QUADRINHOS E MANGÁ
+Manga Mode (Right-to-Left)	Modo Mangá (Direita para Esquerda)
+Tap left edge to turn next, swipe right-to-left to read	Toque na borda esquerda para avançar, deslize da direita para esquerda para ler
+Manga RTL (On)	Mangá RTL (Ligado)
+Manga RTL (Off)	Mangá RTL (Desligado)
+Manga Mode enabled (Right-to-Left)	Modo Mangá ativado (Direita para Esquerda)
+Manga Mode disabled (Left-to-Right)	Modo Mangá desativado (Esquerda para Direita)
+Footnote	Nota de rodapé
+Export .MD	Exportar .MD
+Saved to Documents: 	Salvo em Documentos: 
+No notes or bookmarks to export.	Nenhuma nota ou marcador para exportar.
+Wi-Fi Book Drop	Envio por Wi-Fi
+WiFi Book Drop Server	Servidor WiFi Book Drop
+● SERVER ACTIVE	● SERVIDOR ATIVO
+○ SERVER STOPPED	○ SERVIDOR PARADO
+Turn on the switch above to start the wireless book upload server.	Ative a chave acima para iniciar o servidor de envio de livros sem fio.
+Open a browser on your PC or phone on the same Wi-Fi network and visit the address above to transfer books wirelessly.	Abra um navegador no PC ou celular na mesma rede Wi-Fi e acesse o endereço acima para transferir livros sem fio.
+No Wi-Fi IP detected. Please connect to a Wi-Fi network.	Nenhum IP Wi-Fi detectado. Conecte-se a uma rede Wi-Fi.
+Save folder: /accounts/1000/shared/books (Auto-updates library)	Pasta de destino: /accounts/1000/shared/books (Atualiza a biblioteca automaticamente)
+BOOKS RECEIVED IN SESSION	LIVROS RECEBIDOS NA SESSÃO
+No books transferred yet	Nenhum livro transferido ainda
+files	arquivos
+ min	 min
+0 min	0 min
+ • Favorites	 • Favoritos
+Document Read	Documento Lido
+End of Chapter	Fim do Capítulo
+Off	Desligado
+Stop	Parar
+Swap	Trocar
+Prev	Ant.
+Favorite Books	Livros Favoritos
+Reading List	Lista de Leitura
+Current Book	Livro Atual
+This Book	Este Livro
+Scope: Current Book	Escopo: Livro Atual
+Scope: Entire Library	Escopo: Toda a Biblioteca
+No notes yet	Nenhuma nota ainda
+Highlight text while reading to save quotes and notes.	Destaque texto durante a leitura para salvar citações e notas.
+Press 'H' or tap the bookmark button in the reader to save a page.	Pressione 'H' ou toque no botão de marcador no leitor para salvar uma página.
+Bookmark pages or highlight passages while reading to review them here.	Marque páginas ou destaque trechos enquanto lê para revisá-los aqui.
+Tap the star icon to add a book to Favorites.	Toque no ícone de estrela para adicionar um livro aos Favoritos.
+Bookshelf is Empty	Estante Vazia
+Your bookshelf is empty. Open a file or browse folders to start reading!	Sua estante está vazia. Abra um arquivo ou navegue pelas pastas para começar a ler!
+SEARCH RESULTS (%1)	RESULTADOS DA BUSCA (%1)
+Try another keyword or clear your filters.	Tente outro termo ou limpe seus filtros.
+Go to page 	Ir para a página 
+Font size: 	Tamanho da fonte: 
+Swipe Page Mode	Modo Deslizar Página
+Theme: Light	Tema: Claro
+Theme: Dark (AMOLED)	Tema: Escuro (AMOLED)
+Theme: Sepia	Tema: Sépia
+Retrying over HTTP...	Tentando novamente via HTTP...
+Version 2.0.0 (Build 200) - BlackBerry 10	Versão 2.0.0 (Build 200) - BlackBerry 10
+Pure C++ and Cascades Native eBook Reader for BlackBerry 10.	Leitor de eBooks nativo em C++ puro e Cascades para BlackBerry 10.
+Libris is a Native Cascades eBook reader for BlackBerry 10 supporting multiple formats, smooth swipe gestures, offline dictionary, and TTS voice reading.	O Libris é um leitor de eBooks nativo em Cascades para BlackBerry 10 com suporte a vários formatos, gestos suaves, dicionário offline e leitura em voz alta (TTS).
+Supports EPUB, PDF, MOBI, AZW3, PRC, FB2, TXT, CBZ, DJVU.	Suporta EPUB, PDF, MOBI, AZW3, PRC, FB2, TXT, CBZ, DJVU.
+CORE TECHNOLOGIES & ENGINES	TECNOLOGIAS E MOTORES PRINCIPAIS
+NATIVE NAVIGATION GESTURES	GESTOS DE NAVEGAÇÃO NATIVOS
+PHYSICAL KEYBOARD SHORTCUTS	ATALHOS DO TECLADO FÍSICO
+RELEASE CHANGELOG	HISTÓRICO DE LANÇAMENTOS
+Document Core: Poppler C++, DjVuLibre, pugixml DOM, and miniz.\nVietnamese Encodings: Auto-detects UTF-8, UTF-16, TCVN3, Windows-1258, VNI.\nVoice Reading (TTS): BlackBerry Multimedia Services, Google TTS, and Gemini AI.\nOffline Dictionary: Embedded on-device SQLite database.	Núcleo de Documentos: Poppler C++, DjVuLibre, pugixml DOM e miniz.\nCodificações: Detecção automática de UTF-8, UTF-16, TCVN3, Windows-1258, VNI.\nLeitura em Voz Alta (TTS): BlackBerry Multimedia Services, Google TTS e Gemini AI.\nDicionário Offline: Banco de dados SQLite integrado no dispositivo.
+EPUB (.epub): EPUB 2.0 & 3.0 standard with embedded fonts and NCX Table of Contents.\nMOBI / AZW3 (.mobi, .azw, .azw3, .kf8, .prc): Mobipocket / Kindle KF8 eBooks with TOC, CSS, and embedded images.\nCBZ (.cbz): Compressed comic books with smooth page flipping and ComicInfo metadata.\nPDF (.pdf): Native graphic pages and Reflow text reading mode.\nDJVU (.djvu, .djv): High-compression scanned documents.\nFB2 (.fb2): FictionBook XML with footnotes.\nTXT (.txt): Plain text with automatic encoding detection.	EPUB (.epub): Padrão EPUB 2.0 e 3.0 com fontes incorporadas e Sumário NCX.\nMOBI / AZW3 (.mobi, .azw, .azw3, .kf8, .prc): eBooks Mobipocket / Kindle KF8 com Sumário, CSS e imagens incorporadas.\nCBZ (.cbz): Quadrinhos compactados com virada de página suave e metadados ComicInfo.\nPDF (.pdf): Páginas gráficas nativas e modo de leitura Reflow.\nDJVU (.djvu, .djv): Documentos digitalizados de alta compressão.\nFB2 (.fb2): FictionBook XML com notas de rodapé.\nTXT (.txt): Texto simples com detecção automática de codificação.
+Author: NhatLee (Libris Developer Team)\nPDF & DjVu Vector Renderer: Libris PDF/DjVu Engine\nLicense: GNU General Public License v2 (GPLv2)\nEnvironment: BlackBerry 10 Native SDK 10.3.1	Autor: NhatLee (Equipe de Desenvolvimento Libris)\nRenderizador Vetorial PDF e DjVu: Libris PDF/DjVu Engine\nLicença: GNU General Public License v2 (GPLv2)\nAmbiente: BlackBerry 10 Native SDK 10.3.1
+Swipe from left edge: Open the sliding Sidebar drawer.\nSwipe from top edge: Open BlackBerry 10 Application Menu.\nTap center of screen: Toggle title bar and action toolbar.\nSwipe from right edge: Open extended overflow action menu.	Deslizar da borda esquerda: Abre a gaveta lateral deslizante.\nDeslizar da borda superior: Abre o Menu do Aplicativo BlackBerry 10.\nTocar no centro da tela: Alterna a barra de título e barra de ações.\nDeslizar da borda direita: Abre o menu de ações extras.
+Space / Backspace: Next / Prev page (or TTS)\nN / P: Next / Prev chapter · T / B: Top / Bottom\nU: Jump back · Enter: Fullscreen\nZ / X: Font size + / - · D: Cycle reading theme\nG / F / M / H: TOC / Search / Bookmark / Notes\nL / A: Dictionary / TTS · O: Shortcuts overlay\nOutside reader: V (Grid/List), O (Open), W (Wi-Fi), K (OPDS), R (Refresh)	Espaço / Backspace: Próxima pág. / anterior (ou TTS)\nN / P: Próximo cap. / anterior · T / B: Início / Fim\nU: Voltar · Enter: Tela cheia\nZ / X: Fonte + / - · D: Alternar tema de leitura\nG / F / M / H: Sumário / Busca / Marcador / Notas\nL / A: Dicionário / TTS · O: Sobreposição de atalhos\nFora do leitor: V (Grade/Lista), O (Abrir), W (Wi-Fi), K (OPDS), R (Atualizar)
+Space / Backspace: Next / Prev page (or TTS)\nN / P: Next / Prev chapter · T / B: Top / Bottom\nU: Jump back · Enter: Fullscreen\nZ / X: Font size + / - · D: Cycle reading theme\nG / F / M / H: TOC / Search / Bookmark / Notes\nL / A: Dictionary / TTS · O: This help	Espaço / Backspace: Próxima pág. / anterior (ou TTS)\nN / P: Próximo cap. / anterior · T / B: Início / Fim\nU: Voltar · Enter: Tela cheia\nZ / X: Fonte + / - · D: Alternar tema de leitura\nG / F / M / H: Sumário / Busca / Marcador / Notas\nL / A: Dicionário / TTS · O: Esta ajuda
+BlackBerry Passport: Swipe on the touch keyboard to turn pages/scroll; pinch with two fingers on the keyboard to zoom.\nBlackBerry Classic: Use the optical Trackpad to navigate and scroll pages.	BlackBerry Passport: Deslize no teclado tátil para virar páginas/rolar; faça pinça com dois dedos no teclado para zoom.\nBlackBerry Classic: Use o Trackpad óptico para navegar e rolar páginas.
+Zoom: %1%	Zoom: %1%
+Version 2.0.0 (Build 200):\n- Monochrome Black & White palette with Emerald accents following BlackBerry 10 design.\n- Removed cluttered labels and redundant badges.\n- Real chapter title extraction from EPUB, TXT, and FB2 content.\n- Optimized offline dictionary and TTS voice reading.\n- Smooth keyboard & optical trackpad navigation for Passport, Classic, and Q10.\n\nVersion 2.0.0 (Previous Builds):\n- Native 5-tab Navigation Drawer: Reading, Recent, TOC, Library, Files.\n- Automatic Vietnamese charset detection (TCVN3, Windows-1258, VNI, UTF-8).\n- Persistent sync of reading history and settings to safe storage.	Versão 2.0.0 (Build 200):\n- Paleta monocromática em Preto e Branco com detalhes Esmeralda seguindo o design do BlackBerry 10.\n- Remoção de rótulos poluídos e selos redundantes.\n- Extração real de títulos de capítulos em EPUB, TXT e FB2.\n- Dicionário offline e leitura em voz alta (TTS) otimizados.\n- Navegação suave por teclado e trackpad óptico para Passport, Classic e Q10.\n\nVersão 2.0.0 (Versões Anteriores):\n- Gaveta de navegação nativa com 5 abas: Lendo, Recentes, Sumário, Biblioteca, Arquivos.\n- Detecção automática de codificação vietnamita (TCVN3, Windows-1258, VNI, UTF-8).\n- Sincronização persistente do histórico de leitura e configurações em armazenamento seguro.
+Unable to open PDF/DjVu file.	Não foi possível abrir o arquivo PDF/DjVu.
+Unable to open or decode PDF/DjVu file (error %1).	Não foi possível abrir ou decodificar o arquivo PDF/DjVu (erro %1).
+Translation error:	Erro de tradução:
+Version %1 (Build %2) - BlackBerry 10	Versão %1 (Build %2) - BlackBerry 10
+Current version: %1 (Build %2)	Versão atual: %1 (Build %2)
+7-DAY TOTAL	TOTAL DE 7 DIAS
+No reading	Sem leitura
+Import	Importar
+Import Books	Importar Livros
+IMPORT BOOKS TO LIBRIS	IMPORTAR LIVROS PARA O LIBRIS
+Auto-Crop PDF	Recorte Automático PDF
+Night Invert	Inversão Noturna
+Today's Goal	Meta de Hoje
+CURRENTLY READING	LENDO AGORA
+Export Markdown	Exportar Markdown
+All Files	Todos os Arquivos
+AMOLED Black	Preto AMOLED
+More Settings...	Mais Configurações...
+1 column	1 coluna
+2 column	2 colunas
+Continuous	Contínuo
+PAGE TURN	VIRADA DE PÁGINA
+COLUMN LAYOUT	LAYOUT DE COLUNAS
+READING THEME	TEMA DE LEITURA
+FONT FAMILY	FAMÍLIA DA FONTE
+FONT SIZE	TAMANHO DA FONTE
+COLUMNS	COLUNAS
+LINE SPACING	ESPAÇAMENTO ENTRE LINHAS
+Read book	Ler livro
+Updated	Atualizado
+Other Recent Books	Outros Livros Recentes
+Goal	Meta
+ON	LIGADO
+OFF	DESLIGADO
+Ready	Pronto
+Author	Autor
+Internal	Interno
+SD Card	Cartão SD
+Reset All	Redefinir Tudo
+Filter parts / chapters...	Filtrar partes / capítulos...
+READING EXPERIENCE	EXPERIÊNCIA DE LEITURA
+FEATURES & LIBRARY	RECURSOS E BIBLIOTECA
+APPLICATION	APLICATIVO
+PDF Auto-Crop enabled	Recorte Automático de PDF ativado
+PDF Auto-Crop disabled	Recorte Automático de PDF desativado
+Notes exported: 	Notas exportadas: 
+No notes to export	Nenhuma nota para exportar
+Wi-Fi Drop	Envio Wi-Fi
+OPDS	OPDS
+Libris version & guide	Versão do Libris e guia
+Tap to start server	Toque para iniciar o servidor
+Download from public & Calibre OPDS feeds	Baixar de feeds OPDS públicos e Calibre
+Sync & Scan Library	Sincronizar e Analisar Biblioteca
+Browse Folders	Navegar nas Pastas
+Reset	Redefinir
+Shelves	Prateleiras
+Manage Shelves	Gerenciar Prateleiras
+Add to Shelf	Adicionar à Prateleira
+Add to shelf...	Adicionar à prateleira...
+Create Shelf	Criar Prateleira
+New shelf name...	Nome da nova prateleira...
+Create	Criar
+No custom shelves yet	Nenhuma prateleira personalizada ainda
+Created shelf: 	Prateleira criada: 
+Deleted shelf: 	Prateleira excluída: 
+Delete Shelf	Excluir Prateleira
+Custom Fonts (.ttf / .otf)	Fontes Personalizadas (.ttf / .otf)
+Rescan Fonts	Reanalisar Fontes
+Found %1 custom font(s)	Encontrada(s) %1 fonte(s) personalizada(s)
+Fonts folder:	Pasta de fontes:
+EYE CARE & AUTOMATION	CONFORTO VISUAL E AUTOMAÇÃO
+Warm Amber Night Filter	Filtro Noturno Âmbar
+Warm Filter Intensity	Intensidade do Filtro Âmbar
+Auto Night Theme (20:00 - 06:00)	Tema Noturno Automático (20:00 - 06:00)
+Warm Filter	Filtro Âmbar
+DAILY GOAL & HARDWARE KEYS	META DIÁRIA E TECLAS FÍSICAS
+Daily Reading Goal	Meta Diária de Leitura
+Volume Key Page Turn	Virar Página com Teclas de Volume
+Import Font	Importar Fonte
+Import Font (.ttf / .otf)	Importar Fonte (.ttf / .otf)
+Imported and applied font	Fonte importada e aplicada
+Failed to import this font file	Falha ao importar este arquivo de fonte
+Use Libris clean defaults	Usar padrões limpos do Libris
+Bold word leads for faster reading	Negrito no início das palavras para leitura rápida
+Warm Amber Filter	Filtro Âmbar Quente
+Reduce blue light at night	Reduzir luz azul à noite
+Focus Reading Ruler	Régua de Leitura em Foco
+Dim surrounding lines	Escurecer linhas ao redor
+Auto Night Theme	Tema Noturno Automático
+AMOLED Dark theme	Tema Escuro AMOLED
+Night Start	Início da Noite
+Night End	Fim da Noite
+Saved per book format	Salvo por formato de livro
+Dark background for PDF pages	Fundo escuro para páginas PDF
+Tap zones to turn pages & open menu	Zonas de toque para virar páginas e abrir menu
+Off for swipe-only page turns	Desligado para virar apenas deslizando
+Right-to-left reading order	Ordem de leitura da direita para esquerda
+Use Volume keys to turn pages (paused during TTS)	Usar teclas de volume para virar páginas (pausado durante TTS)
+Vol Up = next, Vol Down = prev	Vol + = próxima, Vol - = anterior
+Page number & percentage	Número da página e porcentagem
+3px progress line above footer	Linha de progresso de 3px acima do rodapé
+Minutes left in chapter	Minutos restantes no capítulo
+Press Volume Down for next page, Volume Up for previous page (auto-releases during TTS)	Pressione Diminuir Volume para próxima página e Aumentar Volume para página anterior (libera durante TTS)
+TODAY'S HIGHLIGHT	DESTAQUE DE HOJE
+Export Quote Card PNG	Exportar Cartão de Citação PNG
+Saved Quote Card: 	Cartão de Citação salvo: 
+Unable to export Quote Card	Não foi possível exportar o Cartão de Citação
+Auto-Scroll	Rolagem Automática
+On Device	No Dispositivo
+Shelf	Prateleira
+MAX STREAK	SEQUÊNCIA MÁXIMA
+TODAY'S GOAL	META DE HOJE
+Goal: 	Meta: 
+READ DAYS	DIAS LIDOS
+AVG / DAY	MÉDIA / DIA
+MONTH TOTAL	TOTAL DO MÊS
+streak	sequência
+active days	dias ativos
+min/day	min/dia
+month	mês
+reading time	tempo de leitura
+other books	outros livros
+Auto-switch to AMOLED Dark at night and Sepia in daytime	Alternar automaticamente para Escuro AMOLED à noite e Sépia de dia
+Apply a warm eye-comfort tint for night reading	Aplicar tonalidade âmbar para leitura noturna confortável
+1. Open Calibre on PC -> 'Connect/share' -> 'Start Content server'.	1. Abra o Calibre no PC -> 'Conectar/compartilhar' -> 'Iniciar servidor de conteúdo'.
+2. Ensure your BlackBerry and PC are on the same Wi-Fi network.	2. Certifique-se de que o BlackBerry e o PC estejam na mesma rede Wi-Fi.
+3. Find your PC IP (e.g. 192.168.1.15) and enter: http://192.168.1.15:8080/opds above.	3. Veja o IP do PC (ex.: 192.168.1.15) e digite: http://192.168.1.15:8080/opds acima.
+Focus Mode (Reading Ruler)	Modo Foco (Régua de Leitura)
+Dim surrounding text, tap to move reading band	Escurecer texto ao redor; toque para mover a faixa de leitura
+Focus Mode	Modo Foco
+Focus Mode (On)	Modo Foco (Ligado)
+Focus Mode enabled	Modo Foco ativado
+Focus Mode disabled	Modo Foco desativado
+Read Next Volume	Ler Próximo Volume
+Share Quote Card	Compartilhar Cartão de Citação
+Save Word	Salvar Palavra
+Save to Flashcard	Salvar no Flashcard
+Saved to vocabulary book!	Salvo no caderno de vocabulário!
+Flashcard	Flashcard
+Total cards:	Total de cartões:
+Export CSV (Anki)	Exportar CSV (Anki)
+Exported CSV: 	CSV exportado: 
+Unable to export CSV	Não foi possível exportar CSV
+No vocabulary cards yet.\nLook up or translate a word and tap 'Save Word' to practice with Flashcards.	Nenhum cartão de vocabulário ainda.\nConsulte ou traduza uma palavra e toque em 'Salvar Palavra' para praticar com Flashcards.
+Tap card to flip	Toque no cartão para virar
+Mastered ✓	Dominado ✓
+Mark as Learning	Marcar como Aprendendo
+Source:	Fonte:
+‹ Prev	‹ Ant.
+Flip Card	Virar Cartão
+Next ›	Próx. ›
+queued	na fila
+Added to download queue	Adicionado à fila de download
+Export .librisbackup	Exportar .librisbackup
+Import .librisbackup	Importar .librisbackup
+Backup created: 	Backup criado: 
+Unable to create backup archive	Não foi possível criar o arquivo de backup
+Select .librisbackup file	Selecionar arquivo .librisbackup
+Restored data from backup archive!	Dados restaurados do arquivo de backup!
+Invalid or corrupted backup archive	Arquivo de backup inválido ou corrompido
+IMPORT SOURCES	FONTES DE IMPORTAÇÃO
+DEVICE LIBRARY	BIBLIOTECA DO DISPOSITIVO
+Choose files from device storage or SD card	Escolher arquivos do armazenamento do dispositivo ou cartão SD
+No matching chapters found	Nenhum capítulo correspondente encontrado
+No matching results found	Nenhum resultado correspondente encontrado
+Entire library	Biblioteca inteira
+bookmarks	marcadores
+notes	notas
+Delete Bookmark	Excluir Marcador
+Confirm Delete	Confirmar Exclusão
+Are you sure you want to delete this bookmark?	Tem certeza de que deseja excluir este marcador?
+Are you sure you want to delete this highlight?	Tem certeza de que deseja excluir este destaque?
+FOOTER PREVIEW	PRÉ-VISUALIZAÇÃO DO RODAPÉ
+Chapter 3: The Quiet Night	Capítulo 3: A Noite Silenciosa
+All footer items are hidden	Todos os itens do rodapé estão ocultos
+LAST 7 DAYS	ÚLTIMOS 7 DIAS
+ALL-TIME	HISTÓRICO TOTAL
+BY FORMAT	POR FORMATO
+WEEK TOTAL	TOTAL DA SEMANA
+CHAPTER PROGRESS	PROGRESSO DO CAPÍTULO
+Also in library:	Também na biblioteca:
+No reading data yet	Nenhum dado de leitura ainda
+eSpeak-NG (Offline)	eSpeak-NG (Offline)
+Vietnamese regional accent	Sotaque regional vietnamita
+Northern	Norte
+Southern	Sul
+Central	Centro
+eSpeak-NG voice style	Estilo de voz eSpeak-NG
+Female - Smooth	Feminino - Suave
+Female - Bright	Feminino - Brilhante
+Male - Standard	Masculino - Padrão
+Male - Warm	Masculino - Acolhedor
+Klatt - Clear	Klatt - Claro
+Nguyen voice	Voz Nguyen
+Offline mode: downloaded audio plays first; uncached sentences are read by the built-in eSpeak-NG.	Modo offline: o áudio baixado toca primeiro; frases sem cache são lidas pelo eSpeak-NG integrado.
+Pause	Pausar
+Play	Reproduzir
+Source	Fonte
+Standard (smoothest)	Padrão (mais fluido)
+Offline mode: cached audio or eSpeak-NG	Modo offline: áudio em cache ou eSpeak-NG
+Online mode	Modo online
+Skip	Pular
+Welcome	Bem-vindo
+Native E-Book Reader for BlackBerry 10	Leitor de E-Books Nativo para BlackBerry 10
+Choose Language	Escolher Idioma
+Select your preferred language	Selecione seu idioma preferido
+Choose Theme	Escolher Tema
+Add Books	Adicionar Livros
+Storage & SD Card	Armazenamento e Cartão SD
+/shared/books & MicroSD	/shared/books e MicroSD
+Drop books & web articles over Wi-Fi	Envie livros e artigos da web via Wi-Fi
+Browse & download free e-books online	Navegue e baixe e-books gratuitos online
+Gestures & Shortcuts	Gestos e Atalhos
+Tap center	Toque no centro
+Swipe left edge: Open 5-tab menu	Deslize da borda esquerda: Abrir menu de 5 abas
+Tap center: Toggle toolbars	Toque no centro: Mostrar/ocultar barras
+Tap / swipe edge: Turn page	Toque / deslize na borda: Virar página
+Tap any zone above to try gestures	Toque em qualquer zona acima para testar gestos
+Space / J, K: Turn pages smoothly	Espaço / J, K: Virar páginas suavemente
+Z / W: Increase or decrease font size	Z / W: Aumentar ou diminuir tamanho da fonte
+D: Cycle Dark / Sepia / Light theme	D: Alternar tema Escuro / Sépia / Claro
+R: Toggle Reading Ruler	R: Alternar Régua de Leitura
+V: Toggle Bionic Reading	V: Alternar Leitura Biônica
+?: Show all keyboard shortcuts	?: Mostrar todos os atalhos de teclado
+Notes, Dictionary & TTS	Notas, Dicionário e TTS
+Highlights & Quote Card	Destaques e Cartão de Citação
+Highlight, annotate & export PNG cards	Destaque, anote e exporte cartões PNG
+Select text for instant lookup	Selecione o texto para consulta instantânea
+Text-to-Speech (TTS)	Leitura em Voz Alta (TTS)
+Offline eSpeak-NG & Cloud TTS	eSpeak-NG Offline e TTS na Nuvem
+Ready to Read!	Pronto para Ler!
+Replay anytime in About → Guide.	Reproduza a qualquer momento em Sobre → Guia.
+Replay step-by-step walkthrough	Repetir guia passo a passo
+IN BOOKS	NOS LIVROS
+Reader background color	Cor de fundo do leitor
+Bug Report & Feedback	Relatar Erro e Sugestões
+Send email to nhatlm0910@gmail.com (optional log)	Enviar e-mail para nhatlm0910@gmail.com (log opcional)
+Edit daily reading goal	Editar meta diária de leitura
+Review & Notes	Resenha e Notas
+Write a short review or impression...	Escreva uma breve resenha ou impressão...
+Save Review	Salvar Resenha
+Review saved	Resenha salva
+Hide metadata editor	Ocultar editor de metadados
+Edit Book Info (Title / Author / Series)	Editar Info do Livro (Título / Autor / Série)
+Book title	Título do livro
+Volume (e.g. 1)	Volume (ex.: 1)
+Save Changes	Salvar Alterações
+Book info updated	Informações do livro atualizadas
+Goal:	Meta:
+Shuffle	Aleatório
+Delete vocabulary word?	Excluir palavra do vocabulário?
+Are you sure you want to remove this word?	Tem certeza de que deseja remover esta palavra?
+Save Quote Card	Salvar Cartão de Citação
+Unable to create Quote Card	Não foi possível criar o Cartão de Citação
+No previous position	Nenhuma posição anterior
+Returned to previous position	Retornou à posição anterior
+1x · Continuous Scroll	1x · Rolagem Contínua
+BB10 Keyboard Shortcuts	Atalhos de Teclado BB10
+Reading Ruler enabled	Régua de Leitura ativada
+Reading Ruler disabled	Régua de Leitura desativada
+PDF horizontal scroll locked	Rolagem horizontal do PDF bloqueada
+PDF horizontal scroll unlocked	Rolagem horizontal do PDF desbloqueada
+Bionic Reading enabled	Leitura Biônica ativada
+Bionic Reading disabled	Leitura Biônica desativada
+You've been reading for a stretch — rest your eyes for 20 seconds!	Você está lendo há bastante tempo — descanse os olhos por 20 segundos!
+Rotate Page 90°	Girar Página 90°
+Zoom Page	Zoom da Página
+Bionic Reading	Leitura Biônica
+Enter daily goal in minutes (5 - 240 min):	Digite a meta diária em minutos (5 - 240 min):
+Bug Report / Feedback (nhatlm0910@gmail.com)	Relatar Erro / Sugestão (nhatlm0910@gmail.com)
+Send a bug report or feedback via BlackBerry Hub Email to nhatlm0910@gmail.com. Attaching logs is optional.	Envie um relatório de erro ou sugestão pelo E-mail do BlackBerry Hub para nhatlm0910@gmail.com. Anexar logs é opcional.
+REPORT DETAILS	DETALHES DO RELATO
+Category	Categoria
+Bug Report	Relato de Erro
+Book open / render issue	Problema ao abrir/renderizar livro
+Feature suggestion	Sugestão de recurso
+Short subject (e.g. EPUB open issue)...	Assunto breve (ex.: erro ao abrir EPUB)...
+Describe the bug or feature suggestion in detail...	Descreva em detalhes o erro ou sugestão de recurso...
+TECHNICAL OPTIONS	OPÇÕES TÉCNICAS
+Attach technical log	Anexar log técnico
+Attach ~60 recent log lines	Anexar ~60 linhas recentes de log
+Send Email to nhatlm0910@gmail.com	Enviar E-mail para nhatlm0910@gmail.com
+Please enter a subject or description before sending.	Digite um assunto ou descrição antes de enviar.
+Opening Email composer to nhatlm0910@gmail.com...	Abrindo editor de E-mail para nhatlm0910@gmail.com...
+Unable to open the Email app on this device.	Não foi possível abrir o app de E-mail neste dispositivo.
+Text Alignment	Alinhamento do Texto
+Justify	Justificado
+Align Left	Alinhar à Esquerda
+Ignore Book CSS	Ignorar CSS do Livro
+Use Libris styling instead of embedded book CSS	Usar estilo do Libris em vez do CSS incorporado do livro
+Paragraph Indent	Recuo de Parágrafo
+None (0)	Nenhum (0)
+Standard (1.5em)	Padrão (1.5em)
+Deep (2.2em)	Longo (2.2em)
+Paragraph Spacing	Espaçamento entre Parágrafos
+Font Weight	Peso da Fonte
+Regular (400)	Normal (400)
+Medium (500)	Médio (500)
+SemiBold (600)	Seminegrito (600)
+Dark Mode Text Brightness	Brilho do Texto no Modo Escuro
+Crisp	Nítido
+Soft	Suave
+Ultra Soft (Night)	Ultrassuave (Noite)
+Bold the first half of each word for faster reading	Destacar em negrito a primeira metade de cada palavra para leitura mais rápida
+Thin Progress Bar	Barra de Progresso Fina
+Show a 3px progress bar above the footer	Mostrar uma barra de progresso de 3px acima do rodapé
+Remaining Time Estimate	Estimativa de Tempo Restante
+Show estimated minutes left in chapter in footer	Mostrar minutos estimados restantes no capítulo no rodapé
+Restore backup?	Restaurar backup?
+This will overwrite your current reading progress, notes, and settings with the backup. Continue?	Isso substituirá seu progresso de leitura, notas e configurações atuais pelo backup. Continuar?
+Invert Volume Keys	Inverter Teclas de Volume
+Press Volume Up for next page, Volume Down for previous page	Pressione Aumentar Volume para próxima página e Diminuir para anterior
+Eye Break Reminder (Pomodoro)	Lembrete de Pausa Ocular (Pomodoro)
+Browser → BB10	Navegador → BB10
+Online catalogs	Catálogos online
+Controls	Controles
+Tap to try	Toque para testar
+Swipe left · Menu	Deslizar esq. · Menu
+Tap center · Toggle bars	Toque centro · Barras
+Tap edge · Turn page	Toque borda · Virar pág.
+Space · Turn page	Espaço · Virar pág.
+Z / W · Font size	Z / W · Tamanho da fonte
+D · Switch theme	D · Trocar tema
+R · Reading Ruler	R · Régua de Leitura
+V · Bionic Reading	V · Leitura Biônica
+? · All shortcuts	? · Todos os atalhos
+Reading Tools	Ferramentas de Leitura
+Ready!	Pronto!
+Swipe left to continue ›	Deslize para a esquerda para continuar ›
+Auto-scans internal storage & SD card	Analisa automaticamente o armazenamento interno e cartão SD
+Open any browser to send books wirelessly	Abra qualquer navegador para enviar livros sem fio
+Browse & download books from OPDS catalogs	Navegue e baixe livros de catálogos OPDS
+Happy accidental discovery	Descoberta feliz por acaso
+Z · W · Font size	Z · W · Tamanho da fonte
+O · All shortcuts	O · Todos os atalhos
+Space: Turn page / TTS\nJ / K or N / P: Page / Chapter prev-next\nZ / W: Increase / decrease font size\nD / C / A: Theme / Scroll / Read aloud (TTS)\nM / H / F / G: Bookmark / Notes / Search / TOC\nL / I / S: Dictionary / Info / Settings\nR / V: Reading Ruler (or Rotate PDF) / Bionic Reading\nU / Backspace: Jump back\nO: Show / hide shortcuts	Espaço: Virar página / TTS\nJ / K ou N / P: Página / Capítulo ant.-próx.\nZ / W: Aumentar / diminuir tamanho da fonte\nD / C / A: Tema / Rolagem / Voz (TTS)\nM / H / F / G: Marcador / Notas / Busca / Sumário\nL / I / S: Dicionário / Info / Configurações\nR / V: Régua de Leitura (ou Girar PDF) / Leitura Biônica\nU / Backspace: Voltar posição\nO: Mostrar / ocultar atalhos
+Z · X · Font size	Z · X · Tamanho da fonte
+Space / Backspace: Next / Prev page (or TTS)\nJ / K: Next / Prev page · N / P: Next / Prev chapter\nT / B: Top / Bottom · U: Jump back · Enter: Fullscreen\nZ / X: Font size + / - · D: Cycle reading theme\nC / R / V: Scroll / Reading Ruler / Bionic Reading\nG / F / M / H: TOC / Search / Bookmark / Notes\nL / A / I / S: Dictionary / Read TTS / Info / Settings\nW / Q: PDF Reflow / Lock PDF scroll · O: This help	Espaço / Backspace: Próx. / Pág. ant. (ou TTS)\nJ / K: Próx. / Pág. ant. · N / P: Próx. / Cap. ant.\nT / B: Início / Fim · U: Voltar · Enter: Tela cheia\nZ / X: Fonte + / - · D: Alternar tema de leitura\nC / R / V: Rolagem / Régua de Leitura / Leitura Biônica\nG / F / M / H: Sumário / Busca / Marcador / Notas\nL / A / I / S: Dicionário / Ler TTS / Info / Config.\nW / Q: Refluxo PDF / Travar rolagem PDF · O: Esta ajuda
+Turn pages prev / next (or play TTS)	Virar páginas ant. / próx. (ou reproduzir TTS)
+Increase / decrease font size	Aumentar / diminuir tamanho da fonte
+Cycle theme: Dark · Sepia · Light	Alternar tema: Escuro · Sépia · Claro
+Toggle Reading Ruler focus band	Alternar faixa de foco da Régua de Leitura
+Toggle Bionic Reading for faster focus	Alternar Leitura Biônica para foco mais rápido
+Swipe left for menu · Press O for all shortcuts	Deslize para a esquerda para o menu · Pressione O para atalhos
+CONTROLS	CONTROLES
+Passport Keyboard & Gestures	Teclado e Gestos do Passport
+Tap any key below or press a physical key to inspect	Toque em qualquer tecla abaixo ou pressione uma tecla física para inspecionar
+Touch gestures: Tap Left / Right to turn page · Center for menu	Gestos de toque: Esquerda / Direita para virar · Centro para menu
+PDF	PDF
+APPEARANCE	APARÊNCIA
+TOOLS	FERRAMENTAS
+Lock PDF horizontal scroll	Bloquear rolagem horizontal do PDF
+Toggle PDF Reflow	Alternar Refluxo de PDF
+Reading Ruler / Rotate PDF	Régua de Leitura / Girar PDF
+Jump to top	Ir para o topo
+Jump back	Voltar à posição anterior
+Shortcuts overlay	Painel de atalhos
+Previous chapter	Capítulo anterior
+Read aloud (TTS)	Leitura em voz alta (TTS)
+Open Settings	Abrir Configurações
+Cycle reading theme	Alternar tema de leitura
+Search in book	Buscar no livro
+Open Table of Contents	Abrir Sumário
+Next page / Scroll down	Próxima página / Rolar para baixo
+Prev page / Scroll up	Página anterior / Rolar para cima
+Dictionary lookup	Consultar dicionário
+Increase font size	Aumentar tamanho da fonte
+Decrease font size	Diminuir tamanho da fonte
+Toggle Paged / Scroll mode	Alternar modo Paginado / Rolagem
+Next page / Play-Pause TTS	Próxima página / Reproduzir-Pausar TTS
+Jump to bottom	Ir para o fim
+Next chapter	Próximo capítulo
+Toggle Bookmark	Alternar Marcador
+Fullscreen mode	Modo tela cheia
+Keep horizontal position locked while zooming PDF pages.	Mantém a posição horizontal fixa ao ampliar páginas PDF.
+Reflow PDF into clean, readable flowing text.	Reorganiza o PDF em texto contínuo limpo e legível.
+Toggle Reading Ruler focus band, or rotate PDF pages.	Alterna a faixa da Régua de Leitura ou gira páginas PDF.
+Jump straight to the top of the current chapter or page.	Vai direto para o início do capítulo ou página atual.
+Return to your previous reading position after jumping.	Retorna à posição de leitura anterior após navegar.
+View book metadata, progress, and reading statistics.	Veja metadados do livro, progresso e estatísticas de leitura.
+Quickly show or hide the full shortcuts reference.	Mostra ou oculta rapidamente a referência completa de atalhos.
+Move back to the previous chapter in the book.	Volta para o capítulo anterior no livro.
+Start or stop automatic text-to-speech playback.	Inicia ou interrompe a leitura automática em voz alta.
+Open reader appearance and behavior settings.	Abre as configurações de aparência e comportamento do leitor.
+Cycle between Dark, Sepia, and Light reading themes.	Alterna entre os temas Escuro, Sépia e Claro.
+Search for keywords or phrases across the whole book.	Busca palavras ou frases em todo o livro.
+Open the chapter list to jump to any section.	Abre a lista de capítulos para ir a qualquer seção.
+Open your saved bookmarks, highlights, and notes.	Abre seus marcadores, destaques e notas salvos.
+Advance to the next page or scroll down one step.	Avança para a próxima página ou rola para baixo.
+Go back one page or scroll up one step.	Volta uma página ou rola para cima.
+Look up word definitions while reading.	Consulta definições de palavras durante a leitura.
+Go back to the previous page or scroll up one step.	Volta para a página anterior ou rola para cima.
+Increase reading font size by one step immediately.	Aumenta o tamanho da fonte em um nível imediatamente.
+Decrease reading font size by one step immediately.	Diminui o tamanho da fonte em um nível imediatamente.
+Switch between paginated turning and continuous scroll.	Alterna entre virada paginada e rolagem contínua.
+Bold word prefixes to help your eyes scan faster.	Destaca o início das palavras em negrito para leitura mais rápida.
+Turn to next page, or play / pause TTS when active.	Avança a página ou reproduz/pausa o TTS quando ativo.
+Jump straight to the bottom of the current chapter or page.	Vai direto para o fim do capítulo ou página atual.
+Advance quickly to the next chapter in the book.	Avança rapidamente para o próximo capítulo do livro.
+Save or remove a bookmark on the current page.	Salva ou remove um marcador na página atual.
+Hide or show the status bar for distraction-free reading.	Oculta ou mostra a barra de status para leitura sem distrações.
+Daily reading goal completed!	Meta diária de leitura concluída!
+Need	Faltam
+min left	min restantes
+Keyboard & Gestures	Teclado e Gestos
+Brightness	Brilho
+Reader Screen Brightness	Brilho da Tela do Leitor
+Saved independently per book format (EPUB, PDF, CBZ...)	Salvo separadamente por formato (EPUB, PDF, CBZ...)
+Access PIN: 	PIN de acesso: 
+OCR Text	Texto OCR
+Select Text (OCR)	Selecionar Texto (OCR)
+Reflow	Refluxo
+This PDF page has no OCR text layer.	Esta página PDF não tem camada de texto OCR.
+This PDF page has no OCR text layer for text-to-speech.	Esta página PDF não tem camada de texto OCR para leitura em voz alta.
+%1 characters selected	%1 caracteres selecionados
+Long-press text to select a passage, or use an action below.	Mantenha o texto pressionado para selecionar ou use uma ação abaixo.
+Copy Page	Copiar Página
+Highlight	Destacar
+Highlight saved	Destaque salvo
+ACCESS PIN	PIN DE ACESSO
+Enter this code in your browser to unlock	Digite este código no navegador para desbloquear
+Delete File from Device	Excluir Arquivo do Dispositivo
+Delete file from device?	Excluir arquivo do dispositivo?
+Delete Permanently	Excluir Permanentemente
+The file "%1" will be permanently deleted from device storage. Are you sure?	O arquivo "%1" será excluído permanentemente do armazenamento. Tem certeza?
+Deleted file: 	Arquivo excluído: 
+Failed to delete file from storage.	Falha ao excluir arquivo do armazenamento.
+Read from this page (TTS)	Ler a partir desta página (TTS)
+Page %1/%2	Página %1/%2
+OCR	OCR
+Auto (Internal & SD Card)	Automático (Interno e Cartão SD)
+folders	pastas
+External SD (%1)	SD Externo (%1)
+Scan Folders	Pastas de Análise
+Choose Scan Folders...	Escolher Pastas para Analisar...
+Choose Book Scan Folders	Escolher Pastas de Livros
+Scan Now	Analisar Agora
+Auto mode: Scanning all internal & SD storage	Modo automático: analisando todo o armazenamento interno e SD
+Scanning %1 selected folders:	Analisando %1 pastas selecionadas:
+Remove	Remover
+Select storage volume to browse folders	Selecione o volume de armazenamento para navegar
+✓ Selected	✓ Selecionada
++ Select This	+ Selecionar Esta
+Select	Selecionar
+Select This Folder	Selecionar Esta Pasta
+Deselect This Folder	Desmarcar Esta Pasta
+Scanning book library...	Analisando biblioteca de livros...
+App Update	Atualização do App
+Update available: 	Atualização disponível: 
+CURRENT VERSION	VERSÃO ATUAL
+Update source: GitHub (MN1356/libris-reader-bb10)	Fonte de atualização: GitHub (MN1356/libris-reader-bb10)
+Install flow: Downloads .bar into barinstaller folder, closes the app, wait ~2 minutes before reopening.	Fluxo de instalação: baixa o .bar para a pasta barinstaller, fecha o app; aguarde ~2 min antes de reabrir.
+Checking...	Verificando...
+Check GitHub for Updates	Verificar Atualizações no GitHub
+NEW GITHUB RELEASE	NOVA VERSÃO NO GITHUB
+New Version: 	Nova Versão: 
+Download & Install via BarInstaller	Baixar e Instalar via BarInstaller
+Cancel Download	Cancelar Download
+Move to BarInstaller & Quit	Mover para BarInstaller e Sair
+Install via BarInstaller	Instalar via BarInstaller
+Later	Depois
+Update %1 downloaded and ready for BarInstaller:\n%2\n\nThe app will close automatically before installation.\nPlease WAIT ABOUT 2 MINUTES before reopening Libris!	Atualização %1 baixada e pronta para o BarInstaller:\n%2\n\nO aplicativo fechará automaticamente antes da instalação.\nAGUARDE CERCA DE 2 MINUTOS antes de reabrir o Libris!
+Checking GitHub for updates...	Verificando atualizações no GitHub...
+No GitHub releases found yet.	Nenhuma versão encontrada no GitHub ainda.
+Update check failed: 	Falha ao verificar atualização: 
+Invalid response from GitHub.	Resposta inválida do GitHub.
+Latest release (%1) has no .bar file attached.	A versão mais recente (%1) não possui arquivo .bar anexado.
+New version available: %1	Nova versão disponível: %1
+You are on the latest version (%1).	Você já está na versão mais recente (%1).
+Cannot write file to BarInstaller folder.	Não foi possível gravar na pasta BarInstaller.
+Downloading update...	Baixando atualização...
+Downloading: %1%	Baixando: %1%
+Update download failed: 	Falha ao baixar atualização: 
+Downloaded .bar file is invalid or corrupted.	O arquivo .bar baixado é inválido ou está corrompido.
+Download complete! Ready for BarInstaller.	Download concluído! Pronto para o BarInstaller.
+Update download cancelled.	Download da atualização cancelado.
+Failed to move .bar file into BarInstaller folder.	Falha ao mover o arquivo .bar para a pasta BarInstaller.
+Recognizing Vietnamese OCR...	Reconhecendo OCR vietnamita...
+Vietnamese OCR	OCR Vietnamita
+Vietnamese OCR completed	OCR vietnamita concluído
+No text recognized on this page	Nenhum texto reconhecido nesta página
+READER TAP ZONES	ZONAS DE TOQUE DO LEITOR
+Choose where to tap your screen to go back, advance pages, and open the reading menu:	Escolha onde tocar na tela para voltar, avançar páginas e abrir o menu de leitura:
+Left (Back) • Center (Menu) • Right (Next)	Esquerda (Voltar) • Centro (Menu) • Direita (Avançar)
+Left (Back) • Wide Right (Next) • Bottom (Menu)	Esquerda (Voltar) • Direita Ampla (Avançar) • Inferior (Menu)
+Wide Left (Next) • Right (Back) • Bottom (Menu)	Esquerda Ampla (Avançar) • Direita (Voltar) • Inferior (Menu)
+Top (Back) • Middle (Menu) • Bottom (Next)	Superior (Voltar) • Meio (Menu) • Inferior (Avançar)
+Tap to turn pages	Tocar para virar páginas
+On: tap or swipe to turn pages • Off: swipe only	Ligado: toque ou deslize para virar • Desligado: apenas deslizar
+Select Multiple	Selecionar Vários
+Select More...	Selecionar Mais...
+None selected	Nenhum selecionado
+%1 selected	%1 selecionado(s)
+Select All	Selecionar Tudo
+Deselect All	Desmarcar Tudo
+No books selected.	Nenhum livro selecionado.
+Added %1 books to favorites	%1 livros adicionados aos favoritos
+Removed %1 books from favorites	%1 livros removidos dos favoritos
+Added %1 books to reading list	%1 livros adicionados à lista de leitura
+Removed %1 books from reading list	%1 livros removidos da lista de leitura
+Marked %1 books as read	%1 livros marcados como lidos
+Marked %1 books as unread	%1 livros marcados como não lidos
+Removed %1 books from library	%1 livros removidos da biblioteca
+Delete selected files?	Excluir arquivos selecionados?
+%1 selected book files will be permanently deleted from storage. Are you sure?	%1 arquivos de livros selecionados serão excluídos permanentemente do armazenamento. Tem certeza?
+Deleted %1 files from storage.	%1 arquivos excluídos do armazenamento.
+Added to shelf: 	Adicionado à prateleira: 
+Removed from shelf: 	Removido da prateleira: 
+Accent	Sotaque
+American (US)	Americano (EUA)
+British (UK)	Britânico (Reino Unido)
+International (Standard)	Internacional (Padrão)
+Rotate to Landscape	Girar para Paisagem
+Rotate to Portrait	Girar para Retrato
+Monday	Segunda-feira
+Tuesday	Terça-feira
+Wednesday	Quarta-feira
+Thursday	Quinta-feira
+Friday	Sexta-feira
+Saturday	Sábado
+Sunday	Domingo
+January	Janeiro
+February	Fevereiro
+March	Março
+April	Abril
+May	Maio
+June	Junho
+July	Julho
+August	Agosto
+September	Setembro
+October	Outubro
+November	Novembro
+December	Dezembro
+Week %1/%2 - %3/%4/%5	Semana %1/%2 - %3/%4/%5
+<1m	<1m
+%1m	%1m
+%1h%2m	%1h%2m
+%1h	%1h
+Calibrating...	Calibrando...
+min/pg	min/pág
+sec/pg	seg/pág
+p	p
+Search by title, author or browse folders...	Buscar por título, autor ou navegar nas pastas...
+Ready to receive books	Pronto para receber livros
+Drag &amp; drop eBook files here	Arraste e solte arquivos de eBook aqui
+or click to browse files from your computer / phone	ou clique para escolher arquivos do computador / celular
+Select Book Files	Selecionar Arquivos de Livro
+Transfer Queue	Fila de Transferência
+Device Library &amp; Backup	Biblioteca do Dispositivo &amp; Backup
+Download .librisbackup	Baixar .librisbackup
+Load Books	Carregar Livros
+Click 'Load Books' to view and download books from BlackBerry to your PC.	Clique em 'Carregar Livros' para ver e baixar livros do BlackBerry para o seu PC.
+Uploaded files are automatically saved to	Os arquivos enviados são salvos automaticamente em
+and immediately indexed in your Libris Reader library on BlackBerry 10.	e indexados imediatamente na sua biblioteca do Libris Reader no BlackBerry 10.
+Queued...	Na fila...
+Uploading: 	Enviando: 
+Saved to Libris	Salvo no Libris
+Upload failed	Falha no envio
+Connection error	Erro de conexão
+Loading books...	Carregando livros...
+No books found in library.	Nenhum livro encontrado na biblioteca.
+Failed to load book list.	Falha ao carregar a lista de livros.
+Enter Book Drop Access PIN	Digite o PIN de Acesso do Book Drop
+Enter the 6-digit PIN displayed on your BlackBerry 10 screen.	Digite o PIN de 6 dígitos exibido na tela do BlackBerry 10.
+Unlock	Desbloquear
+Incorrect PIN. Please re-enter the 6 digits.	PIN incorreto. Digite novamente os 6 dígitos.
+Too many wrong attempts. Wait 30s and try again.	Muitas tentativas incorretas. Aguarde 30s e tente novamente.
+PIN session changed or expired. Please unlock again.	Sessão do PIN alterada ou expirada. Desbloqueie novamente.
+PIN unlocked	PIN desbloqueado
+Lock	Bloquear

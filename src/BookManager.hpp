@@ -886,7 +886,7 @@ private:
     PdfParser *m_pdfParser;
 
     AppTranslator *m_translator;
-    QString m_language; // "vi" or "en"
+    QString m_language; // "vi", "en", "zh-CN", "zh-TW", "es", "fr", "de", "ru", "ja", "pt"
     TtsManager *m_tts;
     DictManager m_dictManager;
 

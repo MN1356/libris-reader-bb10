@@ -489,37 +489,37 @@ Page {
                         title: qsTr("Mục tiêu đọc hằng ngày") + Retranslate.onLanguageChanged
 
                         Option {
-                            text: "10 " + (bookManager.language === "en" ? "min" : "phút")
+                            text: ("10 " + qsTr("phút")) + Retranslate.onLanguageChanged
                             value: 10
                             selected: bookManager.dailyGoalMinutes === 10
                         }
                         Option {
-                            text: "15 " + (bookManager.language === "en" ? "min" : "phút")
+                            text: ("15 " + qsTr("phút")) + Retranslate.onLanguageChanged
                             value: 15
                             selected: bookManager.dailyGoalMinutes === 15
                         }
                         Option {
-                            text: "30 " + (bookManager.language === "en" ? "min" : "phút")
+                            text: ("30 " + qsTr("phút")) + Retranslate.onLanguageChanged
                             value: 30
                             selected: bookManager.dailyGoalMinutes === 30
                         }
                         Option {
-                            text: "45 " + (bookManager.language === "en" ? "min" : "phút")
+                            text: ("45 " + qsTr("phút")) + Retranslate.onLanguageChanged
                             value: 45
                             selected: bookManager.dailyGoalMinutes === 45
                         }
                         Option {
-                            text: "60 " + (bookManager.language === "en" ? "min" : "phút")
+                            text: ("60 " + qsTr("phút")) + Retranslate.onLanguageChanged
                             value: 60
                             selected: bookManager.dailyGoalMinutes === 60
                         }
                         Option {
-                            text: "90 " + (bookManager.language === "en" ? "min" : "phút")
+                            text: ("90 " + qsTr("phút")) + Retranslate.onLanguageChanged
                             value: 90
                             selected: bookManager.dailyGoalMinutes === 90
                         }
                         Option {
-                            text: "120 " + (bookManager.language === "en" ? "min" : "phút")
+                            text: ("120 " + qsTr("phút")) + Retranslate.onLanguageChanged
                             value: 120
                             selected: bookManager.dailyGoalMinutes === 120
                         }
@@ -570,17 +570,17 @@ Page {
                             selected: bookManager.eyeRestMinutes === 0
                         }
                         Option {
-                            text: "20 " + (bookManager.language === "en" ? "min" : "phút")
+                            text: ("20 " + qsTr("phút")) + Retranslate.onLanguageChanged
                             value: 20
                             selected: bookManager.eyeRestMinutes === 20
                         }
                         Option {
-                            text: "30 " + (bookManager.language === "en" ? "min" : "phút")
+                            text: ("30 " + qsTr("phút")) + Retranslate.onLanguageChanged
                             value: 30
                             selected: bookManager.eyeRestMinutes === 30
                         }
                         Option {
-                            text: "45 " + (bookManager.language === "en" ? "min" : "phút")
+                            text: ("45 " + qsTr("phút")) + Retranslate.onLanguageChanged
                             value: 45
                             selected: bookManager.eyeRestMinutes === 45
                         }

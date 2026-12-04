@@ -139,6 +139,46 @@ Container {
                 value: "en"
                 selected: bookManager.language === "en"
             }
+            Option {
+                text: "简体中文"
+                value: "zh-CN"
+                selected: bookManager.language === "zh-CN"
+            }
+            Option {
+                text: "繁體中文"
+                value: "zh-TW"
+                selected: bookManager.language === "zh-TW"
+            }
+            Option {
+                text: "Español"
+                value: "es"
+                selected: bookManager.language === "es"
+            }
+            Option {
+                text: "Français"
+                value: "fr"
+                selected: bookManager.language === "fr"
+            }
+            Option {
+                text: "Deutsch"
+                value: "de"
+                selected: bookManager.language === "de"
+            }
+            Option {
+                text: "Русский"
+                value: "ru"
+                selected: bookManager.language === "ru"
+            }
+            Option {
+                text: "日本語"
+                value: "ja"
+                selected: bookManager.language === "ja"
+            }
+            Option {
+                text: "Português"
+                value: "pt"
+                selected: bookManager.language === "pt"
+            }
 
             onSelectedValueChanged: {
                 if (selectedValue && selectedValue !== bookManager.language) {

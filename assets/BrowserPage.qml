@@ -1163,7 +1163,7 @@ Page {
 
                                             Label {
                                                 layoutProperties: StackLayoutProperties { spaceQuota: 1.0 }
-                                                text: ListItemData.pageInfoStr ? ListItemData.pageInfoStr : (ListItemData.totalPages > 0 ? (ListItemData.totalPages + (bookManager.language === "en" ? " p" : " tr")) : "")
+                                                text: ListItemData.pageInfoStr ? ListItemData.pageInfoStr : (ListItemData.totalPages > 0 ? (ListItemData.totalPages + " " + qsTr("tr.")) : "")
                                                 textStyle.base: SystemDefaults.TextStyles.SmallText
                                                 textStyle.color: Color.create("#F5EFE6")
                                                 autoSize.maxLineCount: 1
