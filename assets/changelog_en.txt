@@ -1,3 +1,7 @@
+Version 2.3.5 (Build 344) - 2026-12-13:
+- Multi-Language Support (10 Languages): added 8 new UI languages — Simplified Chinese (简体中文), Traditional Chinese (繁體中文), Spanish (Español), French (Français), German (Deutsch), Russian (Русский), Japanese (日本語), and Portuguese (Português) — alongside English and Vietnamese, backed by external TSV translation tables in `assets/i18n/` with instant switching in Display Settings.
+- i18n & Code Quality Improvements: replaced remaining hardcoded EN/VI strings in `BrowserPage.qml`, `ReaderPage.qml`, `ReadingSettingsPage.qml`, `BookManager.cpp`, and `WiFiDropServer.cpp` with localized `qsTr()` keys, and added `scripts/verify_repo.py` to validate i18n coverage, QML syntax, XML, and security rules on every build.
+
 Version 2.3.4 (Build 343) - 2026-12-03:
 - Persistent 60-fps GPU PDF Zoom & Smooth Passport Touch-Keyboard Scroll: GPU transform pinch-to-zoom and 2D pan stay active cleanly on release with zero flash/hitch, removed accidental tap-zone/selection-edge PDF page flips, calibrated PDF aspect ratio on first render to stop layout jumps, coalesced BlackBerry Passport capacitive keyboard scrolling, and prioritized hi-res focus-page rendering with a 48-page compressed cache.
 - Faster EPUB Loading & Navigation: off-UI-thread TOC resolution with persistent disk cache, zero-copy chapter content passing, disk-cached raster image downscaling, pre-warmed `ReaderPage`/`WebView`, and `QLatin1Char` fix for Qt 4.8 UTF-8 decoding.

@@ -1,3 +1,7 @@
+Phiên bản 2.3.5 (Build 344) - 2026-12-13:
+- Hỗ trợ đa ngôn ngữ (10 ngôn ngữ): bổ sung 8 ngôn ngữ giao diện mới gồm Tiếng Trung giản thể (简体中文), Tiếng Trung phồn thể (繁體中文), Tiếng Tây Ban Nha (Español), Tiếng Pháp (Français), Tiếng Đức (Deutsch), Tiếng Nga (Русский), Tiếng Nhật (日本語) và Tiếng Bồ Đào Nha (Português) bên cạnh Tiếng Anh & Tiếng Việt, nạp từ bảng dịch TSV trong `assets/i18n/` và chuyển đổi tức thì trong Cài đặt hiển thị.
+- Hoàn thiện i18n & kiểm tra tự động: thay thế các chuỗi EN/VI viết cứng còn lại trong `BrowserPage.qml`, `ReaderPage.qml`, `ReadingSettingsPage.qml`, `BookManager.cpp` và `WiFiDropServer.cpp` bằng `qsTr()`, đồng thời bổ sung `scripts/verify_repo.py` kiểm tra phủ dịch, cú pháp QML, XML và bảo mật trước mỗi bản build.
+
 Phiên bản 2.3.4 (Build 343) - 2026-12-03:
 - Nâng cấp Zoom & Cuộn PDF siêu mượt (60 fps): zoom GPU giữ nguyên trạng thái khi nhả tay (không nháy/khựng), vuốt 2D mượt khi đang zoom, bỏ chạm vùng/rìa lật trang ngoài ý muốn, cân tỷ lệ trang ngay khi render xong trang đầu để chống nhảy layout, tối ưu cuộn bàn phím cảm ứng BlackBerry Passport và ưu tiên render Hi-Res cho trang đang xem cùng cache nén 48 trang.
 - Tăng tốc mở EPUB đáng kể: giải mã TOC trên luồng nền kèm cache ổ đĩa bền vững, zero-copy HTML chương, cache nén ảnh bitmap theo kích thước màn hình, dựng sẵn `ReaderPage`/`WebView` và vá lỗi codec UTF-8 Qt 4.8 (`QLatin1Char`).
