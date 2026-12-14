@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Libris — Native E-Book Reader for BlackBerry 10</title>
+  <meta name="description" content="Download Libris, a free open-source native e-book reader for BlackBerry 10 (Passport, Classic, Q10, Q5, Z10, Z30) supporting EPUB, PDF with GPU zoom and OCR, MOBI/AZW3, DjVu, CBZ, FB2, offline eSpeak-NG TTS, and Wi-Fi Book Drop.">
+  <meta name="keywords" content="Libris, BlackBerry 10 e-book reader, BB10 EPUB reader, BB10 PDF reader, BlackBerry Passport reader, BlackBerry Classic reader, BlackBerry Q10 reader, BB10 BAR app, Cascades, QNX, DjVu, MOBI, CBZ, OCR, TTS">
+  <meta name="theme-color" content="#D4A359">
+  <meta name="google-site-verification" content="qltpYAFf_0GK1q4m9z1wn_fhFuIdp5kpAfeCVc4IeR0">
+  <link rel="canonical" href="https://mn1356.github.io/libris-reader-bb10/">
+  <link rel="icon" type="image/png" href="assets/icon-144.png">
+  <link rel="apple-touch-icon" href="assets/icon-144.png">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Libris">
+  <meta property="og:title" content="Libris — Native E-Book Reader for BlackBerry 10">
+  <meta property="og:description" content="Free open-source native e-book reader for BlackBerry 10 (Passport, Classic, Q10, Q5, Z10, Z30) with EPUB, GPU PDF zoom &amp; OCR, MOBI/AZW3, DjVu, CBZ, offline TTS, and Wi-Fi Book Drop.">
+  <meta property="og:url" content="https://mn1356.github.io/libris-reader-bb10/">
+  <meta property="og:image" content="https://mn1356.github.io/libris-reader-bb10/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Libris — Native E-Book Reader for BlackBerry 10">
+  <meta name="twitter:description" content="Free open-source native e-book reader for BlackBerry 10 with EPUB, GPU PDF zoom &amp; OCR, MOBI/AZW3, DjVu, CBZ, offline TTS, and Wi-Fi Book Drop.">
+  <meta name="twitter:image" content="https://mn1356.github.io/libris-reader-bb10/assets/og-image.png">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Libris",
+    "operatingSystem": "BlackBerry 10 (OS 10.3.1+, QNX 6.6 ARMv7)",
+    "applicationCategory": "UtilitiesApplication",
+    "softwareVersion": "2.3.5",
+    "url": "https://mn1356.github.io/libris-reader-bb10/",
+    "downloadUrl": "https://github.com/MN1356/libris-reader-bb10/releases/latest/download/Libris-v2.3.5-b344.bar",
+    "image": "https://mn1356.github.io/libris-reader-bb10/assets/og-image.png",
+    "license": "https://www.gnu.org/licenses/old-licenses/gpl-2.0.html",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "author": {
+      "@type": "Person",
+      "name": "NhatLee (MN1356)",
+      "url": "https://github.com/MN1356"
+    }
+  }
+  </script>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How do I install Libris (.bar) on BlackBerry 10?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Download the latest Libris .bar package from GitHub Releases (or install directly via BAR Installer), enable Development Mode on your BlackBerry 10 device, and sideload it using Sachesi, Darcy's BlackBerry Tools (DBBT), or blackberry-deploy."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which e-book and document formats does Libris support?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Libris supports EPUB, PDF (MuPDF + NSR core with GPU pinch-to-zoom and embedded OCR reflow/selection), MOBI, AZW, AZW3, KF8, PRC, DjVu, CBZ comics (with Manga RTL mode), FB2, TXT, Markdown (.md), and HTML, including legacy Vietnamese encodings (UTF-8, UTF-16, TCVN3, Windows-1258, VNI)."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which BlackBerry 10 devices are supported?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Libris supports all BlackBerry 10 devices running OS 10.3.1 or later, including Q10, Q5, Classic (Q20), Passport, Z10, Z30, Z3, Leap, and Porsche Design P'9982 and P'9983."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Is Libris free and open source?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Libris is completely free and open source under the GNU General Public License v2.0 or later (GPL-2.0-or-later), built natively in C++ / Qt 4.8 / Cascades for QNX ARMv7."
+        }
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #0f0d0a;
+      --surface-2: #17140f;
+      --border: #2c251b;
+      --text: #f7f4ee;
+      --muted: #b8ad9b;
+      --primary: #d4a359;
+      --primary-hover: #e3b772;
+      --primary-glow: rgba(212, 163, 89, 0.22);
+      --radius: 14px;
+      --max: 1080px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: radial-gradient(circle at 50% -10%, #2a1f0e 0%, var(--bg) 48%);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--primary-hover); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .container {
+      width: 100%;
+      max-width: var(--max);
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    header.topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(0, 0, 0, 0.82);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      min-height: 62px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 1.08rem;
+      letter-spacing: -0.01em;
+    }
+    .brand:hover { text-decoration: none; }
+    .brand img {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+    }
+
+    nav.nav {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    nav.nav a {
+      color: var(--muted);
+      font-size: 0.94rem;
+      font-weight: 500;
+    }
+    nav.nav a:hover { color: var(--text); text-decoration: none; }
+
+    .hero {
+      padding: 68px 0 48px;
+      text-align: center;
+    }
+
+    .hero-icon {
+      width: 96px;
+      height: 96px;
+      border-radius: 22px;
+      box-shadow: 0 12px 40px var(--primary-glow);
+      margin-bottom: 18px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(212, 163, 89, 0.14);
+      border: 1px solid rgba(212, 163, 89, 0.45);
+      color: #f0cf99;
+      font-size: 0.86rem;
+      font-weight: 600;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      margin: 0 0 14px;
+      font-size: clamp(2.2rem, 5vw, 3.35rem);
+      line-height: 1.12;
+      letter-spacing: -0.03em;
+    }
+
+    .hero-sub {
+      max-width: 720px;
+      margin: 0 auto 28px;
+      color: var(--muted);
+      font-size: clamp(1.03rem, 2.2vw, 1.2rem);
+    }
+
+    .cta-row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 13px 22px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.98rem;
+      border: 1px solid transparent;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+    .btn:hover { text-decoration: none; transform: translateY(-1px); }
+    .btn-primary {
+      background: var(--primary);
+      color: #120e07;
+      box-shadow: 0 8px 24px rgba(212, 163, 89, 0.32);
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .btn-secondary:hover { border-color: #544632; }
+
+    .hero-links {
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    section {
+      padding: 46px 0;
+    }
+
+    h2 {
+      margin: 0 0 10px;
+      font-size: clamp(1.5rem, 3vw, 2rem);
+      letter-spacing: -0.02em;
+    }
+
+    .section-lead {
+      margin: 0 0 26px;
+      color: var(--muted);
+      max-width: 700px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+    }
+
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 1.08rem;
+      color: var(--text);
+    }
+
+    .card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .device-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .device-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-size: 0.93rem;
+      color: var(--text);
+    }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      counter-reset: step;
+    }
+
+    .step {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      counter-increment: step;
+    }
+
+    .step::before {
+      content: "Step " counter(step);
+      display: inline-block;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--primary-hover);
+      margin-bottom: 8px;
+    }
+
+    .step h3 { margin: 0 0 8px; font-size: 1.05rem; }
+    .step p { margin: 0; color: var(--muted); font-size: 0.94rem; }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88em;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 1px 6px;
+      color: #f3d7a8;
+    }
+
+    .faq-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    details {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+    }
+
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--text);
+      list-style: none;
+    }
+    summary::-webkit-details-marker { display: none; }
+    details p {
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      margin-top: 32px;
+      padding: 32px 0 44px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 640px) {
+      .hero { padding: 48px 0 32px; }
+      nav.nav { gap: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#top">
+        <img src="assets/icon-144.png" alt="Libris icon" width="32" height="32">
+        <span>Libris</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#devices">Devices</a>
+        <a href="#install">Install</a>
+        <a href="#faq">FAQ</a>
+        <a href="https://github.com/MN1356/libris-reader-bb10">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top" class="container">
+    <section class="hero">
+      <img class="hero-icon" src="assets/icon-144.png" alt="Libris for BlackBerry 10 icon" width="96" height="96">
+      <div>
+        <span class="badge" id="release-badge">Latest Release: v2.3.5 • QNX ARMv7 Native</span>
+      </div>
+      <h1>Libris</h1>
+      <p class="hero-sub">
+        Native BlackBerry 10 e-book reader built with C++ / Qt 4.8 / Cascades, MuPDF + NSR PDF/DjVu core, offline eSpeak-NG TTS, and Wi-Fi Book Drop running natively on QNX ARMv7.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" id="download-btn" href="https://github.com/MN1356/libris-reader-bb10/releases/latest/download/Libris-v2.3.5-b344.bar">Download Latest .bar</a>
+        <a class="btn btn-secondary" href="https://github.com/MN1356/libris-reader-bb10">View on GitHub</a>
+      </div>
+      <div class="hero-links">
+        <a href="https://github.com/MN1356/libris-reader-bb10/releases">All Releases &amp; Changelogs</a>
+        &nbsp;•&nbsp;
+        <span>Free &amp; Open Source (GPL-2.0-or-later)</span>
+      </div>
+    </section>
+
+    <section id="features">
+      <h2>Key Features</h2>
+      <p class="section-lead">Crafted specifically for BlackBerry 10 screens, physical keyboards, and long reading sessions — without Android runtime overhead.</p>
+      <div class="grid">
+        <article class="card">
+          <h3>Multi-Format Reading Engine</h3>
+          <p>Read EPUB, MOBI, AZW/AZW3/KF8/PRC, FB2, TXT, Markdown, HTML, PDF, DjVu, and CBZ comics (with Manga RTL mode) plus legacy Vietnamese encodings.</p>
+        </article>
+        <article class="card">
+          <h3>GPU PDF Zoom &amp; Embedded OCR</h3>
+          <p>Smooth 60-fps GPU pinch-to-zoom and 2D pan, continuous MuPDF + NSR page streaming, auto-crop margins, OCR text reflow, and direct on-page text selection.</p>
+        </article>
+        <article class="card">
+          <h3>Hybrid Offline &amp; Online TTS</h3>
+          <p>Built-in offline eSpeak-NG speech synthesis with regional accents alongside Google &amp; Gemini TTS, sleep timer, and live sentence-by-sentence tracking.</p>
+        </article>
+        <article class="card">
+          <h3>Wi-Fi Book Drop &amp; OPDS</h3>
+          <p>PIN-protected LAN portal for wireless book uploads, notes export, and Web Clipper, plus OPDS catalog browsing, offline SQLite dictionary, and online translation.</p>
+        </article>
+        <article class="card">
+          <h3>Native Cascades UI &amp; 10 Languages</h3>
+          <p>AMOLED Pure Black, Dark, Sepia, and Light themes, Bionic Reading, Reading Stats &amp; Streak Calendar, custom shelves, and instant switching across 10 UI languages.</p>
+        </article>
+        <article class="card">
+          <h3>BB10 Hardware &amp; Keyboard First</h3>
+          <p>Full physical keyboard shortcuts, Passport capacitive touch-keyboard scrolling, two-column wide-screen mode, live Active Frame cover, and in-app GitHub updater.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="devices">
+      <h2>Supported BlackBerry 10 Devices</h2>
+      <p class="section-lead">Requires BlackBerry 10 OS 10.3.1 or later (<code>armle-v7</code>).</p>
+      <ul class="device-list">
+        <li class="device-pill">BlackBerry Q10</li>
+        <li class="device-pill">BlackBerry Q5</li>
+        <li class="device-pill">BlackBerry Classic (Q20)</li>
+        <li class="device-pill">BlackBerry Passport</li>
+        <li class="device-pill">BlackBerry Z10</li>
+        <li class="device-pill">BlackBerry Z30</li>
+        <li class="device-pill">BlackBerry Z3</li>
+        <li class="device-pill">BlackBerry Leap</li>
+        <li class="device-pill">Porsche Design P'9982 &amp; P'9983</li>
+      </ul>
+    </section>
+
+    <section id="install">
+      <h2>How to Install</h2>
+      <p class="section-lead">Get Libris running on your BlackBerry 10 device in three quick steps.</p>
+      <div class="steps">
+        <div class="step">
+          <h3>Download Libris .bar</h3>
+          <p>Download the latest <code>Libris-*.bar</code> package from <a href="https://github.com/MN1356/libris-reader-bb10/releases/latest">GitHub Releases</a>, or install directly from <strong>BAR Installer</strong> on your phone.</p>
+        </div>
+        <div class="step">
+          <h3>Sideload to Your Device</h3>
+          <p>Enable Development Mode on BlackBerry 10 and sideload the <code>.bar</code> using <strong>Sachesi</strong>, <strong>Darcy's BlackBerry Tools (DBBT)</strong>, or <code>blackberry-deploy</code>.</p>
+        </div>
+        <div class="step">
+          <h3>Scan Books or Drop via Wi-Fi</h3>
+          <p>Open Libris to scan internal storage and microSD cards automatically, or transfer books wirelessly from any browser using <strong>Wi-Fi Book Drop</strong>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq">
+      <h2>Frequently Asked Questions</h2>
+      <div class="faq-list">
+        <details open>
+          <summary>How do I install Libris (.bar) on BlackBerry 10?</summary>
+          <p>Download the latest <code>Libris-*.bar</code> from GitHub Releases (or install via BAR Installer), enable Development Mode on your BlackBerry 10 device, and sideload with Sachesi, Darcy's BlackBerry Tools (DBBT), or <code>blackberry-deploy</code>.</p>
+        </details>
+        <details>
+          <summary>Which e-book and document formats does Libris support?</summary>
+          <p>Libris supports EPUB, PDF (MuPDF + NSR core with GPU zoom and embedded OCR reflow/selection), MOBI, AZW, AZW3, KF8, PRC, DjVu, CBZ comics, FB2, TXT, Markdown, and HTML, including legacy Vietnamese encodings (TCVN3, Windows-1258, VNI).</p>
+        </details>
+        <details>
+          <summary>Which BlackBerry 10 devices are supported?</summary>
+          <p>All BlackBerry 10 smartphones running OS 10.3.1 or newer are supported: Q10, Q5, Classic (Q20), Passport, Z10, Z30, Z3, Leap, and Porsche Design P'9982 / P'9983.</p>
+        </details>
+        <details>
+          <summary>Is Libris free and open source?</summary>
+          <p>Yes. Libris is free and open source under the GNU General Public License v2.0 or later (GPL-2.0-or-later), built natively in C++ / Qt 4.8 / Cascades for QNX ARMv7.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="container">
+    <div class="footer-links">
+      <a href="https://github.com/MN1356/libris-reader-bb10">GitHub Repository</a>
+      <a href="https://github.com/MN1356/libris-reader-bb10/releases/latest">Latest Release</a>
+      <a href="https://github.com/MN1356/libris-reader-bb10/issues">Report an Issue</a>
+      <a href="https://github.com/MN1356/libris-reader-bb10/blob/master/LICENSE">GPL-2.0 License</a>
+    </div>
+    <p style="margin:0;">Independent open-source community project for BlackBerry 10 by NhatLee (MN1356).</p>
+  </footer>
+
+  <script>
+    fetch('https://api.github.com/repos/MN1356/libris-reader-bb10/releases/latest')
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (!data) return;
+        if (data.tag_name) {
+          var badge = document.getElementById('release-badge');
+          if (badge) badge.textContent = 'Latest Release: ' + data.tag_name + ' • QNX ARMv7 Native';
+        }
+        if (Array.isArray(data.assets)) {
+          for (var i = 0; i < data.assets.length; i++) {
+            var asset = data.assets[i];
+            if (asset && typeof asset.name === 'string' && asset.name.slice(-4).toLowerCase() === '.bar' && asset.browser_download_url) {
+              var btn = document.getElementById('download-btn');
+              if (btn) btn.href = asset.browser_download_url;
+              break;
+            }
+          }
+        }
+      })
+      .catch(function () {});
+  </script>
+</body>
+</html>

@@ -1,9 +1,11 @@
 # Libris — Native E-Book Reader for BlackBerry 10
 
+**[Official Site & Download](https://mn1356.github.io/libris-reader-bb10/)** · **[Latest Release (.bar)](https://github.com/MN1356/libris-reader-bb10/releases/latest)**
+
 Libris is a native C++ / Qt 4.8 / Cascades e-book reader built for **BlackBerry 10** devices (Passport, Classic, Q10, Q5, Z10, Z30). It combines hardware-accelerated rendering, an integrated PDF/DjVu core, offline & online Text-to-Speech, wireless book transfer, and full physical keyboard navigation.
 
 * **Repository:** https://github.com/MN1356/libris-reader-bb10
-* **Current Version:** `2.3.4` (`Build 343`)
+* **Current Version:** `2.3.5` (`Build 344`)
 * **License:** GNU General Public License v2.0 or later ([LICENSE](LICENSE))
 
 ---
