@@ -12,6 +12,10 @@
   <link rel="icon" type="image/png" href="assets/icon-144.png">
   <link rel="apple-touch-icon" href="assets/icon-144.png">
 
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
+
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Libris">
   <meta property="og:title" content="Libris — Native E-Book Reader for BlackBerry 10">
@@ -94,46 +98,47 @@
 
   <style>
     :root {
-      --bg: #000000;
-      --surface: #0f0d0a;
-      --surface-2: #17140f;
-      --border: #2c251b;
-      --text: #f7f4ee;
-      --muted: #b8ad9b;
-      --primary: #d4a359;
-      --primary-hover: #e3b772;
-      --primary-glow: rgba(212, 163, 89, 0.22);
-      --radius: 14px;
-      --max: 1080px;
+      --bg: #0B0A09;
+      --surface: #141210;
+      --border: #24201B;
+      --text: #F2EDE4;
+      --muted: #9C9488;
+      --accent: #D4A359;
+      --accent-hover: #E2B874;
+      --serif: "Newsreader", Georgia, "Times New Roman", serif;
+      --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --max: 1060px;
     }
 
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      background: radial-gradient(circle at 50% -10%, #2a1f0e 0%, var(--bg) 48%);
+      font-family: var(--sans);
+      background: var(--bg);
       color: var(--text);
       line-height: 1.6;
       -webkit-font-smoothing: antialiased;
     }
 
-    a { color: var(--primary-hover); text-decoration: none; }
-    a:hover { text-decoration: underline; }
+    a { color: var(--text); text-decoration: none; }
+    a:hover { color: var(--accent-hover); }
 
     .container {
       width: 100%;
       max-width: var(--max);
       margin: 0 auto;
-      padding: 0 20px;
+      padding: 0 24px;
     }
 
+    /* Header */
     header.topbar {
       position: sticky;
       top: 0;
       z-index: 20;
-      background: rgba(0, 0, 0, 0.82);
-      backdrop-filter: blur(12px);
+      background: rgba(11, 10, 9, 0.9);
+      backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--border);
     }
 
@@ -142,277 +147,546 @@
       align-items: center;
       justify-content: space-between;
       gap: 16px;
-      min-height: 62px;
+      min-height: 60px;
     }
 
     .brand {
       display: inline-flex;
       align-items: center;
       gap: 10px;
-      color: var(--text);
-      font-weight: 700;
-      font-size: 1.08rem;
+      font-family: var(--serif);
+      font-size: 1.25rem;
+      font-weight: 500;
       letter-spacing: -0.01em;
+      color: var(--text);
     }
-    .brand:hover { text-decoration: none; }
     .brand img {
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
     }
 
     nav.nav {
       display: flex;
       align-items: center;
-      gap: 20px;
+      gap: 22px;
       flex-wrap: wrap;
     }
     nav.nav a {
       color: var(--muted);
-      font-size: 0.94rem;
+      font-size: 0.9rem;
       font-weight: 500;
+      transition: color 0.15s ease;
     }
-    nav.nav a:hover { color: var(--text); text-decoration: none; }
+    nav.nav a:hover { color: var(--text); }
 
+    /* Hero */
     .hero {
-      padding: 68px 0 48px;
-      text-align: center;
-    }
-
-    .hero-icon {
-      width: 96px;
-      height: 96px;
-      border-radius: 22px;
-      box-shadow: 0 12px 40px var(--primary-glow);
-      margin-bottom: 18px;
-    }
-
-    .badge {
-      display: inline-flex;
+      padding: 64px 0 56px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.9fr);
+      gap: 48px;
       align-items: center;
-      gap: 8px;
-      padding: 6px 14px;
-      border-radius: 999px;
-      background: rgba(212, 163, 89, 0.14);
-      border: 1px solid rgba(212, 163, 89, 0.45);
-      color: #f0cf99;
-      font-size: 0.86rem;
-      font-weight: 600;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .eyebrow-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
       margin-bottom: 18px;
+    }
+
+    .eyebrow {
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .version-tag {
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      color: var(--accent);
+      border: 1px solid rgba(212, 163, 89, 0.35);
+      background: rgba(212, 163, 89, 0.08);
+      padding: 2px 9px;
+      border-radius: 4px;
     }
 
     h1 {
-      margin: 0 0 14px;
-      font-size: clamp(2.2rem, 5vw, 3.35rem);
-      line-height: 1.12;
-      letter-spacing: -0.03em;
-    }
-
-    .hero-sub {
-      max-width: 680px;
-      margin: 0 auto 20px;
-      color: var(--muted);
-      font-size: clamp(1.03rem, 2.2vw, 1.18rem);
-    }
-
-    .hero-pills {
-      display: flex;
-      justify-content: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin: 0 auto 26px;
-    }
-
-    .hero-pill {
-      padding: 5px 12px;
-      border-radius: 999px;
-      background: var(--surface-2);
-      border: 1px solid rgba(212, 163, 89, 0.28);
-      color: #e9d7ba;
-      font-size: 0.82rem;
+      margin: 0 0 10px;
+      font-family: var(--serif);
       font-weight: 500;
+      font-size: clamp(2.8rem, 5.2vw, 3.9rem);
+      line-height: 1.02;
+      letter-spacing: -0.025em;
+    }
+
+    .hero-tagline {
+      margin: 0 0 18px;
+      font-family: var(--serif);
+      font-style: italic;
+      font-size: clamp(1.25rem, 2.2vw, 1.55rem);
+      line-height: 1.3;
+      color: var(--accent);
+    }
+
+    .hero-lead {
+      margin: 0 0 28px;
+      max-width: 500px;
+      color: var(--muted);
+      font-size: 1rem;
     }
 
     .cta-row {
       display: flex;
-      justify-content: center;
       align-items: center;
-      gap: 12px;
       flex-wrap: wrap;
-      margin-bottom: 16px;
+      gap: 18px;
+      margin-bottom: 20px;
     }
 
-    .btn {
+    .btn-primary {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      padding: 13px 22px;
-      border-radius: 10px;
+      padding: 12px 22px;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #141008;
       font-weight: 600;
-      font-size: 0.98rem;
-      border: 1px solid transparent;
-      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+      font-size: 0.94rem;
+      transition: background 0.15s ease;
     }
-    .btn:hover { text-decoration: none; transform: translateY(-1px); }
-    .btn-primary {
-      background: var(--primary);
-      color: #120e07;
-      box-shadow: 0 8px 24px rgba(212, 163, 89, 0.32);
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      color: #141008;
     }
-    .btn-primary:hover { background: var(--primary-hover); }
-    .btn-secondary {
-      background: var(--surface-2);
-      color: var(--text);
-      border-color: var(--border);
-    }
-    .btn-secondary:hover { border-color: #544632; }
 
-    .hero-links {
+    .quiet-link {
       font-size: 0.92rem;
+      color: var(--text);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 2px;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+    .quiet-link:hover {
+      color: var(--accent-hover);
+      border-color: var(--accent);
+    }
+
+    .hero-colophon {
+      font-size: 0.84rem;
       color: var(--muted);
     }
 
-    section {
-      padding: 46px 0;
+    /* Interactive Reader Preview */
+    .preview-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .reader-frame {
+      border: 1px solid #2A251F;
+      border-radius: 10px;
+      overflow: hidden;
+      transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+      --r-bg: #000000;
+      --r-chrome: #0B0A09;
+      --r-border: #221E19;
+      --r-text: #EBE5DA;
+      --r-muted: #8E867B;
+      --r-mark-bg: rgba(212, 163, 89, 0.2);
+      --r-mark-border: rgba(212, 163, 89, 0.55);
+      background: var(--r-bg);
+      color: var(--r-text);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    .reader-frame[data-theme="sepia"] {
+      --r-bg: #F4ECD8;
+      --r-chrome: #EADEC2;
+      --r-border: #D9C9A8;
+      --r-text: #2F261A;
+      --r-muted: #766751;
+      --r-mark-bg: rgba(184, 128, 36, 0.18);
+      --r-mark-border: rgba(164, 108, 22, 0.55);
+      border-color: #CBB894;
+    }
+
+    .reader-frame[data-theme="light"] {
+      --r-bg: #FAF9F6;
+      --r-chrome: #F1EFEA;
+      --r-border: #E0DDD5;
+      --r-text: #1B1917;
+      --r-muted: #6E6A63;
+      --r-mark-bg: rgba(212, 163, 89, 0.24);
+      --r-mark-border: rgba(180, 128, 48, 0.6);
+      border-color: #D5D0C5;
+    }
+
+    .reader-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: var(--r-chrome);
+      border-bottom: 1px solid var(--r-border);
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.04em;
+      color: var(--r-muted);
+    }
+
+    .reader-body {
+      padding: 26px 24px 22px;
+      font-family: var(--serif);
+      font-size: 1.04rem;
+      line-height: 1.72;
+    }
+
+    .reader-chapter {
+      margin: 0 0 12px;
+      font-family: var(--sans);
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    .reader-body p {
+      margin: 0 0 14px;
+    }
+    .reader-body p:last-child { margin-bottom: 0; }
+
+    .reader-highlight {
+      background: var(--r-mark-bg);
+      border-bottom: 1.5px solid var(--r-mark-border);
+      padding: 1px 2px;
+      border-radius: 2px;
+    }
+
+    .reader-footer {
+      padding: 10px 16px 12px;
+      background: var(--r-chrome);
+      border-top: 1px solid var(--r-border);
+    }
+
+    .progress-track {
+      height: 2px;
+      background: var(--r-border);
+      border-radius: 2px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+
+    .progress-fill {
+      width: 42%;
+      height: 100%;
+      background: var(--accent);
+    }
+
+    .reader-keys {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--r-muted);
+    }
+
+    .theme-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .theme-label {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .theme-switcher {
+      display: inline-flex;
+      gap: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px;
+    }
+
+    .theme-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--sans);
+      font-size: 0.78rem;
+      font-weight: 500;
+      padding: 5px 11px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .theme-btn:hover { color: var(--text); }
+    .theme-btn[aria-pressed="true"] {
+      background: var(--accent);
+      color: #141008;
+      font-weight: 600;
+    }
+
+    /* Sections */
+    .band {
+      padding: 56px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px 24px;
+      margin-bottom: 28px;
     }
 
     h2 {
-      margin: 0 0 10px;
-      font-size: clamp(1.5rem, 3vw, 2rem);
+      margin: 0;
+      font-family: var(--serif);
+      font-weight: 500;
+      font-size: clamp(1.7rem, 3vw, 2.2rem);
       letter-spacing: -0.02em;
     }
 
     .section-lead {
-      margin: 0 0 26px;
+      margin: 0;
       color: var(--muted);
-      max-width: 700px;
+      font-size: 0.96rem;
+      max-width: 520px;
     }
 
-    .grid {
+    /* Editorial TOC Feature Index */
+    .toc-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
-      gap: 16px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0 40px;
+      border-bottom: 1px solid var(--border);
     }
 
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 22px;
+    .toc-item {
+      display: grid;
+      grid-template-columns: 36px 1fr;
+      gap: 12px;
+      padding: 20px 0;
+      border-top: 1px solid var(--border);
+      align-items: start;
     }
 
-    .card h3 {
-      margin: 0 0 8px;
-      font-size: 1.08rem;
+    .toc-num {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      color: var(--accent);
+      padding-top: 3px;
+    }
+
+    .toc-item h3 {
+      margin: 0 0 4px;
+      font-size: 1.02rem;
+      font-weight: 600;
       color: var(--text);
     }
 
-    .card p {
+    .toc-item p {
       margin: 0;
       color: var(--muted);
-      font-size: 0.95rem;
-    }
-
-    .device-list {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      list-style: none;
-      padding: 0;
-      margin: 0;
-    }
-
-    .device-pill {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 8px 16px;
       font-size: 0.93rem;
-      color: var(--text);
     }
 
-    .steps {
+    /* Split Install & Devices Band */
+    .split-band {
+      padding: 56px 0;
+      border-bottom: 1px solid var(--border);
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 16px;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 48px;
+    }
+
+    .install-list {
+      list-style: none;
+      margin: 24px 0 0;
+      padding: 0;
       counter-reset: step;
+      border-bottom: 1px solid var(--border);
     }
 
-    .step {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 22px;
+    .install-list li {
       counter-increment: step;
+      display: grid;
+      grid-template-columns: 32px 1fr;
+      gap: 12px;
+      padding: 18px 0;
+      border-top: 1px solid var(--border);
     }
 
-    .step::before {
-      content: "Step " counter(step);
-      display: inline-block;
-      font-size: 0.8rem;
-      font-weight: 700;
+    .install-list li::before {
+      content: "0" counter(step);
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      color: var(--accent);
+      padding-top: 2px;
+    }
+
+    .install-list h3 {
+      margin: 0 0 4px;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    .install-list p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .install-list a {
+      color: var(--accent);
+      border-bottom: 1px solid rgba(212, 163, 89, 0.35);
+    }
+
+    .device-table {
+      margin-top: 24px;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .device-row {
+      display: grid;
+      grid-template-columns: 132px 1fr;
+      gap: 16px;
+      padding: 16px 0;
+      border-top: 1px solid var(--border);
+      align-items: baseline;
+    }
+    .device-row:first-child { border-top: 0; }
+
+    .device-group {
+      font-family: var(--mono);
+      font-size: 0.78rem;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      color: var(--primary-hover);
-      margin-bottom: 8px;
+      color: var(--accent);
     }
 
-    .step h3 { margin: 0 0 8px; font-size: 1.05rem; }
-    .step p { margin: 0; color: var(--muted); font-size: 0.94rem; }
+    .device-models {
+      font-size: 0.94rem;
+      color: var(--text);
+    }
+
+    .device-note {
+      margin: 14px 0 0;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
 
     code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.88em;
-      background: var(--surface-2);
+      font-family: var(--mono);
+      font-size: 0.86em;
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 1px 6px;
-      color: #f3d7a8;
+      border-radius: 4px;
+      padding: 1px 5px;
+      color: #E8CF9F;
     }
 
+    /* Hairline FAQ */
     .faq-list {
-      display: grid;
-      gap: 12px;
+      border-top: 1px solid var(--border);
     }
 
     details {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      padding: 16px 0;
     }
 
     summary {
       cursor: pointer;
-      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      font-weight: 500;
+      font-size: 0.98rem;
       color: var(--text);
       list-style: none;
     }
     summary::-webkit-details-marker { display: none; }
+    summary::after {
+      content: "+";
+      font-family: var(--mono);
+      font-size: 1.05rem;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+    details[open] summary::after {
+      content: "−";
+    }
+
     details p {
       margin: 10px 0 0;
       color: var(--muted);
-      font-size: 0.95rem;
+      font-size: 0.93rem;
+      max-width: 720px;
     }
 
+    /* Footer */
     footer {
-      border-top: 1px solid var(--border);
-      margin-top: 32px;
-      padding: 32px 0 44px;
+      padding: 36px 0 48px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px 28px;
       color: var(--muted);
-      font-size: 0.9rem;
+      font-size: 0.88rem;
     }
 
     .footer-links {
       display: flex;
       flex-wrap: wrap;
       gap: 18px;
-      margin-bottom: 12px;
+    }
+    .footer-links a { color: var(--muted); }
+    .footer-links a:hover { color: var(--text); }
+
+    @media (max-width: 860px) {
+      .hero {
+        grid-template-columns: 1fr;
+        gap: 36px;
+        padding: 44px 0 44px;
+      }
+      .toc-grid,
+      .split-band {
+        grid-template-columns: 1fr;
+        gap: 36px;
+      }
+      .toc-grid { gap: 0; }
     }
 
-    @media (max-width: 640px) {
-      .hero { padding: 48px 0 32px; }
+    @media (max-width: 560px) {
       nav.nav { gap: 14px; }
+      .device-row {
+        grid-template-columns: 1fr;
+        gap: 4px;
+      }
+      .reader-body { padding: 20px 18px; }
     }
   </style>
 </head>
@@ -420,13 +694,13 @@
   <header class="topbar">
     <div class="container topbar-inner">
       <a class="brand" href="#top">
-        <img src="assets/icon-144.png" alt="Libris icon" width="32" height="32">
+        <img src="assets/icon-144.png" alt="Libris icon" width="28" height="28">
         <span>Libris</span>
       </a>
       <nav class="nav" aria-label="Primary">
         <a href="#features">Features</a>
-        <a href="#devices">Devices</a>
         <a href="#install">Install</a>
+        <a href="#devices">Devices</a>
         <a href="#faq">FAQ</a>
         <a href="https://github.com/MN1356/libris-reader-bb10">GitHub</a>
       </nav>
@@ -435,99 +709,161 @@
 
   <main id="top" class="container">
     <section class="hero">
-      <img class="hero-icon" src="assets/icon-144.png" alt="Libris for BlackBerry 10 icon" width="96" height="96">
       <div>
-        <span class="badge" id="release-badge">v2.3.5 • Native BlackBerry 10</span>
-      </div>
-      <h1>Libris</h1>
-      <p class="hero-sub">
-        Fast, lightweight e-book reader built natively for BlackBerry 10 — read EPUB, PDF, MOBI, DjVu &amp; comics smoothly with physical keyboard controls.
-      </p>
-      <div class="hero-pills">
-        <span class="hero-pill">EPUB • PDF • MOBI • CBZ</span>
-        <span class="hero-pill">60-fps PDF Zoom &amp; OCR</span>
-        <span class="hero-pill">Offline Voice Read</span>
-        <span class="hero-pill">Wi-Fi Book Drop</span>
-      </div>
-      <div class="cta-row">
-        <a class="btn btn-primary" id="download-btn" href="https://github.com/MN1356/libris-reader-bb10/releases/latest/download/Libris-v2.3.5-b344.bar">Download Latest .bar</a>
-        <a class="btn btn-secondary" href="https://github.com/MN1356/libris-reader-bb10">View on GitHub</a>
-      </div>
-      <div class="hero-links">
-        <a href="https://github.com/MN1356/libris-reader-bb10/releases">All Releases &amp; Changelogs</a>
-        &nbsp;•&nbsp;
-        <span>Free &amp; Open Source (GPL-2.0)</span>
-      </div>
-    </section>
-
-    <section id="features">
-      <h2>Key Features</h2>
-      <p class="section-lead">Built for BlackBerry 10 screens and physical keyboards — fast, lightweight, no Android runtime needed.</p>
-      <div class="grid">
-        <article class="card">
-          <h3>All Major Formats</h3>
-          <p>Read EPUB, PDF, MOBI, AZW3, DjVu, CBZ comics (Manga RTL), FB2, TXT, Markdown &amp; HTML.</p>
-        </article>
-        <article class="card">
-          <h3>Smooth PDF &amp; Smart OCR</h3>
-          <p>Fluid 60-fps pinch-to-zoom, auto-crop margins, reflow text mode, and direct on-page text selection.</p>
-        </article>
-        <article class="card">
-          <h3>Listen Anywhere (TTS)</h3>
-          <p>Read books aloud offline or online with natural voices, sleep timer, and live sentence highlight.</p>
-        </article>
-        <article class="card">
-          <h3>Wi-Fi Drop &amp; Dictionary</h3>
-          <p>Send books from any browser over Wi-Fi with PIN lock, browse OPDS libraries, and look up or translate words.</p>
-        </article>
-        <article class="card">
-          <h3>Themes &amp; 10 Languages</h3>
-          <p>AMOLED Black, Dark, Sepia &amp; Light themes, Bionic Reading, reading streaks, custom shelves, and 10 languages.</p>
-        </article>
-        <article class="card">
-          <h3>Made for BB10 Hardware</h3>
-          <p>Physical keyboard shortcuts, Passport touch-keyboard scroll, two-column reading, Active Frame &amp; in-app updates.</p>
-        </article>
-      </div>
-    </section>
-
-    <section id="devices">
-      <h2>Supported Devices</h2>
-      <p class="section-lead">Works on all BlackBerry 10 phones running OS 10.3.1 or later.</p>
-      <ul class="device-list">
-        <li class="device-pill">BlackBerry Q10</li>
-        <li class="device-pill">BlackBerry Q5</li>
-        <li class="device-pill">BlackBerry Classic (Q20)</li>
-        <li class="device-pill">BlackBerry Passport</li>
-        <li class="device-pill">BlackBerry Z10</li>
-        <li class="device-pill">BlackBerry Z30</li>
-        <li class="device-pill">BlackBerry Z3</li>
-        <li class="device-pill">BlackBerry Leap</li>
-        <li class="device-pill">Porsche Design P'9982 &amp; P'9983</li>
-      </ul>
-    </section>
-
-    <section id="install">
-      <h2>How to Install</h2>
-      <p class="section-lead">Up and running in 3 simple steps.</p>
-      <div class="steps">
-        <div class="step">
-          <h3>Download <code>.bar</code></h3>
-          <p>Grab the latest package from <a href="https://github.com/MN1356/libris-reader-bb10/releases/latest">GitHub Releases</a>, or install straight from <strong>BAR Installer</strong> on your phone.</p>
+        <div class="eyebrow-row">
+          <span class="eyebrow">BlackBerry 10 • OS 10.3.1+</span>
+          <span class="version-tag" id="release-badge">v2.3.5</span>
         </div>
-        <div class="step">
-          <h3>Install on BB10</h3>
-          <p>Turn on Development Mode and sideload the <code>.bar</code> file with <strong>Sachesi</strong> or <strong>DBBT</strong>.</p>
+        <h1>Libris</h1>
+        <p class="hero-tagline">A native book reader, crafted for BlackBerry 10.</p>
+        <p class="hero-lead">
+          Read EPUB, PDF, MOBI, DjVu and comics smoothly — with physical keyboard controls, offline voice reading, and Wi-Fi book transfer.
+        </p>
+        <div class="cta-row">
+          <a class="btn-primary" id="download-btn" href="https://github.com/MN1356/libris-reader-bb10/releases/latest/download/Libris-v2.3.5-b344.bar">Download Latest .bar</a>
+          <a class="quiet-link" href="https://github.com/MN1356/libris-reader-bb10">View on GitHub</a>
+          <a class="quiet-link" href="https://github.com/MN1356/libris-reader-bb10/releases">Releases</a>
         </div>
-        <div class="step">
-          <h3>Add Books &amp; Read</h3>
-          <p>Auto-scan internal storage &amp; microSD, or send books wirelessly from any browser via <strong>Wi-Fi Drop</strong>.</p>
+        <div class="hero-colophon">
+          Free &amp; Open Source (GPL-2.0) · 10 UI Languages · No Android runtime
+        </div>
+      </div>
+
+      <div class="preview-wrap">
+        <div class="reader-frame" id="reader-preview" data-theme="amoled" aria-label="Interactive Libris reader theme preview">
+          <div class="reader-bar">
+            <span>The Art of Reading</span>
+            <span>Ch. IV · 42%</span>
+          </div>
+          <div class="reader-body">
+            <div class="reader-chapter">Chapter IV</div>
+            <p>
+              A good pocket reader disappears behind the page. On a sharp screen with real keys beneath your thumbs, turning chapters feels quiet and deliberate.
+            </p>
+            <p>
+              <span class="reader-highlight">Select any phrase to highlight, translate, or listen offline</span> — then jump right back to where you left off.
+            </p>
+          </div>
+          <div class="reader-footer">
+            <div class="progress-track"><div class="progress-fill"></div></div>
+            <div class="reader-keys">
+              <span>Space Next · D Theme · A Read</span>
+              <span>14 min left</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="theme-bar">
+          <span class="theme-label">Preview theme</span>
+          <div class="theme-switcher" role="group" aria-label="Reader theme preview">
+            <button type="button" class="theme-btn" data-set-theme="amoled" aria-pressed="true">AMOLED</button>
+            <button type="button" class="theme-btn" data-set-theme="sepia" aria-pressed="false">Sepia</button>
+            <button type="button" class="theme-btn" data-set-theme="light" aria-pressed="false">Light</button>
+          </div>
         </div>
       </div>
     </section>
 
-    <section id="faq">
-      <h2>FAQ</h2>
+    <section id="features" class="band">
+      <div class="section-head">
+        <h2>What’s inside</h2>
+        <p class="section-lead">Fast, lightweight, and tuned for BlackBerry 10 screens and physical keyboards.</p>
+      </div>
+      <div class="toc-grid">
+        <article class="toc-item">
+          <span class="toc-num">01</span>
+          <div>
+            <h3>All Major Formats</h3>
+            <p>EPUB, PDF, MOBI, AZW3, DjVu, CBZ comics (Manga RTL), FB2, TXT, Markdown &amp; HTML.</p>
+          </div>
+        </article>
+        <article class="toc-item">
+          <span class="toc-num">02</span>
+          <div>
+            <h3>Smooth PDF &amp; Smart OCR</h3>
+            <p>60-fps pinch-to-zoom, auto-crop margins, reflow text mode, and direct on-page text selection.</p>
+          </div>
+        </article>
+        <article class="toc-item">
+          <span class="toc-num">03</span>
+          <div>
+            <h3>Listen Anywhere</h3>
+            <p>Offline and online voice reading (TTS) with sleep timer and live sentence highlight.</p>
+          </div>
+        </article>
+        <article class="toc-item">
+          <span class="toc-num">04</span>
+          <div>
+            <h3>Wi-Fi Drop &amp; Dictionary</h3>
+            <p>Send books from any browser over Wi-Fi with PIN lock, browse OPDS catalogs, and look up words.</p>
+          </div>
+        </article>
+        <article class="toc-item">
+          <span class="toc-num">05</span>
+          <div>
+            <h3>Themes &amp; 10 Languages</h3>
+            <p>AMOLED Black, Dark, Sepia &amp; Light themes, Bionic Reading, streaks, shelves, and 10 languages.</p>
+          </div>
+        </article>
+        <article class="toc-item">
+          <span class="toc-num">06</span>
+          <div>
+            <h3>Built for BB10 Keys</h3>
+            <p>Physical keyboard shortcuts, Passport touch-keyboard scroll, Active Frame &amp; in-app updates.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="split-band">
+      <div id="install">
+        <h2>How to install</h2>
+        <ol class="install-list">
+          <li>
+            <div>
+              <h3>Download <code>.bar</code></h3>
+              <p>Grab the latest package from <a href="https://github.com/MN1356/libris-reader-bb10/releases/latest">GitHub Releases</a>, or install straight from <strong>BAR Installer</strong> on your phone.</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <h3>Install on BB10</h3>
+              <p>Turn on Development Mode and sideload the <code>.bar</code> file with <strong>Sachesi</strong> or <strong>DBBT</strong>.</p>
+            </div>
+          </li>
+          <li>
+            <div>
+              <h3>Add Books &amp; Read</h3>
+              <p>Auto-scan internal storage &amp; microSD, or send books wirelessly from any browser via <strong>Wi-Fi Drop</strong>.</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+
+      <div id="devices">
+        <h2>Supported devices</h2>
+        <div class="device-table">
+          <div class="device-row">
+            <span class="device-group">Keyboard</span>
+            <span class="device-models">BlackBerry Passport, Classic (Q20), Q10, Q5</span>
+          </div>
+          <div class="device-row">
+            <span class="device-group">All-Touch</span>
+            <span class="device-models">BlackBerry Z30, Z10, Z3, Leap</span>
+          </div>
+          <div class="device-row">
+            <span class="device-group">Porsche Design</span>
+            <span class="device-models">P'9982 &amp; P'9983</span>
+          </div>
+        </div>
+        <p class="device-note">Requires BlackBerry 10 OS 10.3.1 or later (<code>armle-v7</code>).</p>
+      </div>
+    </section>
+
+    <section id="faq" class="band">
+      <div class="section-head">
+        <h2>FAQ</h2>
+      </div>
       <div class="faq-list">
         <details open>
           <summary>How do I install Libris on BlackBerry 10?</summary>
@@ -550,36 +886,50 @@
   </main>
 
   <footer class="container">
+    <span>Independent open-source project for BlackBerry 10 by NhatLee (MN1356).</span>
     <div class="footer-links">
-      <a href="https://github.com/MN1356/libris-reader-bb10">GitHub Repository</a>
+      <a href="https://github.com/MN1356/libris-reader-bb10">GitHub</a>
       <a href="https://github.com/MN1356/libris-reader-bb10/releases/latest">Latest Release</a>
-      <a href="https://github.com/MN1356/libris-reader-bb10/issues">Report an Issue</a>
+      <a href="https://github.com/MN1356/libris-reader-bb10/issues">Issues</a>
       <a href="https://github.com/MN1356/libris-reader-bb10/blob/master/LICENSE">GPL-2.0 License</a>
     </div>
-    <p style="margin:0;">Independent open-source community project for BlackBerry 10 by NhatLee (MN1356).</p>
   </footer>
 
   <script>
-    fetch('https://api.github.com/repos/MN1356/libris-reader-bb10/releases/latest')
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (data) {
-        if (!data) return;
-        if (data.tag_name) {
-          var badge = document.getElementById('release-badge');
-          if (badge) badge.textContent = data.tag_name + ' • Native BlackBerry 10';
-        }
-        if (Array.isArray(data.assets)) {
-          for (var i = 0; i < data.assets.length; i++) {
-            var asset = data.assets[i];
-            if (asset && typeof asset.name === 'string' && asset.name.slice(-4).toLowerCase() === '.bar' && asset.browser_download_url) {
-              var btn = document.getElementById('download-btn');
-              if (btn) btn.href = asset.browser_download_url;
-              break;
+    (function () {
+      var preview = document.getElementById('reader-preview');
+      var buttons = document.querySelectorAll('[data-set-theme]');
+      for (var i = 0; i < buttons.length; i++) {
+        buttons[i].addEventListener('click', function () {
+          var theme = this.getAttribute('data-set-theme');
+          if (preview && theme) preview.setAttribute('data-theme', theme);
+          for (var j = 0; j < buttons.length; j++) {
+            buttons[j].setAttribute('aria-pressed', buttons[j] === this ? 'true' : 'false');
+          }
+        });
+      }
+
+      fetch('https://api.github.com/repos/MN1356/libris-reader-bb10/releases/latest')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (!data) return;
+          if (data.tag_name) {
+            var badge = document.getElementById('release-badge');
+            if (badge) badge.textContent = data.tag_name;
+          }
+          if (Array.isArray(data.assets)) {
+            for (var k = 0; k < data.assets.length; k++) {
+              var asset = data.assets[k];
+              if (asset && typeof asset.name === 'string' && asset.name.slice(-4).toLowerCase() === '.bar' && asset.browser_download_url) {
+                var btn = document.getElementById('download-btn');
+                if (btn) btn.href = asset.browser_download_url;
+                break;
+              }
             }
           }
-        }
-      })
-      .catch(function () {});
+        })
+        .catch(function () {});
+    })();
   </script>
 </body>
 </html>
