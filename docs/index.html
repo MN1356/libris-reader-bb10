@@ -58,26 +58,26 @@
     "mainEntity": [
       {
         "@type": "Question",
-        "name": "How do I install Libris (.bar) on BlackBerry 10?",
+        "name": "How do I install Libris on BlackBerry 10?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Download the latest Libris .bar package from GitHub Releases (or install directly via BAR Installer), enable Development Mode on your BlackBerry 10 device, and sideload it using Sachesi, Darcy's BlackBerry Tools (DBBT), or blackberry-deploy."
+          "text": "Download the latest Libris .bar package from GitHub Releases (or BAR Installer), enable Development Mode, and sideload it with Sachesi or DBBT."
         }
       },
       {
         "@type": "Question",
-        "name": "Which e-book and document formats does Libris support?",
+        "name": "Which formats are supported?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Libris supports EPUB, PDF (MuPDF + NSR core with GPU pinch-to-zoom and embedded OCR reflow/selection), MOBI, AZW, AZW3, KF8, PRC, DjVu, CBZ comics (with Manga RTL mode), FB2, TXT, Markdown (.md), and HTML, including legacy Vietnamese encodings (UTF-8, UTF-16, TCVN3, Windows-1258, VNI)."
+          "text": "Libris supports EPUB, PDF, MOBI, AZW3, DjVu, CBZ comics, FB2, TXT, Markdown, and HTML."
         }
       },
       {
         "@type": "Question",
-        "name": "Which BlackBerry 10 devices are supported?",
+        "name": "Which BlackBerry 10 phones work with Libris?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Libris supports all BlackBerry 10 devices running OS 10.3.1 or later, including Q10, Q5, Classic (Q20), Passport, Z10, Z30, Z3, Leap, and Porsche Design P'9982 and P'9983."
+          "text": "All BlackBerry 10 devices running OS 10.3.1 or later, including Q10, Q5, Classic (Q20), Passport, Z10, Z30, Z3, Leap, and Porsche Design P'9982 and P'9983."
         }
       },
       {
@@ -85,7 +85,7 @@
         "name": "Is Libris free and open source?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Yes. Libris is completely free and open source under the GNU General Public License v2.0 or later (GPL-2.0-or-later), built natively in C++ / Qt 4.8 / Cascades for QNX ARMv7."
+          "text": "Yes. Libris is completely free and open source under the GNU General Public License v2.0 or later (GPL-2.0-or-later)."
         }
       }
     ]
@@ -209,10 +209,28 @@
     }
 
     .hero-sub {
-      max-width: 720px;
-      margin: 0 auto 28px;
+      max-width: 680px;
+      margin: 0 auto 20px;
       color: var(--muted);
-      font-size: clamp(1.03rem, 2.2vw, 1.2rem);
+      font-size: clamp(1.03rem, 2.2vw, 1.18rem);
+    }
+
+    .hero-pills {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0 auto 26px;
+    }
+
+    .hero-pill {
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid rgba(212, 163, 89, 0.28);
+      color: #e9d7ba;
+      font-size: 0.82rem;
+      font-weight: 500;
     }
 
     .cta-row {
@@ -419,12 +437,18 @@
     <section class="hero">
       <img class="hero-icon" src="assets/icon-144.png" alt="Libris for BlackBerry 10 icon" width="96" height="96">
       <div>
-        <span class="badge" id="release-badge">Latest Release: v2.3.5 • QNX ARMv7 Native</span>
+        <span class="badge" id="release-badge">v2.3.5 • Native BlackBerry 10</span>
       </div>
       <h1>Libris</h1>
       <p class="hero-sub">
-        Native BlackBerry 10 e-book reader built with C++ / Qt 4.8 / Cascades, MuPDF + NSR PDF/DjVu core, offline eSpeak-NG TTS, and Wi-Fi Book Drop running natively on QNX ARMv7.
+        Fast, lightweight e-book reader built natively for BlackBerry 10 — read EPUB, PDF, MOBI, DjVu &amp; comics smoothly with physical keyboard controls.
       </p>
+      <div class="hero-pills">
+        <span class="hero-pill">EPUB • PDF • MOBI • CBZ</span>
+        <span class="hero-pill">60-fps PDF Zoom &amp; OCR</span>
+        <span class="hero-pill">Offline Voice Read</span>
+        <span class="hero-pill">Wi-Fi Book Drop</span>
+      </div>
       <div class="cta-row">
         <a class="btn btn-primary" id="download-btn" href="https://github.com/MN1356/libris-reader-bb10/releases/latest/download/Libris-v2.3.5-b344.bar">Download Latest .bar</a>
         <a class="btn btn-secondary" href="https://github.com/MN1356/libris-reader-bb10">View on GitHub</a>
@@ -432,44 +456,44 @@
       <div class="hero-links">
         <a href="https://github.com/MN1356/libris-reader-bb10/releases">All Releases &amp; Changelogs</a>
         &nbsp;•&nbsp;
-        <span>Free &amp; Open Source (GPL-2.0-or-later)</span>
+        <span>Free &amp; Open Source (GPL-2.0)</span>
       </div>
     </section>
 
     <section id="features">
       <h2>Key Features</h2>
-      <p class="section-lead">Crafted specifically for BlackBerry 10 screens, physical keyboards, and long reading sessions — without Android runtime overhead.</p>
+      <p class="section-lead">Built for BlackBerry 10 screens and physical keyboards — fast, lightweight, no Android runtime needed.</p>
       <div class="grid">
         <article class="card">
-          <h3>Multi-Format Reading Engine</h3>
-          <p>Read EPUB, MOBI, AZW/AZW3/KF8/PRC, FB2, TXT, Markdown, HTML, PDF, DjVu, and CBZ comics (with Manga RTL mode) plus legacy Vietnamese encodings.</p>
+          <h3>All Major Formats</h3>
+          <p>Read EPUB, PDF, MOBI, AZW3, DjVu, CBZ comics (Manga RTL), FB2, TXT, Markdown &amp; HTML.</p>
         </article>
         <article class="card">
-          <h3>GPU PDF Zoom &amp; Embedded OCR</h3>
-          <p>Smooth 60-fps GPU pinch-to-zoom and 2D pan, continuous MuPDF + NSR page streaming, auto-crop margins, OCR text reflow, and direct on-page text selection.</p>
+          <h3>Smooth PDF &amp; Smart OCR</h3>
+          <p>Fluid 60-fps pinch-to-zoom, auto-crop margins, reflow text mode, and direct on-page text selection.</p>
         </article>
         <article class="card">
-          <h3>Hybrid Offline &amp; Online TTS</h3>
-          <p>Built-in offline eSpeak-NG speech synthesis with regional accents alongside Google &amp; Gemini TTS, sleep timer, and live sentence-by-sentence tracking.</p>
+          <h3>Listen Anywhere (TTS)</h3>
+          <p>Read books aloud offline or online with natural voices, sleep timer, and live sentence highlight.</p>
         </article>
         <article class="card">
-          <h3>Wi-Fi Book Drop &amp; OPDS</h3>
-          <p>PIN-protected LAN portal for wireless book uploads, notes export, and Web Clipper, plus OPDS catalog browsing, offline SQLite dictionary, and online translation.</p>
+          <h3>Wi-Fi Drop &amp; Dictionary</h3>
+          <p>Send books from any browser over Wi-Fi with PIN lock, browse OPDS libraries, and look up or translate words.</p>
         </article>
         <article class="card">
-          <h3>Native Cascades UI &amp; 10 Languages</h3>
-          <p>AMOLED Pure Black, Dark, Sepia, and Light themes, Bionic Reading, Reading Stats &amp; Streak Calendar, custom shelves, and instant switching across 10 UI languages.</p>
+          <h3>Themes &amp; 10 Languages</h3>
+          <p>AMOLED Black, Dark, Sepia &amp; Light themes, Bionic Reading, reading streaks, custom shelves, and 10 languages.</p>
         </article>
         <article class="card">
-          <h3>BB10 Hardware &amp; Keyboard First</h3>
-          <p>Full physical keyboard shortcuts, Passport capacitive touch-keyboard scrolling, two-column wide-screen mode, live Active Frame cover, and in-app GitHub updater.</p>
+          <h3>Made for BB10 Hardware</h3>
+          <p>Physical keyboard shortcuts, Passport touch-keyboard scroll, two-column reading, Active Frame &amp; in-app updates.</p>
         </article>
       </div>
     </section>
 
     <section id="devices">
-      <h2>Supported BlackBerry 10 Devices</h2>
-      <p class="section-lead">Requires BlackBerry 10 OS 10.3.1 or later (<code>armle-v7</code>).</p>
+      <h2>Supported Devices</h2>
+      <p class="section-lead">Works on all BlackBerry 10 phones running OS 10.3.1 or later.</p>
       <ul class="device-list">
         <li class="device-pill">BlackBerry Q10</li>
         <li class="device-pill">BlackBerry Q5</li>
@@ -485,41 +509,41 @@
 
     <section id="install">
       <h2>How to Install</h2>
-      <p class="section-lead">Get Libris running on your BlackBerry 10 device in three quick steps.</p>
+      <p class="section-lead">Up and running in 3 simple steps.</p>
       <div class="steps">
         <div class="step">
-          <h3>Download Libris .bar</h3>
-          <p>Download the latest <code>Libris-*.bar</code> package from <a href="https://github.com/MN1356/libris-reader-bb10/releases/latest">GitHub Releases</a>, or install directly from <strong>BAR Installer</strong> on your phone.</p>
+          <h3>Download <code>.bar</code></h3>
+          <p>Grab the latest package from <a href="https://github.com/MN1356/libris-reader-bb10/releases/latest">GitHub Releases</a>, or install straight from <strong>BAR Installer</strong> on your phone.</p>
         </div>
         <div class="step">
-          <h3>Sideload to Your Device</h3>
-          <p>Enable Development Mode on BlackBerry 10 and sideload the <code>.bar</code> using <strong>Sachesi</strong>, <strong>Darcy's BlackBerry Tools (DBBT)</strong>, or <code>blackberry-deploy</code>.</p>
+          <h3>Install on BB10</h3>
+          <p>Turn on Development Mode and sideload the <code>.bar</code> file with <strong>Sachesi</strong> or <strong>DBBT</strong>.</p>
         </div>
         <div class="step">
-          <h3>Scan Books or Drop via Wi-Fi</h3>
-          <p>Open Libris to scan internal storage and microSD cards automatically, or transfer books wirelessly from any browser using <strong>Wi-Fi Book Drop</strong>.</p>
+          <h3>Add Books &amp; Read</h3>
+          <p>Auto-scan internal storage &amp; microSD, or send books wirelessly from any browser via <strong>Wi-Fi Drop</strong>.</p>
         </div>
       </div>
     </section>
 
     <section id="faq">
-      <h2>Frequently Asked Questions</h2>
+      <h2>FAQ</h2>
       <div class="faq-list">
         <details open>
-          <summary>How do I install Libris (.bar) on BlackBerry 10?</summary>
-          <p>Download the latest <code>Libris-*.bar</code> from GitHub Releases (or install via BAR Installer), enable Development Mode on your BlackBerry 10 device, and sideload with Sachesi, Darcy's BlackBerry Tools (DBBT), or <code>blackberry-deploy</code>.</p>
+          <summary>How do I install Libris on BlackBerry 10?</summary>
+          <p>Download the latest <code>.bar</code> from GitHub Releases (or BAR Installer), turn on Development Mode, and sideload with Sachesi or DBBT.</p>
         </details>
         <details>
-          <summary>Which e-book and document formats does Libris support?</summary>
-          <p>Libris supports EPUB, PDF (MuPDF + NSR core with GPU zoom and embedded OCR reflow/selection), MOBI, AZW, AZW3, KF8, PRC, DjVu, CBZ comics, FB2, TXT, Markdown, and HTML, including legacy Vietnamese encodings (TCVN3, Windows-1258, VNI).</p>
+          <summary>Which formats are supported?</summary>
+          <p>EPUB, PDF, MOBI, AZW3, DjVu, CBZ comics, FB2, TXT, Markdown, and HTML.</p>
         </details>
         <details>
-          <summary>Which BlackBerry 10 devices are supported?</summary>
-          <p>All BlackBerry 10 smartphones running OS 10.3.1 or newer are supported: Q10, Q5, Classic (Q20), Passport, Z10, Z30, Z3, Leap, and Porsche Design P'9982 / P'9983.</p>
+          <summary>Which BlackBerry 10 phones work with Libris?</summary>
+          <p>All BlackBerry 10 devices on OS 10.3.1+: Q10, Q5, Classic (Q20), Passport, Z10, Z30, Z3, Leap, and Porsche Design P'9982 / P'9983.</p>
         </details>
         <details>
           <summary>Is Libris free and open source?</summary>
-          <p>Yes. Libris is free and open source under the GNU General Public License v2.0 or later (GPL-2.0-or-later), built natively in C++ / Qt 4.8 / Cascades for QNX ARMv7.</p>
+          <p>Yes — 100% free and open source under GPL-2.0-or-later.</p>
         </details>
       </div>
     </section>
@@ -542,7 +566,7 @@
         if (!data) return;
         if (data.tag_name) {
           var badge = document.getElementById('release-badge');
-          if (badge) badge.textContent = 'Latest Release: ' + data.tag_name + ' • QNX ARMv7 Native';
+          if (badge) badge.textContent = data.tag_name + ' • Native BlackBerry 10';
         }
         if (Array.isArray(data.assets)) {
           for (var i = 0; i < data.assets.length; i++) {
