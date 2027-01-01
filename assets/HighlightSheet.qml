@@ -4,6 +4,8 @@ Sheet {
     id: highlightSheet
 
     signal highlightJumpRequested(string highlightId)
+    signal editNoteRequested(string highlightId, string text, string note, string color, string bookTitle)
+    property variant _pendingEditNote: null
 
     Page {
         titleBar: TitleBar {
@@ -90,6 +92,7 @@ Sheet {
         HighlightView {
             id: readerHighlightView
             showCurrentBookOnly: true
+            deferEditNoteToHost: true
 
             onJumpToHighlightTriggered: {
                 highlightSheet.close();
@@ -100,6 +103,17 @@ Sheet {
             onJumpToBookmarkTriggered: {
                 highlightSheet.close();
                 bookManager.jumpToBookmark(bookmarkId);
+            }
+
+            onEditNoteRequested: {
+                highlightSheet._pendingEditNote = {
+                    id: highlightId,
+                    text: text,
+                    note: note,
+                    color: color,
+                    bookTitle: bookTitle
+                };
+                highlightSheet.close();
             }
         }
     }
@@ -113,6 +127,14 @@ Sheet {
     onOpened: {
         if (readerHighlightView) {
             readerHighlightView.reloadIfDirty();
+        }
+    }
+
+    onClosed: {
+        if (_pendingEditNote) {
+            var p = _pendingEditNote;
+            _pendingEditNote = null;
+            highlightSheet.editNoteRequested(p.id, p.text, p.note, p.color, p.bookTitle);
         }
     }
 }

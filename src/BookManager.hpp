@@ -292,6 +292,7 @@ public:
     bool isLandscape() const;
     bool isSquareScreen() const;
     Q_INVOKABLE void setReaderLandscape(bool landscape);
+    Q_INVOKABLE void resetReaderOrientation();
     void onDisplayOrientationChanged(bool landscape);
 
     QString libraryViewMode() const;
@@ -400,8 +401,8 @@ public:
     Q_INVOKABLE void setTheme(const QString &theme);
     QString appTheme() const;
     Q_INVOKABLE void setAppTheme(const QString &theme);
-    bool isHiRes() const { return m_screenWidth >= 1200; }
-    double uiScale() const { return (m_screenWidth >= 1200) ? 1.5 : 1.0; }
+    bool isHiRes() const { return m_portraitWidth >= 1200; }
+    double uiScale() const { return (m_portraitWidth >= 1200) ? 1.5 : 1.0; }
     Q_INVOKABLE int dp(double px) const { return (px == 0.0) ? 0 : qRound(px * uiScale()); }
     Q_INVOKABLE double coverAspectRatio(const QString &coverPath) const;
     QString uiBg() const { return (m_appTheme == "dark") ? QString("#000000") : QString("#FFFFFF"); }
@@ -914,6 +915,7 @@ private:
     bb::cascades::GroupDataModel *m_fileBrowserModel;
     QString m_mainViewMode;      // "shelf" or "browser"
     bool m_isScanning;
+    QSet<QString> m_midScanAddedPaths;
     bool m_isLoadingBook;
     QString m_scanStatusText;
     QString m_currentBrowserPath;
@@ -1056,6 +1058,7 @@ private:
 
     TlsHttpWorker *m_updateCheckWorker;
     TlsHttpWorker *m_updateDownloadWorker;
+    quint64 m_updateAttemptGeneration;
     bool m_updateChecking;
     bool m_updateDownloading;
     int m_updateProgress;

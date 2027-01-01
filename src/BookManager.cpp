@@ -1,3 +1,4 @@
+#include <QScopedPointer>
 #include "BookManager.hpp"
 #include "RegexUtil.hpp"
 #include "ImageUriUtil.hpp"
@@ -13,6 +14,7 @@
 #include <bb/cascades/Application>
 #include <bb/cascades/OrientationSupport>
 #include <bb/cascades/SupportedDisplayOrientation>
+#include <bb/cascades/UIOrientation>
 #include <bb/cascades/ThemeSupport>
 #include <bb/cascades/VisualStyle>
 #include <bb/cascades/controls/control.h>
@@ -473,6 +475,7 @@ BookManager::BookManager(QObject *parent)
     , m_browserDirty(false)
     , m_updateCheckWorker(NULL)
     , m_updateDownloadWorker(NULL)
+    , m_updateAttemptGeneration(0)
     , m_updateChecking(false)
     , m_updateDownloading(false)
     , m_updateProgress(0)
@@ -731,14 +734,11 @@ static void retireWorkerThread(WorkerT *&worker, QObject *receiver, bool waitBri
     QObject::disconnect(worker, 0, receiver, 0);
     worker->setParent(NULL);
     QObject::connect(worker, SIGNAL(finished()), worker, SLOT(deleteLater()));
-    if (worker->isRunning()) {
-        if (waitBrieflyOnShutdown && worker->wait(250)) {
-            QObject::disconnect(worker, SIGNAL(finished()), worker, SLOT(deleteLater()));
-            delete worker;
-        }
-    } else {
+    if (waitBrieflyOnShutdown && worker->wait(250)) {
         QObject::disconnect(worker, SIGNAL(finished()), worker, SLOT(deleteLater()));
         delete worker;
+    } else if (worker->isFinished()) {
+        worker->deleteLater();
     }
     worker = NULL;
 }
@@ -763,14 +763,9 @@ void BookManager::cancelWorkers()
 
 BookManager::~BookManager()
 {
+    retireTlsWorker(m_updateDownloadWorker, this, true);
     cancelAppUpdateDownload();
-    if (m_updateCheckWorker) {
-        m_updateCheckWorker->disconnect(this);
-        m_updateCheckWorker->requestCancel();
-        m_updateCheckWorker->wait(2000);
-        delete m_updateCheckWorker;
-        m_updateCheckWorker = NULL;
-    }
+    retireTlsWorker(m_updateCheckWorker, this, true);
     if (m_volUpWatcher) {
         delete m_volUpWatcher;
         m_volUpWatcher = NULL;
@@ -822,6 +817,10 @@ void BookManager::setLanguage(const QString &lang)
         }
         m_cachedContentChapter = -1;
         emit languageChanged();
+        emit scanFoldersChanged();
+        if (m_tts) {
+            m_tts->notifyLanguageChanged();
+        }
         if (!m_currentFilePath.isEmpty()) {
             emit currentChapterChanged();
         }
@@ -952,6 +951,20 @@ void BookManager::setReaderLandscape(bool landscape)
             : bb::cascades::SupportedDisplayOrientation::DisplayPortrait);
     }
     onDisplayOrientationChanged(landscape);
+}
+
+void BookManager::resetReaderOrientation()
+{
+    bb::cascades::OrientationSupport *os = bb::cascades::OrientationSupport::instance();
+    if (os) {
+        if (isSquareScreen()) {
+            os->setSupportedDisplayOrientation(bb::cascades::SupportedDisplayOrientation::DisplayPortrait);
+            onDisplayOrientationChanged(false);
+        } else {
+            os->setSupportedDisplayOrientation(bb::cascades::SupportedDisplayOrientation::All);
+            onDisplayOrientationChanged(os->orientation() == bb::cascades::UIOrientation::Landscape);
+        }
+    }
 }
 
 void BookManager::onDisplayOrientationChanged(bool landscape)
@@ -3442,7 +3455,7 @@ QString BookManager::currentContent() const
 
     // Floating selection bubble anchored directly to selected text line
     QString hlTitle = tr("Đánh dấu");
-    QString speakTitle = tr("Đọc");
+    QString speakTitle = tr("Đọc to");
     QString copyTitle = tr("Sao chép");
     QString dictTitle = tr("Tra từ điển");
     QString transTitle = tr("Dịch văn bản");
@@ -5251,6 +5264,8 @@ bool BookManager::openBook(const QString &filePath)
         m_cachedContentHtml.clear();
         if (!m_epubParser.open(filePath)) {
             qWarning() << "[BookManager] Failed to parse EPUB:" << filePath;
+            m_currentFilePath.clear();
+            m_currentFormat.clear();
             setIsLoadingBook(false);
             return false;
         }
@@ -5304,6 +5319,8 @@ bool BookManager::openBook(const QString &filePath)
         m_currentFormat = "txt";
         if (!m_txtParser.open(filePath)) {
             qWarning() << "[BookManager] Failed to parse TXT:" << filePath;
+            m_currentFilePath.clear();
+            m_currentFormat.clear();
             setIsLoadingBook(false);
             return false;
         }
@@ -5328,6 +5345,8 @@ bool BookManager::openBook(const QString &filePath)
         m_currentFormat = "fb2";
         if (!m_fb2Parser.open(filePath)) {
             qWarning() << "[BookManager] Failed to parse FB2:" << filePath;
+            m_currentFilePath.clear();
+            m_currentFormat.clear();
             setIsLoadingBook(false);
             return false;
         }
@@ -5364,6 +5383,8 @@ bool BookManager::openBook(const QString &filePath)
         m_cachedContentHtml.clear();
         if (!m_cbzParser.open(filePath)) {
             qWarning() << "[BookManager] Failed to parse CBZ:" << filePath;
+            m_currentFilePath.clear();
+            m_currentFormat.clear();
             setIsLoadingBook(false);
             return false;
         }
@@ -5400,6 +5421,8 @@ bool BookManager::openBook(const QString &filePath)
         m_cachedContentHtml.clear();
         if (!m_mobiParser.open(filePath)) {
             qWarning() << "[BookManager] Failed to parse MOBI/AZW3:" << filePath;
+            m_currentFilePath.clear();
+            m_currentFormat.clear();
             setIsLoadingBook(false);
             return false;
         }
@@ -5460,6 +5483,8 @@ bool BookManager::openBook(const QString &filePath)
 
         if (m_pdfParser) {
             if (!m_pdfParser->open(filePath, targetPage)) {
+                m_currentFilePath.clear();
+                m_currentFormat.clear();
                 setIsLoadingBook(false);
                 emit pdfOpenError(tr("Không thể mở tệp PDF/DjVu."));
                 return false;
@@ -5490,11 +5515,15 @@ bool BookManager::openBook(const QString &filePath)
         return true;
     }
 
+    m_currentFilePath.clear();
+    m_currentFormat.clear();
+    setIsLoadingBook(false);
     return false;
 }
 
 void BookManager::scheduleDeferredBookOpenTasks(const QString &filePath)
 {
+    if (m_scanWorker) m_midScanAddedPaths.insert(filePath);
     m_deferredOpenFilePath = filePath;
     m_deferredOpenTimer.start(1600);
 }
@@ -5581,6 +5610,7 @@ void BookManager::onPdfFileOpened(const QString &file)
 void BookManager::ensureBookInLibrary(const QString &filePath)
 {
     if (filePath.isEmpty()) return;
+    if (m_scanWorker) m_midScanAddedPaths.insert(filePath);
 
     for (int i = 0; i < m_allBooks.size(); ++i) {
         if (m_allBooks[i].value("filePath").toString() == filePath) {
@@ -6181,6 +6211,7 @@ void BookManager::onImportFlushTimeout()
             bookMap["isReadingList"] = settings.value(QString("readingList/%1").arg(absPath), false).toBool();
             bookMap["isOpened"] = settings.value(QString("opened/%1").arg(absPath), false).toBool();
 
+            if (m_scanWorker) m_midScanAddedPaths.insert(absPath);
             int existingIdx = pathToIdx.value(absPath, -1);
             if (existingIdx >= 0) {
                 m_allBooks[existingIdx] = bookMap;
@@ -6392,6 +6423,7 @@ void BookManager::scanLibraryQuiet()
 void BookManager::scanLibrary(bool quiet)
 {
     retireWorkerThread(m_scanWorker, this, false);
+    m_midScanAddedPaths.clear();
 
     if (!quiet) {
         m_isScanning = true;
@@ -6507,6 +6539,15 @@ void BookManager::reconcileLibraryWithSettings(QSettings &st)
         m_allBooks[i]["progress"] = pr;
         m_allBooks[i]["progressStr"] = QString("%1%").arg(pr);
         m_allBooks[i]["isCompleted"] = (pr >= 100);
+        // Preserve user metadata/series overrides made concurrently during scan
+        QString savedTitle = st.value(QString("meta/title/%1").arg(p)).toString().trimmed();
+        if (!savedTitle.isEmpty()) m_allBooks[i]["title"] = savedTitle;
+        QString savedAuthor = st.value(QString("meta/author/%1").arg(p)).toString().trimmed();
+        if (!savedAuthor.isEmpty()) m_allBooks[i]["author"] = savedAuthor;
+        if (st.contains(QString("series/%1").arg(p))) {
+            m_allBooks[i]["series"] = st.value(QString("series/%1").arg(p)).toString();
+            m_allBooks[i]["seriesIndex"] = st.value(QString("seriesIdx/%1").arg(p), 0).toInt();
+        }
         if (!m_lastBookPath.isEmpty() && p == m_lastBookPath) {
             if (!m_lastBookTitle.isEmpty()) m_allBooks[i]["title"] = m_lastBookTitle;
             if (!m_lastBookAuthor.isEmpty()) m_allBooks[i]["author"] = m_lastBookAuthor;
@@ -6527,8 +6568,34 @@ void BookManager::reconcileLibraryWithSettings(QSettings &st)
 
 void BookManager::onScanCompleted(const QList<QVariantMap> &allBooks)
 {
+    if (sender() != m_scanWorker) return;
+    retireWorkerThread(m_scanWorker, this, false);
     m_scanWatchdogTimer.stop();
-    m_allBooks = allBooks;
+    const QList<QVariantMap> prevBooks = m_allBooks;
+    QList<QVariantMap> merged;
+    merged.reserve(allBooks.size() + 8);
+    QSet<QString> seenPaths;
+
+    // Filter out books deleted on disk while the scan was in flight
+    for (int i = 0; i < allBooks.size(); ++i) {
+        QString absPath = allBooks.at(i).value("filePath").toString();
+        if (absPath.isEmpty() || seenPaths.contains(absPath)) continue;
+        if (!QFile::exists(absPath)) continue;
+        seenPaths.insert(absPath);
+        merged.append(allBooks.at(i));
+    }
+
+    // Preserve books added/opened mid-scan (e.g. WiFi Drop or external File Manager) that still exist on disk
+    for (int i = 0; i < prevBooks.size(); ++i) {
+        QString absPath = prevBooks.at(i).value("filePath").toString();
+        if (absPath.isEmpty() || seenPaths.contains(absPath) || !m_midScanAddedPaths.contains(absPath)) continue;
+        if (!QFile::exists(absPath)) continue;
+        seenPaths.insert(absPath);
+        merged.append(prevBooks.at(i));
+    }
+
+    m_midScanAddedPaths.clear();
+    m_allBooks = merged;
 
     {
         QSettings settings("Libris", "Libris");
@@ -6537,7 +6604,7 @@ void BookManager::onScanCompleted(const QList<QVariantMap> &allBooks)
             m_allBooks[i].remove("_dirtyMeta");
             if (m_allBooks[i].take("_dirtySeries").toBool()) {
                 QString ser = m_allBooks[i].value("series").toString();
-                if (!ser.isEmpty()) {
+                if (!ser.isEmpty() && !settings.contains(QString("series/%1").arg(absPath))) {
                     settings.setValue(QString("series/%1").arg(absPath), ser);
                     settings.setValue(QString("seriesIdx/%1").arg(absPath), m_allBooks[i].value("seriesIndex").toInt());
                 }
@@ -6592,14 +6659,20 @@ void BookManager::saveLibraryCache()
     QString dir = persistentDataDir();
     QDir().mkpath(dir);
     QString path = libraryCacheFilePath();
-    QFile file(path);
+    QString tmpPath = path + ".tmp";
+    QFile file(tmpPath);
     if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
         QDataStream out(&file);
         out.setVersion(QDataStream::Qt_4_8);
         quint32 magic = 0x42455252; // 'BERR'
         quint32 ver = 2;
         out << magic << ver << m_allBooks;
+        file.flush();
         file.close();
+        if (::rename(tmpPath.toUtf8().constData(), path.toUtf8().constData()) != 0) {
+            QFile::remove(path);
+            QFile::rename(tmpPath, path);
+        }
         qDebug() << "[BookManager] Saved library cache to:" << path << "Books count:" << m_allBooks.size();
     }
 }
@@ -6650,12 +6723,8 @@ void BookManager::cancelScan()
 {
     qDebug() << "[BookManager] Scan cancelled by user tap or watchdog";
     m_scanWatchdogTimer.stop();
-    if (m_scanWorker) {
-        QObject::disconnect(m_scanWorker, 0, this, 0);
-        if (m_scanWorker->isRunning()) {
-            m_scanWorker->cancel();
-        }
-    }
+    retireWorkerThread(m_scanWorker, this, false);
+    m_midScanAddedPaths.clear();
     if (m_isScanning) {
         m_isScanning = false;
         m_scanStatusText.clear();
@@ -6878,25 +6947,39 @@ void BookManager::saveForShutdown()
 
 void BookManager::pauseTimersForSleep(bool saveProgress)
 {
+    // BB10 fires thumbnail(), invisible(), and asleep() back-to-back: keep idempotent.
+    if (m_isAppSleeping) {
+        return;
+    }
     qDebug() << "[BookManager] pauseTimersForSleep: pausing timers for zero background battery consumption";
     m_isAppSleeping = true;
-    if (m_readingHeartbeatTimer.isActive()) {
-        m_readingHeartbeatTimer.stop();
-    }
-    if (m_clockTimer.isActive()) {
-        m_clockTimer.stop();
-    }
-    if (m_watchdogTimer.isActive()) {
-        m_watchdogTimer.stop();
-    }
+    if (m_readingHeartbeatTimer.isActive()) m_readingHeartbeatTimer.stop();
+    if (m_clockTimer.isActive()) m_clockTimer.stop();
+    if (m_watchdogTimer.isActive()) m_watchdogTimer.stop();
+    if (m_progressSaveTimer.isActive()) m_progressSaveTimer.stop();
+    const bool flushDeferredOpen = m_deferredOpenTimer.isActive() && !m_deferredOpenFilePath.isEmpty();
+    if (m_deferredOpenTimer.isActive()) m_deferredOpenTimer.stop();
+    if (m_coverFlushTimer.isActive()) m_coverFlushTimer.stop();
+    bool hadPendingPersist = m_persistSyncTimer.isActive();
+    if (hadPendingPersist) m_persistSyncTimer.stop();
     bool flushSettings = m_settingsSaveTimer.isActive();
-    if (flushSettings) {
-        m_settingsSaveTimer.stop();
-    }
+    if (flushSettings) m_settingsSaveTimer.stop();
+
+    // Suppress 3s delayed sync timer so sleeping CPU never wakes up; flush once synchronously if dirty.
+    m_suppressPersistentSync = true;
     if (saveProgress) {
         saveCurrentProgress();
-    } else if (flushSettings) {
+    }
+    if (flushDeferredOpen) {
+        ensureBookInLibrary(m_deferredOpenFilePath);
+        m_deferredOpenFilePath.clear();
+    }
+    if (flushSettings) {
         saveSettingsInternal(false);
+    }
+    m_suppressPersistentSync = false;
+    if (saveProgress || flushSettings || hadPendingPersist || flushDeferredOpen) {
+        syncToPersistentStorage();
     }
     updateVolumeKeyWatchers();
 }
@@ -7609,7 +7692,6 @@ bool BookManager::isLoadingBook() const
 
 void BookManager::resetLoadingState()
 {
-    stopWatchdog();
     setIsLoadingBook(false);
 }
 
@@ -7807,9 +7889,8 @@ static QStringList collectFolderPreviewCovers(const QString &dirPath, const QLis
     return covers;
 }
 
-static void attachFolderPreviewCovers(QVariantMap &item, const QString &dirPath, const QList<QVariantMap> &allBooks)
+static void applyPreviewCoversToItem(QVariantMap &item, const QStringList &previewCovers)
 {
-    const QStringList previewCovers = collectFolderPreviewCovers(dirPath, allBooks, 4);
     item["coverCount"] = previewCovers.size();
     item["cover1"] = (previewCovers.size() >= 1) ? previewCovers.at(0) : QString();
     item["cover2"] = (previewCovers.size() >= 2) ? previewCovers.at(1) : QString();
@@ -7818,6 +7899,34 @@ static void attachFolderPreviewCovers(QVariantMap &item, const QString &dirPath,
     if (!previewCovers.isEmpty()) {
         item["cover"] = previewCovers.at(0);
     }
+}
+
+static void attachFolderPreviewCovers(QVariantMap &item, const QString &dirPath, const QList<QVariantMap> &allBooks)
+{
+    applyPreviewCoversToItem(item, collectFolderPreviewCovers(dirPath, allBooks, 4));
+}
+
+// Single O(N) pass grouping up to 4 book covers per direct child subfolder of parentDir
+static QHash<QString, QStringList> groupSubfolderPreviewCovers(const QString &parentDir, const QList<QVariantMap> &allBooks)
+{
+    QHash<QString, QStringList> bySub;
+    QString prefix = parentDir.endsWith(QLatin1Char('/')) ? parentDir : (parentDir + QLatin1Char('/'));
+    const int pLen = prefix.length();
+    for (int i = 0; i < allBooks.size(); ++i) {
+        const QVariantMap &bm = allBooks.at(i);
+        QString bp = bm.value("filePath").toString();
+        if (!bp.startsWith(prefix)) continue;
+        int nextSlash = bp.indexOf(QLatin1Char('/'), pLen);
+        if (nextSlash <= pLen) continue;
+        QString subKey = bp.left(nextSlash);
+        QStringList &list = bySub[subKey];
+        if (list.size() >= 4) continue;
+        QString c = bm.value("cover").toString();
+        if (!c.isEmpty() && !list.contains(c) && QFile::exists(c)) {
+            list.append(c);
+        }
+    }
+    return bySub;
 }
 
 void BookManager::openBrowserFolder(const QString &folderPath)
@@ -7937,6 +8046,7 @@ void BookManager::openBrowserFolder(const QString &folderPath)
 
     // 1. Subfolders (Parent navigation uses native TitleBar dismiss/back action)
     QFileInfoList subDirs = dir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name | QDir::IgnoreCase);
+    const QHash<QString, QStringList> groupedSubCovers = groupSubfolderPreviewCovers(m_currentBrowserPath, m_allBooks);
     foreach (const QFileInfo &sub, subDirs) {
         if (shouldSkipScanDir(sub)) {
             continue;
@@ -7953,8 +8063,20 @@ void BookManager::openBrowserFolder(const QString &folderPath)
         item["sortKey"] = "1_" + sub.fileName().toLower();
         item["icon"] = "asset:///icons/ic_folder.png";
 
-        // Fast folder preview covers (up to 4 distinct book covers from cache, zero synchronous ZIP parsing)
-        attachFolderPreviewCovers(item, sub.absoluteFilePath(), m_allBooks);
+        // O(1) lookup from pre-grouped subfolder covers (plus quick folder.jpg check if empty)
+        QString subAbs = sub.absoluteFilePath();
+        QStringList covers = groupedSubCovers.value(subAbs);
+        if (covers.isEmpty()) {
+            const char *folderCoverNames[] = { "cover.jpg", "cover.png", "folder.jpg", "folder.png", "cover.jpeg" };
+            for (int i = 0; i < 5; ++i) {
+                QString cand = subAbs + "/" + QLatin1String(folderCoverNames[i]);
+                if (QFile::exists(cand) && QFileInfo(cand).size() > 0) {
+                    covers.append(cand);
+                    break;
+                }
+            }
+        }
+        applyPreviewCoversToItem(item, covers);
 
         items.append(item);
     }
@@ -8996,6 +9118,13 @@ QVariantMap BookManager::getMonthStats(int year, int month)
     return stats;
 }
 
+struct StatsLookupCache {
+    QSettings *settings;
+    QHash<QString, int> exactIdx;
+    QHash<QString, int> lowerNfcIdx;
+};
+static StatsLookupCache *s_activeStatsCache = NULL;
+
 QVariantMap BookManager::resolveBookMetaForStats(const QString &rawPath, QSettings &settings) const
 {
     QVariantMap info;
@@ -9033,33 +9162,58 @@ QVariantMap BookManager::resolveBookMetaForStats(const QString &rawPath, QSettin
     bool matched = false;
     QString resolvedPath = path;
 
-    // 1. Exact path match against m_allBooks
-    foreach (const QVariantMap &b, m_allBooks) {
-        QString bPath = b.value("filePath").toString();
-        if (candidates.contains(bPath)) {
-            libBook = b;
-            resolvedPath = bPath;
-            matched = true;
-            break;
+    if (s_activeStatsCache) {
+        // O(1) indexed lookup when called from getBookStatsList()
+        for (int ci = 0; ci < candidates.size(); ++ci) {
+            int idx = s_activeStatsCache->exactIdx.value(candidates.at(ci), -1);
+            if (idx >= 0 && idx < m_allBooks.size()) {
+                libBook = m_allBooks.at(idx);
+                resolvedPath = libBook.value("filePath").toString();
+                matched = true;
+                break;
+            }
         }
-    }
-
-    // 1b. Case-insensitive and NFC-normalized path match (handles NFD vs NFC Vietnamese on SD cards)
-    if (!matched) {
-        foreach (const QVariantMap &b, m_allBooks) {
-            QString bPath = b.value("filePath").toString();
-            QString bPathNfc = bPath.normalized(QString::NormalizationForm_C);
+        if (!matched) {
             for (int ci = 0; ci < candidates.size(); ++ci) {
-                QString candNfc = candidates.at(ci).normalized(QString::NormalizationForm_C);
-                if (bPath.compare(candidates.at(ci), Qt::CaseInsensitive) == 0 ||
-                    bPathNfc.compare(candNfc, Qt::CaseInsensitive) == 0) {
-                    libBook = b;
-                    resolvedPath = bPath;
+                QString key = candidates.at(ci).normalized(QString::NormalizationForm_C).toLower();
+                int idx = s_activeStatsCache->lowerNfcIdx.value(key, -1);
+                if (idx >= 0 && idx < m_allBooks.size()) {
+                    libBook = m_allBooks.at(idx);
+                    resolvedPath = libBook.value("filePath").toString();
                     matched = true;
                     break;
                 }
             }
-            if (matched) break;
+        }
+    } else {
+        // 1. Exact path match against m_allBooks
+        foreach (const QVariantMap &b, m_allBooks) {
+            QString bPath = b.value("filePath").toString();
+            if (candidates.contains(bPath)) {
+                libBook = b;
+                resolvedPath = bPath;
+                matched = true;
+                break;
+            }
+        }
+
+        // 1b. Case-insensitive and NFC-normalized path match (handles NFD vs NFC Vietnamese on SD cards)
+        if (!matched) {
+            foreach (const QVariantMap &b, m_allBooks) {
+                QString bPath = b.value("filePath").toString();
+                QString bPathNfc = bPath.normalized(QString::NormalizationForm_C);
+                for (int ci = 0; ci < candidates.size(); ++ci) {
+                    QString candNfc = candidates.at(ci).normalized(QString::NormalizationForm_C);
+                    if (bPath.compare(candidates.at(ci), Qt::CaseInsensitive) == 0 ||
+                        bPathNfc.compare(candNfc, Qt::CaseInsensitive) == 0) {
+                        libBook = b;
+                        resolvedPath = bPath;
+                        matched = true;
+                        break;
+                    }
+                }
+                if (matched) break;
+            }
         }
     }
 
@@ -9509,7 +9663,9 @@ QVariantMap BookManager::getBookDetailedStats(const QString &filePath)
     QVariantMap stats;
     if (filePath.isEmpty()) return stats;
 
-    QSettings settings("Libris", "Libris");
+    QScopedPointer<QSettings> ownedSettings;
+    if (!s_activeStatsCache || !s_activeStatsCache->settings) ownedSettings.reset(new QSettings("Libris", "Libris"));
+    QSettings &settings = (s_activeStatsCache && s_activeStatsCache->settings) ? *s_activeStatsCache->settings : *ownedSettings;
     QVariantMap meta = resolveBookMetaForStats(filePath, settings);
     QString resolvedPath = meta.value("filePath").toString();
     if (resolvedPath.isEmpty()) resolvedPath = unwrapBookPath(filePath);
@@ -9602,6 +9758,25 @@ QVariantList BookManager::getBookStatsList()
 {
     QVariantList list;
     QSet<QString> seenPaths;
+
+    QSettings sharedSettings("Libris", "Libris");
+    StatsLookupCache cache;
+    cache.settings = &sharedSettings;
+    cache.exactIdx.reserve(m_allBooks.size());
+    cache.lowerNfcIdx.reserve(m_allBooks.size());
+    for (int i = 0; i < m_allBooks.size(); ++i) {
+        QString bp = m_allBooks.at(i).value("filePath").toString();
+        if (!bp.isEmpty()) {
+            cache.exactIdx.insert(bp, i);
+            cache.lowerNfcIdx.insert(bp.normalized(QString::NormalizationForm_C).toLower(), i);
+        }
+    }
+    struct StatsCacheGuard {
+        StatsLookupCache *prev;
+        StatsCacheGuard(StatsLookupCache *cur) : prev(s_activeStatsCache) { s_activeStatsCache = cur; }
+        ~StatsCacheGuard() { s_activeStatsCache = prev; }
+    } cacheGuard(&cache);
+    Q_UNUSED(cacheGuard);
 
     // Pin currently active or last book at top if tracked
     if (!m_currentFilePath.isEmpty()) {

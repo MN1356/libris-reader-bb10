@@ -1,5 +1,6 @@
 #include "TtsManager.hpp"
 #include "EspeakEngine.hpp"
+#include "JsonLite.hpp"
 #include <bb/multimedia/EqualizerPreset>
 #include <QNetworkRequest>
 #include <QNetworkConfigurationManager>
@@ -59,6 +60,7 @@ TtsManager::TtsManager(QObject *parent)
     , m_geminiTestTlsWorker(NULL)
     , m_rateLimitTimer(new QTimer(this))
     , m_prefetchTimer(new QTimer(this))
+    , m_batchCacheTimer(new QTimer(this))
     , m_rateLimitRetryCount(0)
     , m_pendingRetryIndex(0)
     , m_pendingRetryLang("")
@@ -185,16 +187,20 @@ TtsManager::TtsManager(QObject *parent)
 
     m_prefetchTimer->setSingleShot(true);
     connect(m_prefetchTimer, SIGNAL(timeout()), this, SLOT(onPrefetchTimerTimeout()));
+
+    m_batchCacheTimer->setSingleShot(true);
+    connect(m_batchCacheTimer, SIGNAL(timeout()), this, SLOT(processNextBatchCache()));
 }
 
 TtsManager::~TtsManager()
 {
     if (m_rateLimitTimer) m_rateLimitTimer->stop();
     if (m_prefetchTimer) m_prefetchTimer->stop();
+    if (m_batchCacheTimer) m_batchCacheTimer->stop();
     cancelSleepTimer();
+    cancelTransfers(true, true);
     stop();
     cancelGeminiTest();
-    cancelTransfers(true, true);
 }
 
 bool TtsManager::isActive() const
@@ -506,13 +512,18 @@ void TtsManager::cycleVoice()
 QString TtsManager::voiceDisplayName() const
 {
     if (m_ttsProvider == "espeak") {
-        QString reg = m_espeakViRegion == "vi-vn-x-south" ? "Nam" : (m_espeakViRegion == "vi-vn-x-central" ? "Trung" : "Bắc");
-        return QString::fromUtf8("eSpeak-NG (%1 · %2)").arg(QString::fromUtf8(reg.toUtf8().constData())).arg(m_espeakVariant);
+        QString reg = m_espeakViRegion == "vi-vn-x-south" ? tr("Nam") : (m_espeakViRegion == "vi-vn-x-central" ? tr("Trung") : tr("Bắc"));
+        return QString::fromUtf8("eSpeak-NG (%1 · %2)").arg(reg).arg(m_espeakVariant);
     }
     if (m_ttsProvider == "gemini") {
         return QString("Gemini AI (%1)").arg(m_geminiVoice.isEmpty() ? "Puck" : m_geminiVoice);
     }
     return tr("Google Translate (Tự động)");
+}
+
+void TtsManager::notifyLanguageChanged()
+{
+    emit ttsVoiceChanged(m_ttsVoice);
 }
 
 QString TtsManager::ttsEngine() const
@@ -874,14 +885,12 @@ void TtsManager::retireEspeakWorker(bool waitOnShutdown)
     EspeakSynthWorker *w = m_espeakWorker;
     m_espeakWorker = NULL;
     w->disconnect(this);
-    if (waitOnShutdown) {
-        w->wait(3000);
+    connect(w, SIGNAL(finished()), w, SLOT(deleteLater()));
+    if (waitOnShutdown && w->wait(3000)) {
+        disconnect(w, SIGNAL(finished()), w, SLOT(deleteLater()));
         delete w;
-    } else {
-        connect(w, SIGNAL(finished()), w, SLOT(deleteLater()));
-        if (!w->isRunning()) {
-            w->deleteLater();
-        }
+    } else if (w->isFinished()) {
+        w->deleteLater();
     }
 }
 
@@ -892,7 +901,11 @@ bool TtsManager::playSentenceWithEspeak(int index, const QString &effLang)
 
     int rate = qBound(90, qRound(190.0 * m_speed), 340);
     int pitch = qBound(25, qRound(50.0 * m_pitch), 82);
-    QString wav = m_cacheDir + QString("/espeak_slot_%1.wav").arg(m_espeakSlot++ % 2);
+    // Use per-generation WAV filename so fast skipping never overwrites a file currently playing or synthesizing
+    QString wav = m_cacheDir + QString("/espeak_gen_%1.wav").arg(m_espeakGen);
+    if (m_espeakGen > 3) {
+        QFile::remove(m_cacheDir + QString("/espeak_gen_%1.wav").arg(m_espeakGen - 3));
+    }
     QString spokenText = normalizeTextForTts(m_sentences[index], effLang);
     QString voiceSpec = resolveEspeakVoiceSpec(effLang);
 
@@ -900,6 +913,7 @@ bool TtsManager::playSentenceWithEspeak(int index, const QString &effLang)
     emit loadingChanged(true);
 
     m_espeakWorker = new EspeakSynthWorker(m_espeakGen, index, spokenText, voiceSpec, rate, pitch, wav, 0);
+    connect(m_espeakWorker, SIGNAL(finished()), m_espeakWorker, SLOT(deleteLater()));
     connect(m_espeakWorker, SIGNAL(synthFinished(int,int,bool,QString,QString)),
             this, SLOT(onEspeakSynthFinished(int,int,bool,QString,QString)));
     m_espeakWorker->start();
@@ -913,10 +927,8 @@ void TtsManager::onEspeakSynthFinished(int gen, int index, bool ok, const QStrin
     if (worker == m_espeakWorker) {
         m_espeakWorker = NULL;
     }
-    if (worker) {
-        worker->deleteLater();
-    }
     if (gen != m_espeakGen || !m_active || index != m_currentIndex) {
+        QFile::remove(wavPath);
         return;
     }
     m_loading = false;
@@ -1385,6 +1397,9 @@ void TtsManager::stop()
     if (m_prefetchTimer) {
         m_prefetchTimer->stop();
     }
+    if (m_batchCacheTimer) {
+        m_batchCacheTimer->stop();
+    }
     m_rateLimitRetryCount = 0;
 
     cancelTransfers(false);
@@ -1528,66 +1543,53 @@ static QString escapeJsonString(const QString &s)
 
 static bool parseGeminiAudioResponse(const QByteArray &jsonBytes, QByteArray &outAudioBytes, QString &outErrorMsg)
 {
-    QString jsonStr = QString::fromUtf8(jsonBytes);
+    bool parseOk = false;
+    QVariant rootVar = LibrisJson::parse(jsonBytes, &parseOk);
+    if (!parseOk || rootVar.type() != QVariant::Map) {
+        outErrorMsg = QString::fromUtf8("Lỗi phản hồi JSON từ Gemini API.");
+        return false;
+    }
+    const QVariantMap root = rootVar.toMap();
 
-    // 1. Check for error in JSON
-    int errIdx = jsonStr.indexOf("\"error\"");
-    if (errIdx != -1) {
-        int msgIdx = jsonStr.indexOf("\"message\"", errIdx);
-        if (msgIdx != -1) {
-            int colon = jsonStr.indexOf(":", msgIdx);
-            int q1 = jsonStr.indexOf("\"", colon);
-            int q2 = jsonStr.indexOf("\"", q1 + 1);
-            if (q1 != -1 && q2 != -1) {
-                outErrorMsg = jsonStr.mid(q1 + 1, q2 - q1 - 1);
-            }
-        }
+    // 1. Check for structured API error
+    if (root.contains("error")) {
+        const QVariantMap errObj = root.value("error").toMap();
+        outErrorMsg = errObj.value("message").toString().trimmed();
         if (outErrorMsg.isEmpty()) {
             outErrorMsg = QString::fromUtf8("Lỗi phản hồi từ Gemini API.");
         }
         return false;
     }
 
-    // 2. Extract mimeType
+    // 2. Locate inlineData { mimeType, data } inside candidates[].content.parts[]
     QString mimeType = "audio/mp3";
-    int mimeIdx = jsonStr.indexOf("\"mimeType\"");
-    if (mimeIdx != -1) {
-        int colon = jsonStr.indexOf(":", mimeIdx);
-        int q1 = jsonStr.indexOf("\"", colon);
-        int q2 = jsonStr.indexOf("\"", q1 + 1);
-        if (q1 != -1 && q2 != -1) {
-            mimeType = jsonStr.mid(q1 + 1, q2 - q1 - 1).trimmed();
+    QString b64;
+    const QVariantList candidates = root.value("candidates").toList();
+    for (int c = 0; c < candidates.size() && b64.isEmpty(); ++c) {
+        const QVariantList parts = candidates.at(c).toMap().value("content").toMap().value("parts").toList();
+        for (int p = 0; p < parts.size(); ++p) {
+            const QVariantMap inlineData = parts.at(p).toMap().value("inlineData").toMap();
+            if (!inlineData.isEmpty() && inlineData.contains("data")) {
+                b64 = inlineData.value("data").toString().trimmed();
+                QString mt = inlineData.value("mimeType").toString().trimmed();
+                if (!mt.isEmpty()) mimeType = mt;
+                break;
+            }
         }
     }
 
-    // 3. Extract base64 data
-    int dataIdx = jsonStr.indexOf("\"data\"");
-    if (dataIdx == -1) {
+    if (b64.isEmpty()) {
         outErrorMsg = QString::fromUtf8("Phản hồi từ Gemini không chứa dữ liệu âm thanh.");
         return false;
     }
 
-    int colon = jsonStr.indexOf(":", dataIdx);
-    int q1 = jsonStr.indexOf("\"", colon);
-    if (q1 == -1) {
-        outErrorMsg = QString::fromUtf8("Dữ liệu âm thanh Base64 không đúng định dạng.");
-        return false;
-    }
-
-    int q2 = jsonStr.indexOf("\"", q1 + 1);
-    if (q2 == -1) {
-        outErrorMsg = QString::fromUtf8("Dữ liệu âm thanh Base64 bị cắt ngắn.");
-        return false;
-    }
-
-    QString b64 = jsonStr.mid(q1 + 1, q2 - q1 - 1);
     QByteArray rawAudio = QByteArray::fromBase64(b64.toLatin1());
     if (rawAudio.size() < 100) {
         outErrorMsg = QString::fromUtf8("Dữ liệu âm thanh nhận từ Gemini quá ngắn.");
         return false;
     }
 
-    // 4. Container check: RIFF WAV or ID3/MP3 header
+    // 3. Container check: RIFF WAV or ID3/MP3 header
     bool isWav = (rawAudio.size() >= 4 && memcmp(rawAudio.constData(), "RIFF", 4) == 0);
     bool isMp3 = false;
     if (rawAudio.size() >= 3) {
@@ -1607,7 +1609,7 @@ static bool parseGeminiAudioResponse(const QByteArray &jsonBytes, QByteArray &ou
             if (rEnd == -1) rEnd = mimeType.indexOf(" ", rIdx);
             if (rEnd == -1) rEnd = mimeType.length();
             int parsedRate = mimeType.mid(rIdx, rEnd - rIdx).toInt();
-            if (parsedRate > 0) sRate = parsedRate;
+            if (parsedRate >= 8000 && parsedRate <= 96000) sRate = parsedRate;
         }
         outAudioBytes = createWavHeader(rawAudio.size(), sRate, 1, 16) + rawAudio;
     }
@@ -1629,8 +1631,9 @@ bool TtsManager::dispatchProviderRequest(const QString &text, const QString &lan
         }
 
         QString model = normalizeGeminiTtsModel(m_geminiModel);
-        QString urlStr = QString("https://generativelanguage.googleapis.com/v1beta/models/%1:generateContent?key=%2")
-                             .arg(model, m_geminiApiKey.trimmed());
+        QString encodedModel = QString::fromUtf8(QUrl::toPercentEncoding(model));
+        QString urlStr = QString("https://generativelanguage.googleapis.com/v1beta/models/%1:generateContent")
+                             .arg(encodedModel);
 
         QString voice = m_geminiVoice.trimmed().isEmpty() ? "Puck" : m_geminiVoice.trimmed();
         QString styleKey = m_geminiStyle.trimmed().toLower();
@@ -1645,13 +1648,15 @@ bool TtsManager::dispatchProviderRequest(const QString &text, const QString &lan
             promptText = QString("[%1] %2").arg(m_geminiStyle.trimmed(), text);
         }
         QString escapedPromptText = escapeJsonString(promptText);
+        QString escapedVoice = escapeJsonString(voice);
 
         QString jsonBody = QString(
             "{\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"%1\"}]}],"
             "\"generationConfig\":{\"responseModalities\":[\"AUDIO\"],\"speechConfig\":{\"voiceConfig\":{\"prebuiltVoiceConfig\":{\"voiceName\":\"%2\"}}}}}"
-        ).arg(escapedPromptText, voice);
+        ).arg(escapedPromptText, escapedVoice);
 
         TlsHttpWorker *worker = new TlsHttpWorker(urlStr, "application/json", QString(), this);
+        worker->addHeader("x-goog-api-key", m_geminiApiKey.trimmed());
         worker->setPostData(jsonBody.toUtf8(), "application/json");
         worker->setProperty("index", index);
         worker->setProperty("lang", lang);
@@ -1736,7 +1741,7 @@ void TtsManager::handleAudioData(int index, const QString &lang, const QString &
         } else if (mode == "batch") {
             m_cachingIndex++;
             emit cacheProgressChanged(m_cachingIndex, m_sentences.size());
-            QTimer::singleShot(1500, this, SLOT(processNextBatchCache()));
+            if (m_isCaching && m_batchCacheTimer) m_batchCacheTimer->start(1500);
         }
     } else {
         if (mode == "play" && index == m_currentIndex) {
@@ -1748,7 +1753,7 @@ void TtsManager::handleAudioData(int index, const QString &lang, const QString &
         } else if (mode == "batch") {
             m_cachingIndex++;
             emit cacheProgressChanged(m_cachingIndex, m_sentences.size());
-            QTimer::singleShot(1500, this, SLOT(processNextBatchCache()));
+            if (m_isCaching && m_batchCacheTimer) m_batchCacheTimer->start(1500);
         }
     }
 }
@@ -2044,7 +2049,7 @@ void TtsManager::processPlayResult(bool ok, int statusCode, const QByteArray &da
 
     if (provider == "google") {
         int nextEp = googleEndpointIdx + 1;
-        if (nextEp < s_googleEndpointCount && idx == m_currentIndex) {
+        if (nextEp < s_googleEndpointCount && idx == m_currentIndex && idx >= 0 && idx < m_sentences.size()) {
             qDebug() << "[TtsManager] Google auto-failover: switching from" << s_googleEndpoints[googleEndpointIdx].name
                      << "to" << s_googleEndpoints[nextEp].name << "for sentence" << idx;
             QString text = m_sentences[idx];
@@ -2298,8 +2303,8 @@ void TtsManager::processBatchResult(bool ok, int statusCode, const QByteArray &d
 {
     if (statusCode == 429) {
         qDebug() << "[TtsManager] Batch cache hit rate limit (429) on item" << idx << "-> backing off 4000ms";
-        if (m_isCaching) {
-            QTimer::singleShot(4000, this, SLOT(processNextBatchCache()));
+        if (m_isCaching && m_batchCacheTimer) {
+            m_batchCacheTimer->start(4000);
         }
         return;
     }
@@ -2326,7 +2331,7 @@ void TtsManager::processBatchResult(bool ok, int statusCode, const QByteArray &d
 
     if (provider == "google") {
         int nextEp = googleEndpointIdx + 1;
-        if (nextEp < s_googleEndpointCount && m_isCaching && idx == m_cachingIndex) {
+        if (nextEp < s_googleEndpointCount && m_isCaching && idx == m_cachingIndex && idx >= 0 && idx < m_sentences.size()) {
             QString text = m_sentences[idx];
             if (dispatchProviderRequest(text, lang, idx, "batch",
                                         m_batchCacheReply, m_batchCacheTlsWorker,
@@ -2341,7 +2346,7 @@ void TtsManager::processBatchResult(bool ok, int statusCode, const QByteArray &d
     emit cacheProgressChanged(m_cachingIndex, m_sentences.size());
 
     if (m_isCaching && m_cachingIndex < m_sentences.size()) {
-        QTimer::singleShot(1500, this, SLOT(processNextBatchCache()));
+        if (m_batchCacheTimer) m_batchCacheTimer->start(1500);
     } else {
         m_isCaching = false;
         emit isCachingChanged(false);
@@ -2393,21 +2398,24 @@ void TtsManager::testGeminiApiKey(const QString &keyToTest)
     emit geminiTestStatusChanged(m_geminiTestStatus);
 
     QString model = normalizeGeminiTtsModel(m_geminiModel);
+    QString encodedModel = QString::fromUtf8(QUrl::toPercentEncoding(model));
     QString voice = m_geminiVoice.trimmed().isEmpty() ? "Puck" : m_geminiVoice.trimmed();
 
-    QString urlStr = QString("https://generativelanguage.googleapis.com/v1beta/models/%1:generateContent?key=%2")
-                         .arg(model, key);
+    QString urlStr = QString("https://generativelanguage.googleapis.com/v1beta/models/%1:generateContent")
+                         .arg(encodedModel);
 
     QString testPhrase = QString::fromUtf8("Libris xin chào! Kết nối API thành công.");
     QString escapedPhrase = escapeJsonString(testPhrase);
+    QString escapedVoice = escapeJsonString(voice);
 
     QString jsonBody = QString(
         "{\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"%1\"}]}],"
         "\"generationConfig\":{\"responseModalities\":[\"AUDIO\"],\"speechConfig\":{\"voiceConfig\":{\"prebuiltVoiceConfig\":{\"voiceName\":\"%2\"}}}}}"
-    ).arg(escapedPhrase, voice);
+    ).arg(escapedPhrase, escapedVoice);
 
     m_geminiTestTime.start();
     TlsHttpWorker *worker = new TlsHttpWorker(urlStr, "application/json", QString(), this);
+    worker->addHeader("x-goog-api-key", key);
     worker->setPostData(jsonBody.toUtf8(), "application/json");
     worker->setProperty("model", model);
     connect(worker, SIGNAL(requestFinished(bool,int,QByteArray,QString)),

@@ -100,6 +100,7 @@ private Q_SLOTS:
     void onCoverReplyFinished();
     void onCoverTlsFinished(bool ok, int httpStatus, const QByteArray &data, const QString &errorString);
     void onReplyTimeout();
+    void onReplyActivity();
     void onSslErrors(const QList<QSslError> &errors);
     void onNamSslErrors(QNetworkReply *reply, const QList<QSslError> &errors);
 
@@ -135,6 +136,7 @@ private:
     QString m_downloadStatus;
     QString m_currentTitle;
     QString m_currentUrl;
+    QString m_catalogOriginUrl;
     bool m_hasSearch;
     QString m_searchUrlTemplate;
     QString m_nextPageUrl;

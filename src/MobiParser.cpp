@@ -81,15 +81,17 @@ QByteArray MobiParser::readRecord(int index)
         return QByteArray();
     }
 
-    quint32 offset = m_recordOffsets[index];
-    quint32 nextOffset = (index + 1 < m_recordOffsets.size()) ? m_recordOffsets[index + 1] : (quint32)m_file.size();
+    qint64 fileSize = m_file.size();
+    qint64 offset = (qint64)m_recordOffsets[index];
+    qint64 nextOffset = (index + 1 < m_recordOffsets.size()) ? (qint64)m_recordOffsets[index + 1] : fileSize;
+    if (nextOffset > fileSize) nextOffset = fileSize;
 
-    if (nextOffset < offset || offset >= (quint32)m_file.size()) {
+    if (nextOffset < offset || offset >= fileSize) {
         return QByteArray();
     }
 
     qint64 len = nextOffset - offset;
-    if (len <= 0 || len > 100 * 1024 * 1024) { // 100MB sanity limit
+    if (len <= 0 || len > 16 * 1024 * 1024) { // 16MB per-record sanity limit
         return QByteArray();
     }
 
@@ -259,15 +261,21 @@ bool MobiParser::open(const QString &filePath, bool metadataOnly)
     }
 
     // Decompress text records (records 1 to textRecordCount)
+    static const int MAX_MOBI_DECOMP_BYTES = 48 * 1024 * 1024;
     int maxTextRecords = qMin((int)textRecordCount, numRecords - 1);
     QByteArray fullData;
-    fullData.reserve(textLength > 0 ? textLength : (maxTextRecords * 4096));
+    quint64 reserveHint = (textLength > 0) ? (quint64)textLength : ((quint64)maxTextRecords * 4096ULL);
+    fullData.reserve((int)qMin<quint64>(reserveHint, (quint64)32 * 1024 * 1024));
 
     for (int r = 1; r <= maxTextRecords; ++r) {
         QByteArray rec = readRecord(r);
         if (rec.isEmpty()) continue;
 
         QByteArray decomp = decompressRecord(rec);
+        if (fullData.size() + decomp.size() > MAX_MOBI_DECOMP_BYTES) {
+            qWarning() << "[MobiParser] Decompressed text exceeded 48MB safety cap:" << filePath;
+            break;
+        }
         fullData.append(decomp);
     }
 
@@ -341,7 +349,12 @@ void MobiParser::parseExth(const QByteArray &rec0, quint32 exthOffset)
             m_kf8BoundaryIndex = (int)readBE32((const unsigned char*)data.constData());
         } else if ((recType == 201 || recType == 202) && data.size() >= 4 && m_coverRecordIndex < 0) { // Cover offset relative to firstImageIndex
             quint32 coverOffset = readBE32((const unsigned char*)data.constData());
-            m_coverRecordIndex = (int)(m_firstImageIndex + coverOffset);
+            if (coverOffset != 0xFFFFFFFFu && m_firstImageIndex != 0xFFFFFFFFu) {
+                quint64 covRec = (quint64)m_firstImageIndex + (quint64)coverOffset;
+                if (covRec < (quint64)m_recordOffsets.size()) {
+                    m_coverRecordIndex = (int)covRec;
+                }
+            }
         }
     }
 }
@@ -433,9 +446,9 @@ bool MobiParser::parseKf8Section(int kf8HeaderRecIdx, bool metadataOnly)
     // Parse EXTH in KF8 header
     quint32 exthFlags = (recHdr.size() >= 132) ? readBE32(pRec + 128) : 0;
     if (exthFlags & 0x40) {
-        quint32 exthOffset = 16 + mobiHeaderLen;
-        if (exthOffset + 12 <= (quint32)recHdr.size() && recHdr.mid(exthOffset, 4) == "EXTH") {
-            parseExth(recHdr, exthOffset);
+        quint64 exthOffset = 16ULL + (quint64)mobiHeaderLen;
+        if (exthOffset + 12ULL <= (quint64)recHdr.size() && recHdr.mid((int)exthOffset, 4) == "EXTH") {
+            parseExth(recHdr, (quint32)exthOffset);
         }
     }
 
@@ -462,15 +475,21 @@ bool MobiParser::parseKf8Section(int kf8HeaderRecIdx, bool metadataOnly)
     }
 
     // Decompress KF8 text records
+    static const int MAX_KF8_DECOMP_BYTES = 48 * 1024 * 1024;
     int startRec = kf8HeaderRecIdx + 1;
     int endRec = qMin((int)(kf8HeaderRecIdx + textRecordCount), m_recordOffsets.size() - 1);
     QByteArray fullData;
-    fullData.reserve(textLength > 0 ? textLength : (textRecordCount * 4096));
+    quint64 kf8Reserve = (textLength > 0) ? (quint64)textLength : ((quint64)textRecordCount * 4096ULL);
+    fullData.reserve((int)qMin<quint64>(kf8Reserve, (quint64)32 * 1024 * 1024));
 
     for (int r = startRec; r <= endRec; ++r) {
         QByteArray rec = readRecord(r);
         if (rec.isEmpty()) continue;
         QByteArray decomp = decompressRecord(rec);
+        if (fullData.size() + decomp.size() > MAX_KF8_DECOMP_BYTES) {
+            qWarning() << "[MobiParser] KF8 decompressed text exceeded 48MB safety cap:" << m_filePath;
+            break;
+        }
         fullData.append(decomp);
     }
 
@@ -522,13 +541,14 @@ bool MobiParser::parseKf8Section(int kf8HeaderRecIdx, bool metadataOnly)
 
 QByteArray MobiParser::decompressPalmDoc(const unsigned char *src, int len)
 {
+    static const int MAX_PALMDOC_OUT = 2 * 1024 * 1024;
     QByteArray out;
     out.reserve(4096);
     int i = 0;
-    while (i < len) {
+    while (i < len && out.size() < MAX_PALMDOC_OUT) {
         unsigned char c = src[i++];
         if (c >= 1 && c <= 8) {
-            while (c-- > 0 && i < len) {
+            while (c-- > 0 && i < len && out.size() < MAX_PALMDOC_OUT) {
                 out.append((char)src[i++]);
             }
         } else if (c <= 0x7F) {
@@ -543,7 +563,7 @@ QByteArray MobiParser::decompressPalmDoc(const unsigned char *src, int len)
             int length = (c2 & 0x07) + 3;
             int start = out.size() - distance;
             if (distance > 0 && start >= 0) {
-                for (int k = 0; k < length; ++k) {
+                for (int k = 0; k < length && out.size() < MAX_PALMDOC_OUT; ++k) {
                     out.append(out.at(start + k));
                 }
             }
@@ -604,9 +624,12 @@ bool MobiParser::loadHuffTables()
         m_maxcode[cl] = (((quint64)mx + 1) << (32 - cl)) - 1;
     }
 
-    // Read CDIC records
-    for (quint32 c = 1; c < m_huffRecordCount; ++c) {
-        QByteArray cdicRec = readRecord(m_huffRecordIndex + c);
+    // Read CDIC records (bounded by actual record count & dictionary cap)
+    static const int MAX_CDIC_ENTRIES = 100000;
+    quint32 maxAvailable = (quint32)m_recordOffsets.size() - m_huffRecordIndex;
+    quint32 cdicLimit = qMin(m_huffRecordCount, maxAvailable);
+    for (quint32 c = 1; c < cdicLimit && m_dictionary.size() < MAX_CDIC_ENTRIES; ++c) {
+        QByteArray cdicRec = readRecord((int)(m_huffRecordIndex + c));
         if (cdicRec.size() < 16 || cdicRec.mid(0, 4) != "CDIC") {
             continue;
         }
@@ -617,6 +640,9 @@ bool MobiParser::loadHuffTables()
         if (bits > 16) continue;
         quint32 remaining = phrases > (quint32)m_dictionary.size() ? phrases - (quint32)m_dictionary.size() : 0;
         quint32 n = qMin((quint32)(1u << bits), remaining);
+        if ((quint64)m_dictionary.size() + n > (quint64)MAX_CDIC_ENTRIES) {
+            n = (quint32)(MAX_CDIC_ENTRIES - m_dictionary.size());
+        }
 
         for (quint32 i = 0; i < n; ++i) {
             if (16 + (i + 1) * 2 > (quint32)cdicRec.size()) break;
@@ -671,7 +697,7 @@ QByteArray MobiParser::huffUnpack(const unsigned char *src, int len, int depth)
         if (codelen <= 0) break;
         n -= codelen;
         bitsLeft -= codelen;
-        if (bitsLeft <= 0) break;
+        if (bitsLeft < 0) break;
 
         quint64 diff = maxcode >= (quint64)code ? (maxcode - code) : 0;
         qint64 r = (qint64)(diff >> (32 - codelen));
@@ -682,6 +708,8 @@ QByteArray MobiParser::huffUnpack(const unsigned char *src, int len, int depth)
             QByteArray raw = m_dictionary[(int)r];
             m_dictionary[(int)r] = huffUnpack((const unsigned char*)raw.constData(), raw.size(), depth + 1);
         }
+        static const int MAX_HUFF_OUT = 2 * 1024 * 1024;
+        if (out.size() + m_dictionary[(int)r].size() > MAX_HUFF_OUT) break;
         out.append(m_dictionary[(int)r]);
     }
     return out;

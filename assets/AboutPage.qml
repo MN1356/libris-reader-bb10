@@ -5,6 +5,7 @@ Page {
     id: aboutPage
 
     signal closeRequested()
+    signal settingsRequested()
 
     actionBarVisibility: ChromeVisibility.Visible
 
@@ -28,8 +29,7 @@ Page {
                 Shortcut { key: "S" }
             ]
             onTriggered: {
-                aboutPage.closeRequested();
-                app.openSettings();
+                aboutPage.settingsRequested();
             }
         }
     ]

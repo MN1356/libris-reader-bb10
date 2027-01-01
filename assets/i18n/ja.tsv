@@ -176,7 +176,7 @@ Page	ページ
 Page 	ページ 
 Cover Page	表紙
 Find	検索
-Read aloud	音声読み上げ
+Read aloud	読み上げ
 Read Aloud (TTS)	音声読み上げ (TTS)
 Stop reading	読み上げを停止
 Stop TTS	TTSを停止
@@ -1685,3 +1685,11 @@ Too many wrong attempts. Wait 30s and try again.	誤入力が多すぎます。3
 PIN session changed or expired. Please unlock again.	PINセッションが変更または期限切れになりました。再度ロック解除してください。
 PIN unlocked	PINロック解除完了
 Lock	ロック
+North	北部
+South	南部
+Invalid URL (only HTTP/HTTPS supported).	無効な URL です（HTTP/HTTPS のみ対応）。
+Invalid redirect URL.	無効なリダイレクト URL です。
+Invalid download URL.	無効なダウンロード URL です。
+Invalid download redirect URL.	無効なダウンロードリダイレクト URL です。
+Could not write book file to storage.	書籍ファイルをストレージに書き込めませんでした。
+✗ Failed to play downloaded sample audio.	✗ ダウンロードしたサンプル音声を再生できませんでした。

@@ -235,6 +235,13 @@ void WiFiDropServer::onNewConnection()
         QTcpSocket *socket = m_server->nextPendingConnection();
         if (!socket) continue;
 
+        if (m_clients.size() >= 16) {
+            socket->close();
+            socket->deleteLater();
+            continue;
+        }
+        socket->setReadBufferSize(131072);
+
         ClientContext *ctx = new ClientContext();
         m_clients.insert(socket, ctx);
 
@@ -252,14 +259,25 @@ void WiFiDropServer::onClientReadyRead()
 
     ClientContext *ctx = m_clients.value(socket);
     if (!ctx || ctx->state == ClientContext::STATE_SENDING_FILE || ctx->state == ClientContext::STATE_DONE) {
-        socket->readAll();
+        socket->read(65536);
         return;
     }
     ctx->lastActivityMs = QDateTime::currentMSecsSinceEpoch();
-    QByteArray incoming = socket->readAll();
-    ctx->buffer.append(incoming);
-
-    processClient(socket, ctx);
+    while (socket->bytesAvailable() > 0 && m_clients.contains(socket) && ctx->state != ClientContext::STATE_DONE) {
+        qint64 readLimit = 65536;
+        if (ctx->state == ClientContext::STATE_CLIP_BODY) {
+            const qint64 remaining = qMin<qint64>(ctx->contentLength, 2 * 1024 * 1024) - ctx->buffer.size();
+            if (remaining <= 0) { processClient(socket, ctx); break; }
+            readLimit = qMin(readLimit, remaining);
+        }
+        QByteArray incoming = socket->read(readLimit);
+        if (incoming.isEmpty()) break;
+        ctx->buffer.append(incoming);
+        processClient(socket, ctx);
+        if (!m_clients.contains(socket) || ctx->state == ClientContext::STATE_DONE || (ctx->state != ClientContext::STATE_CLIP_BODY && ctx->buffer.size() >= 262144)) {
+            break;
+        }
+    }
 }
 
 void WiFiDropServer::onClientBytesWritten(qint64 bytes)
@@ -345,7 +363,14 @@ void WiFiDropServer::pumpAsyncFileChunk(QTcpSocket *socket, ClientContext *ctx)
     char buf[65536];
     while (ctx->file && !ctx->file->atEnd() && socket->bytesToWrite() < 131072) {
         qint64 n = ctx->file->read(buf, CHUNK_SIZE);
-        if (n <= 0) break;
+        if (n < 0) {
+            ctx->file->close();
+            delete ctx->file;
+            ctx->file = NULL;
+            finishClient(socket, ctx, true);
+            return;
+        }
+        if (n == 0) break;
         if (socket->write(buf, n) < 0) {
             finishClient(socket, ctx, true);
             return;
@@ -524,40 +549,30 @@ void WiFiDropServer::processClient(QTcpSocket *socket, ClientContext *ctx)
             } else if (routePath == "/download") {
                 QUrl reqUrl = QUrl::fromEncoded(("http://localhost" + ctx->path).toUtf8());
                 QString reqPath = reqUrl.queryItemValue("path");
-                QString canon = QFileInfo(reqPath).canonicalFilePath();
-                QString fnameLower = QFileInfo(canon).fileName().toLower();
-                bool isPrivateDataFile = fnameLower.startsWith("libris_userdata.") ||
-                                         fnameLower == "libris_highlights.json" ||
-                                         fnameLower == "libris_bookmarks.json" ||
-                                         fnameLower == "libris_vocab.json" ||
-                                         fnameLower == "library_books.dat" ||
-                                         fnameLower.endsWith(".librisbackup") ||
-                                         fnameLower.startsWith(".");
-                bool allowed = !canon.isEmpty() && !isPrivateDataFile && (
-                    canon.startsWith("/accounts/1000/shared/books/") ||
-                    canon.startsWith("/accounts/1000/shared/documents/") ||
-                    canon.startsWith("/accounts/1000/shared/downloads/") ||
-                    canon.startsWith("/accounts/1000/removable/sdcard/") ||
-                    canon.startsWith("/accounts/1000/removable/sdcard2/")
-                );
-                if (!allowed && !canon.isEmpty() && !isPrivateDataFile) {
+                QFileInfo fi(reqPath);
+                QString canon = fi.canonicalFilePath();
+                QFileInfo canonFi(canon);
+                QString dlExt = canonFi.suffix().toLower();
+                bool isAllowedBookExt = (dlExt == "epub" || dlExt == "pdf" || dlExt == "mobi" ||
+                                         dlExt == "azw" || dlExt == "azw3" || dlExt == "kf8" ||
+                                         dlExt == "prc" || dlExt == "fb2" || dlExt == "cbz" ||
+                                         dlExt == "djvu" || dlExt == "djv" || dlExt == "txt" ||
+                                         dlExt == "md" || dlExt == "markdown" || dlExt == "html" || dlExt == "htm");
+                bool allowed = false;
+                if (!canon.isEmpty() && canonFi.isFile() && isAllowedBookExt) {
                     BookManager *bm = qobject_cast<BookManager*>(parent());
                     if (bm) {
-                        const QStringList folders = bm->scanFolders();
-                        for (int f = 0; f < folders.size(); ++f) {
-                            QString rootCanon = QFileInfo(folders.at(f)).canonicalFilePath();
-                            if (!rootCanon.isEmpty()) {
-                                if (!rootCanon.endsWith('/')) rootCanon += '/';
-                                if (canon.startsWith(rootCanon)) {
-                                    allowed = true;
-                                    break;
-                                }
+                        const QVariantList books = bm->allBooksSnapshot();
+                        for (int bi = 0; bi < books.size(); ++bi) {
+                            if (QFileInfo(books.at(bi).toMap().value("filePath").toString()).canonicalFilePath() == canon) {
+                                allowed = true;
+                                break;
                             }
                         }
                     }
                 }
-                if (allowed && QFile::exists(canon)) {
-                    startAsyncFileDownload(socket, ctx, canon, QFileInfo(canon).fileName());
+                if (allowed) {
+                    startAsyncFileDownload(socket, ctx, canon, canonFi.fileName());
                     return;
                 } else {
                     sendResponse(socket, 404, "Not Found", "text/plain", "File not found or restricted");
@@ -630,9 +645,11 @@ void WiFiDropServer::processClient(QTcpSocket *socket, ClientContext *ctx)
         QString partHeadersStr = QString::fromUtf8(partHeaders.constData(), partHeaders.size());
 
         QString fileName;
+        bool alreadyDecoded = false;
         QRegExp fnStarRx("filename\\*=UTF-8''([^;\\r\\n]+)", Qt::CaseInsensitive);
         if (fnStarRx.indexIn(partHeadersStr) != -1) {
             fileName = QUrl::fromPercentEncoding(fnStarRx.cap(1).trimmed().toUtf8());
+            alreadyDecoded = true;
         } else {
             QRegExp fnRx("filename=\"([^\"]+)\"");
             if (fnRx.indexIn(partHeadersStr) != -1) {
@@ -645,13 +662,20 @@ void WiFiDropServer::processClient(QTcpSocket *socket, ClientContext *ctx)
             }
         }
 
-        if (fileName.contains("%")) {
+        if (!alreadyDecoded && fileName.contains("%")) {
             fileName = QUrl::fromPercentEncoding(fileName.toUtf8());
         }
-        fileName = fileName.trimmed();
-        fileName.remove('\r').remove('\n');
+        // Strip NUL and all ASCII control characters before path/extension checks
+        QString cleanedName;
+        cleanedName.reserve(fileName.size());
+        for (int ci = 0; ci < fileName.size(); ++ci) {
+            ushort u = fileName.at(ci).unicode();
+            if (u >= 0x20 && u != 0x7F) cleanedName.append(fileName.at(ci));
+        }
+        fileName = cleanedName.trimmed();
         fileName = QFileInfo(fileName).fileName();
         fileName.replace(QRegExp("[\\\\/:*?\"<>|]"), "_");
+        while (fileName.startsWith('.')) fileName.remove(0, 1);
         if (fileName.isEmpty() || fileName == "." || fileName == "..") {
             fileName = QString("book_%1.bin").arg(QDateTime::currentMSecsSinceEpoch());
         }
@@ -679,12 +703,17 @@ void WiFiDropServer::processClient(QTcpSocket *socket, ClientContext *ctx)
             QString base = fi.completeBaseName();
             QString ext = fi.suffix();
             int counter = 1;
-            while (QFile::exists(finalPath)) {
+            while (QFile::exists(finalPath) && counter < 10000) {
                 if (ext.isEmpty()) {
                     finalPath = QString("%1/%2 (%3)").arg(targetDir).arg(base).arg(counter++);
                 } else {
                     finalPath = QString("%1/%2 (%3).%4").arg(targetDir).arg(base).arg(counter++).arg(ext);
                 }
+            }
+            if (QFile::exists(finalPath)) {
+                sendResponse(socket, 409, "Conflict", "application/json", "{\"success\":false,\"error\":\"Too many duplicate filenames\"}");
+                finishClient(socket, ctx);
+                return;
             }
             ctx->fileName = QFileInfo(finalPath).fileName();
         }

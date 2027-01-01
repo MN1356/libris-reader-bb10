@@ -6,7 +6,9 @@
 #include <QCryptographicHash>
 #include <QByteArray>
 #include <QTextCodec>
+#include <QRegExp>
 #include <QDebug>
+#include <cstring>
 
 Fb2Parser::Fb2Parser()
     : m_title("Tài liệu FB2")
@@ -130,7 +132,18 @@ void Fb2Parser::parseBinaries(const pugi::xml_node &root)
 {
     for (pugi::xml_node bin = root.child("binary"); bin; bin = bin.next_sibling("binary")) {
         QString id = QString::fromUtf8(bin.attribute("id").value()).trimmed();
-        QString data = QString::fromLatin1(bin.child_value()).remove(QChar('\n')).remove(QChar('\r')).remove(QChar(' ')).remove(QChar('\t'));
+        const char *raw = bin.child_value();
+        QString data;
+        if (raw) {
+            data.reserve(strlen(raw));
+            for (const char *p = raw; *p; ++p) {
+                unsigned char c = static_cast<unsigned char>(*p);
+                if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+                    (c >= '0' && c <= '9') || c == '+' || c == '/' || c == '=') {
+                    data.append(QLatin1Char(*p));
+                }
+            }
+        }
         if (!id.isEmpty() && !data.isEmpty()) {
             m_binaries.insert(id, data);
         }
@@ -182,6 +195,10 @@ QString Fb2Parser::renderNode(const pugi::xml_node &child)
         QString typeVal = QString::fromUtf8(child.attribute("type").value()).trimmed().toLower();
         QString inner = renderNodeChildren(child);
         if (!hrefVal.isEmpty()) {
+            QString lowHref = hrefVal.toLower();
+            if (lowHref.startsWith("javascript:") || lowHref.startsWith("vbscript:") || lowHref.startsWith("data:")) {
+                return inner;
+            }
             QString clsAttr = (typeVal == "note" || hrefVal.startsWith('#')) ? " class=\"noteref\"" : QString();
             QString aId = QString::fromUtf8(child.attribute("id").value()).trimmed();
             QString idAttr = aId.isEmpty() ? QString() : QString(" id=\"%1\"").arg(escapeHtml(aId));
@@ -392,8 +409,8 @@ bool Fb2Parser::open(const QString &filePath, bool metadataOnly)
     }
 
     pugi::xml_document doc;
-    // pugixml only understands UTF-8/UTF-16/Latin-1: transcode legacy encodings
-    // (windows-1251, koi8-r, ...) which are very common in FB2 files.
+    // Fast path for metadataOnly scans: extract <description> (and cover binary if present)
+    // without building a multi-MB pugixml DOM of the entire book.
     QByteArray rawXml;
     {
         QFile xmlFile(filePath);
@@ -401,15 +418,108 @@ bool Fb2Parser::open(const QString &filePath, bool metadataOnly)
             qWarning() << "[Fb2Parser] Cannot open FB2 file:" << filePath;
             return false;
         }
+        if (metadataOnly && fi.size() > 64 * 1024) {
+            QByteArray headChunk = xmlFile.read(256 * 1024);
+            QByteArray headLower = headChunk.toLower();
+            int descStart = headLower.indexOf("<description");
+            int descEnd = (descStart >= 0) ? headLower.indexOf("</description>", descStart) : -1;
+            if (descStart >= 0 && descEnd > descStart) {
+                QByteArray xmlDecl;
+                int declStart = headLower.indexOf("<?xml");
+                int declEnd = (declStart >= 0) ? headLower.indexOf("?>", declStart) : -1;
+                if (declStart >= 0 && declEnd > declStart && declStart < descStart) {
+                    xmlDecl = headChunk.mid(declStart, declEnd - declStart + 2);
+                }
+                QByteArray miniXml = xmlDecl + "<FictionBook>" + headChunk.mid(descStart, (descEnd + 14) - descStart) + "</FictionBook>";
+                // Transcode legacy encodings on miniXml only
+                QByteArray hLow = xmlDecl.toLower();
+                int encPos = hLow.indexOf("encoding");
+                if (encPos != -1) {
+                    int eqPos = hLow.indexOf('=', encPos + 8);
+                    int q1 = (eqPos != -1) ? eqPos + 1 : -1;
+                    while (q1 >= 0 && q1 < hLow.size() && (hLow.at(q1) == ' ' || hLow.at(q1) == '\t')) ++q1;
+                    if (q1 >= 0 && q1 < hLow.size()) {
+                        char quote = hLow.at(q1);
+                        int q2 = hLow.indexOf(quote, q1 + 1);
+                        if ((quote == '"' || quote == '\'') && q2 > q1) {
+                            QByteArray encName = hLow.mid(q1 + 1, q2 - q1 - 1).trimmed();
+                            if (encName != "utf-8" && encName != "utf8" && !encName.isEmpty()) {
+                                QTextCodec *codec = QTextCodec::codecForName(encName);
+                                if (codec) {
+                                    QByteArray utf8 = codec->toUnicode(miniXml).toUtf8();
+                                    int dEnd = utf8.indexOf("?>");
+                                    if (dEnd != -1) {
+                                        utf8 = QByteArray("<?xml version=\"1.0\" encoding=\"utf-8\"?>") + utf8.mid(dEnd + 2);
+                                    }
+                                    miniXml = utf8;
+                                }
+                            }
+                        }
+                    }
+                }
+                pugi::xml_document miniDoc;
+                if (miniDoc.load_buffer(miniXml.constData(), miniXml.size())) {
+                    pugi::xml_node miniRoot = miniDoc.child("FictionBook");
+                    pugi::xml_node ti = miniRoot.child("description").child("title-info");
+                    if (ti) {
+                        parseTitleInfo(ti);
+                        if (!m_coverBinaryId.isEmpty()) {
+                            QString targetId = m_coverBinaryId.startsWith('#') ? m_coverBinaryId.mid(1) : m_coverBinaryId;
+                            xmlFile.seek(0);
+                            QByteArray allBytes = xmlFile.readAll();
+                            bool asciiId = true;
+                            for (int i = 0; i < targetId.size(); ++i) {
+                                if (targetId.at(i).unicode() > 127) { asciiId = false; break; }
+                            }
+                            int tagOpen = 0;
+                            while (asciiId && (tagOpen = allBytes.indexOf("<binary", tagOpen)) >= 0) {
+                                if (tagOpen + 7 < allBytes.size() && !QChar::fromLatin1(allBytes.at(tagOpen + 7)).isSpace()) {
+                                    tagOpen += 7;
+                                    continue;
+                                }
+                                int tagGt = allBytes.indexOf('>', tagOpen);
+                                if (tagGt < 0) break;
+                                QString tag = QString::fromUtf8(allBytes.mid(tagOpen, tagGt - tagOpen + 1));
+                                QRegExp idRx("\\s+id\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')");
+                                if (idRx.indexIn(tag) >= 0 && (idRx.cap(1) + idRx.cap(2)).compare(targetId, Qt::CaseInsensitive) == 0) {
+                                    int tagClose = allBytes.indexOf("</binary>", tagGt);
+                                    if (tagClose < 0) break;
+                                    QByteArray data = allBytes.mid(tagGt + 1, tagClose - tagGt - 1);
+                                    data.replace("\r", "").replace("\n", "").replace(" ", "").replace("\t", "");
+                                    if (!data.isEmpty()) m_binaries.insert(targetId, QString::fromLatin1(data));
+                                    break;
+                                }
+                                tagOpen = tagGt + 1;
+                            }
+                        }
+                        if (m_coverBinaryId.isEmpty() || !m_binaries.isEmpty()) {
+                            xmlFile.close();
+                            return true;
+                        }
+                        // Fall back to the full XML parser for legacy encodings or unmatched IDs.
+                        close();
+                        m_filePath = filePath;
+
+                    }
+                }
+            }
+            xmlFile.seek(0);
+        }
         rawXml = xmlFile.readAll();
         xmlFile.close();
     }
     {
-        QByteArray head = rawXml.left(200).toLower();
-        int encPos = head.indexOf("encoding=");
+        int startOff = 0;
+        if (rawXml.size() >= 3 && (unsigned char)rawXml[0] == 0xEF && (unsigned char)rawXml[1] == 0xBB && (unsigned char)rawXml[2] == 0xBF) {
+            startOff = 3;
+        }
+        QByteArray head = rawXml.mid(startOff, 256).trimmed().toLower();
+        int encPos = head.indexOf("encoding");
         if (head.startsWith("<?xml") && encPos != -1) {
-            int q1 = encPos + 9;
-            if (q1 < head.size()) {
+            int eqPos = head.indexOf('=', encPos + 8);
+            int q1 = (eqPos != -1) ? eqPos + 1 : -1;
+            while (q1 >= 0 && q1 < head.size() && (head.at(q1) == ' ' || head.at(q1) == '\t')) ++q1;
+            if (q1 >= 0 && q1 < head.size()) {
                 char quote = head.at(q1);
                 int q2 = head.indexOf(quote, q1 + 1);
                 if ((quote == '"' || quote == '\'') && q2 > q1) {
@@ -419,7 +529,7 @@ bool Fb2Parser::open(const QString &filePath, bool metadataOnly)
                         if (codec) {
                             QByteArray utf8 = codec->toUnicode(rawXml).toUtf8();
                             int declEnd = utf8.indexOf("?>");
-                            if (utf8.startsWith("<?xml") && declEnd != -1) {
+                            if (declEnd != -1) {
                                 utf8 = QByteArray("<?xml version=\"1.0\" encoding=\"utf-8\"?>") + utf8.mid(declEnd + 2);
                             }
                             rawXml = utf8;
@@ -430,6 +540,7 @@ bool Fb2Parser::open(const QString &filePath, bool metadataOnly)
         }
     }
     pugi::xml_parse_result result = doc.load_buffer(rawXml.constData(), rawXml.size());
+    rawXml.clear();
     if (!result) {
         qWarning() << "[Fb2Parser] XML parse error:" << result.description() << "at offset:" << result.offset;
         return false;
@@ -451,7 +562,18 @@ bool Fb2Parser::open(const QString &filePath, bool metadataOnly)
             for (pugi::xml_node bin = root.child("binary"); bin; bin = bin.next_sibling("binary")) {
                 QString id = QString::fromUtf8(bin.attribute("id").value()).trimmed();
                 if (id.compare(targetId, Qt::CaseInsensitive) == 0 || id.contains("cover", Qt::CaseInsensitive)) {
-                    QString data = QString::fromLatin1(bin.child_value()).remove(QChar('\n')).remove(QChar('\r')).remove(QChar(' ')).remove(QChar('\t'));
+                    const char *raw = bin.child_value();
+                    QString data;
+                    if (raw) {
+                        data.reserve(strlen(raw));
+                        for (const char *p = raw; *p; ++p) {
+                            unsigned char c = static_cast<unsigned char>(*p);
+                            if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+                                (c >= '0' && c <= '9') || c == '+' || c == '/' || c == '=') {
+                                data.append(QLatin1Char(*p));
+                            }
+                        }
+                    }
                     if (!id.isEmpty() && !data.isEmpty()) {
                         m_binaries.insert(id, data);
                         if (id.compare(targetId, Qt::CaseInsensitive) == 0) break;
@@ -474,6 +596,27 @@ bool Fb2Parser::open(const QString &filePath, bool metadataOnly)
         } else {
             mainBody = b;
             parseBody(b);
+        }
+    }
+
+    // Release inline image binaries already rendered into m_chapterHtmls (keep only cover binary)
+    if (!m_binaries.isEmpty()) {
+        QString coverKey;
+        QString coverVal;
+        if (!m_coverBinaryId.isEmpty()) {
+            QString targetId = m_coverBinaryId.startsWith('#') ? m_coverBinaryId.mid(1) : m_coverBinaryId;
+            foreach (const QString &key, m_binaries.keys()) {
+                if (key.compare(targetId, Qt::CaseInsensitive) == 0) {
+                    coverKey = key;
+                    break;
+                }
+                if (coverKey.isEmpty() && key.contains("cover", Qt::CaseInsensitive)) coverKey = key;
+            }
+            coverVal = m_binaries.value(coverKey);
+        }
+        m_binaries.clear();
+        if (!coverKey.isEmpty()) {
+            m_binaries.insert(coverKey, coverVal);
         }
     }
 
@@ -549,12 +692,15 @@ QString Fb2Parser::extractCover(const QString &cacheDir)
     }
 
     if (!m_binaries.contains(binId)) {
+        QString fallback;
         foreach (const QString &k, m_binaries.keys()) {
-            if (k.compare(binId, Qt::CaseInsensitive) == 0 || k.contains("cover", Qt::CaseInsensitive)) {
+            if (k.compare(binId, Qt::CaseInsensitive) == 0) {
                 binId = k;
                 break;
             }
+            if (fallback.isEmpty() && k.contains("cover", Qt::CaseInsensitive)) fallback = k;
         }
+        if (!m_binaries.contains(binId) && !fallback.isEmpty()) binId = fallback;
     }
 
     if (!m_binaries.contains(binId)) {

@@ -145,17 +145,18 @@ static QString cleanHtmlEntities(QString text)
     return text.trimmed();
 }
 
-static QString extractAllNodeText(const pugi::xml_node &node)
+static QString extractAllNodeText(const pugi::xml_node &node, int depth = 0)
 {
+    if (depth >= 64) return QString();
     QString result;
     for (pugi::xml_node_iterator it = node.begin(); it != node.end(); ++it) {
         if (it->type() == pugi::node_pcdata || it->type() == pugi::node_cdata) {
             result += QString::fromUtf8(it->value()) + " ";
         } else if (it->type() == pugi::node_element) {
-            result += extractAllNodeText(*it) + " ";
+            result += extractAllNodeText(*it, depth + 1) + " ";
         }
     }
-    return cleanHtmlEntities(result);
+    return (depth == 0) ? cleanHtmlEntities(result) : result;
 }
 
 static inline QString fastBaseNameLower(const QString &path)
@@ -515,6 +516,7 @@ static void parseNcxNavPoint(const pugi::xml_node &nav, int level, const QString
                              QList<EpubTocEntry> &outToc, QSet<int> &titledChapters,
                              QList<EpubChapter> &chapters)
 {
+    if (!nav || level >= 64) return;
     QString navLabel;
     pugi::xml_node textNode = nav.child("navLabel").child("text");
     if (textNode) navLabel = extractAllNodeText(textNode);
@@ -593,7 +595,7 @@ static void parseNavList(const pugi::xml_node &listNode, int level, const QStrin
                          QList<EpubTocEntry> &outToc, QSet<int> &titledChapters,
                          QList<EpubChapter> &chapters)
 {
-    if (!listNode) return;
+    if (!listNode || level >= 64) return;
 
     for (pugi::xml_node li = listNode.child("li"); li; li = li.next_sibling("li")) {
         pugi::xml_node aNode = findDirectAnchor(li);
@@ -1327,16 +1329,23 @@ void EpubParser::resolveFallbackChapterTitles(const QAtomicInt *cancelFlag)
         return;
     }
 
+    QHash<int, QList<int> > tocIndicesByChapter;
+    tocIndicesByChapter.reserve(m_tocEntries.size());
+    for (int k = 0; k < m_tocEntries.size(); ++k) {
+        tocIndicesByChapter[m_tocEntries[k].chapterIndex].append(k);
+    }
+
     for (int i = 0; i < m_chapters.size(); ++i) {
         if (cancelFlag && cancelFlag->operator int() != 0) {
             return;
         }
         if (m_chapters[i].id == "libris_cover_page") continue;
 
+        const QList<int> tocIdxs = tocIndicesByChapter.value(i);
         bool needsTitle = isGenericTitle(m_chapters[i].title);
         if (!needsTitle) {
-            for (int k = 0; k < m_tocEntries.size(); ++k) {
-                if (m_tocEntries[k].chapterIndex == i && isGenericTitle(m_tocEntries[k].title)) {
+            for (int t = 0; t < tocIdxs.size(); ++t) {
+                if (isGenericTitle(m_tocEntries[tocIdxs.at(t)].title)) {
                     needsTitle = true;
                     break;
                 }
@@ -1349,10 +1358,9 @@ void EpubParser::resolveFallbackChapterTitles(const QAtomicInt *cancelFlag)
                 QString newTitle = combineChapterTitle(m_chapters[i].title, extracted, i + 1);
                 if (!isGenericTitle(newTitle)) {
                     m_chapters[i].title = newTitle;
-                    for (int k = 0; k < m_tocEntries.size(); ++k) {
-                        if (m_tocEntries[k].chapterIndex == i) {
-                            m_tocEntries[k].title = combineChapterTitle(m_tocEntries[k].title, newTitle, i + 1);
-                        }
+                    for (int t = 0; t < tocIdxs.size(); ++t) {
+                        const int k = tocIdxs.at(t);
+                        m_tocEntries[k].title = combineChapterTitle(m_tocEntries[k].title, newTitle, i + 1);
                     }
                 }
             }
@@ -1573,26 +1581,35 @@ QString EpubParser::getChapterContent(int index, const QString &cacheDir)
                     QString targetDir = cacheDir.isEmpty() ? (QDir::tempPath() + "/libris_epub") : (cacheDir + "/epub");
                     QString bookHash = QCryptographicHash::hash(m_filePath.toUtf8(), QCryptographicHash::Md5).toHex().left(10);
                     QString entryHash = QCryptographicHash::hash(fullEntry.toUtf8(), QCryptographicHash::Md5).toHex().left(12);
-                    QString scaledPath = targetDir + "/" + bookHash + "_" + entryHash + "_1080.jpg";
-                    QFile cachedFile(scaledPath);
-                    if (cachedFile.exists() && cachedFile.size() > 0 && cachedFile.open(QIODevice::ReadOnly)) {
-                        uriBytes = cachedFile.readAll();
-                        cachedFile.close();
-                        uriHint = QString("scaled.jpg");
+                    QString scaledPathJpg = targetDir + "/" + bookHash + "_" + entryHash + "_1080.jpg";
+                    QString scaledPathPng = targetDir + "/" + bookHash + "_" + entryHash + "_1080.png";
+                    QString cachedPath = (QFile::exists(scaledPathPng) && QFileInfo(scaledPathPng).size() > 0)
+                        ? scaledPathPng
+                        : ((QFile::exists(scaledPathJpg) && QFileInfo(scaledPathJpg).size() > 0) ? scaledPathJpg : QString());
+                    if (!cachedPath.isEmpty()) {
+                        QFile cachedFile(cachedPath);
+                        if (cachedFile.open(QIODevice::ReadOnly)) {
+                            uriBytes = cachedFile.readAll();
+                            cachedFile.close();
+                            uriHint = cachedPath;
+                        }
                     } else {
                         QImage img;
                         if (img.loadFromData(imgBytes) && !img.isNull()) {
                             if (img.width() > 1080 || img.height() > 1080) {
                                 img = img.scaled(1080, 1080, Qt::KeepAspectRatio, Qt::SmoothTransformation);
                             }
+                            bool keepPng = img.hasAlphaChannel();
                             QByteArray scaledBytes;
                             QBuffer buf(&scaledBytes);
-                            if (buf.open(QIODevice::WriteOnly) && img.save(&buf, "JPG", 82) &&
+                            if (buf.open(QIODevice::WriteOnly) &&
+                                img.save(&buf, keepPng ? "PNG" : "JPG", keepPng ? -1 : 82) &&
                                 scaledBytes.size() > 0 && scaledBytes.size() < imgBytes.size()) {
                                 uriBytes = scaledBytes;
-                                uriHint = QString("scaled.jpg");
+                                uriHint = keepPng ? QString("scaled.png") : QString("scaled.jpg");
+                                QString outPath = keepPng ? scaledPathPng : scaledPathJpg;
                                 if (QDir().mkpath(targetDir)) {
-                                    QFile outScaled(scaledPath);
+                                    QFile outScaled(outPath);
                                     if (outScaled.open(QIODevice::WriteOnly)) {
                                         outScaled.write(scaledBytes);
                                         outScaled.close();
@@ -1637,9 +1654,17 @@ QString EpubParser::getChapterContent(int index, const QString &cacheDir)
         }
     }
 
-    // LRU eviction: limit in-memory cached chapters to 8 to avoid OOM
-    while (m_chapterCacheLru.size() >= 8) {
+    // Byte-budget + count LRU eviction (cap at 16MB UTF-16 or 8 chapters to avoid OOM on illustrated books)
+    static const qint64 MAX_EPUB_CACHE_BYTES = 16LL * 1024 * 1024;
+    qint64 cachedBytes = (qint64)text.size() * 2;
+    for (QHash<int, QString>::const_iterator it = m_chapterContentCache.constBegin();
+         it != m_chapterContentCache.constEnd(); ++it) {
+        cachedBytes += (qint64)it.value().size() * 2;
+    }
+    while (!m_chapterCacheLru.isEmpty() &&
+           (m_chapterCacheLru.size() >= 8 || cachedBytes > MAX_EPUB_CACHE_BYTES)) {
         int oldest = m_chapterCacheLru.takeFirst();
+        cachedBytes -= (qint64)m_chapterContentCache.value(oldest).size() * 2;
         m_chapterContentCache.remove(oldest);
     }
     m_chapterContentCache.insert(index, text);
@@ -1736,25 +1761,38 @@ QString EpubParser::bookCss(const QString &cacheDir)
         else if (!cssDir.endsWith('/')) cssDir += "/";
 
         if (!cacheDir.isEmpty()) {
+            QDir().mkpath(cacheDir);
+            QString bookKeyPrefix = QString(QCryptographicHash::hash(m_filePath.toUtf8(), QCryptographicHash::Md5).toHex()).left(12) + "_";
             int pos = 0;
             QSet<QString> rawUrls;
             while ((pos = urlRx.indexIn(css, pos)) != -1) {
                 QString u = urlRx.cap(1).trimmed();
-                if (!u.isEmpty() && !u.startsWith("http:") && !u.startsWith("https:") && !u.startsWith("data:") && !u.startsWith("file:")) {
+                QString uLow = u.toLower();
+                if (!u.isEmpty() && !uLow.startsWith("http:") && !uLow.startsWith("https:") && !uLow.startsWith("data:") && !uLow.startsWith("file:")) {
                     rawUrls.insert(u);
                 }
                 pos += urlRx.matchedLength();
             }
 
             foreach (const QString &u, rawUrls) {
-                QString decodedU = QString::fromUtf8(QUrl::fromPercentEncoding(u.toUtf8()).toUtf8());
+                QString cleanU = u;
+                int qIdx = cleanU.indexOf('?');
+                if (qIdx >= 0) cleanU = cleanU.left(qIdx);
+                int hIdx = cleanU.indexOf('#');
+                if (hIdx >= 0) cleanU = cleanU.left(hIdx);
+                QString decodedU = QString::fromUtf8(QUrl::fromPercentEncoding(cleanU.toUtf8()).toUtf8());
                 QString rel = decodedU;
                 if (rel.startsWith("./")) rel.remove(0, 2);
                 QString fullEntry = QDir::cleanPath(cssDir + rel);
                 while (fullEntry.startsWith('/')) fullEntry.remove(0, 1);
 
-                QString hash = QString(QCryptographicHash::hash(fullEntry.toUtf8(), QCryptographicHash::Md5).toHex());
-                QString ext = QFileInfo(fullEntry).suffix().toLower();
+                QString hash = bookKeyPrefix + QString(QCryptographicHash::hash(fullEntry.toUtf8(), QCryptographicHash::Md5).toHex());
+                QString rawExt = QFileInfo(fullEntry).suffix().toLower();
+                QString ext;
+                for (int ei = 0; ei < rawExt.size() && ext.size() < 8; ++ei) {
+                    QChar ch = rawExt.at(ei);
+                    if ((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9')) ext.append(ch);
+                }
                 if (ext.isEmpty()) ext = "ttf";
                 bool isCssImg = (ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "gif" || ext == "svg" || ext == "svgz" || ext == "webp");
                 QString cssResolvedUrl;
@@ -1767,7 +1805,7 @@ QString EpubParser::bookCss(const QString &cacheDir)
                 }
                 if (cssResolvedUrl.isEmpty()) {
                     QString localPath = cacheDir + "/" + hash + "." + ext;
-                    if (!QFile::exists(localPath)) {
+                    if (!QFile::exists(localPath) || QFileInfo(localPath).size() == 0) {
                         QByteArray fBytes = readZipEntry(fullEntry);
                         if (fBytes.isEmpty()) {
                             fBytes = readZipEntry(QFileInfo(fullEntry).fileName());
@@ -1780,7 +1818,7 @@ QString EpubParser::bookCss(const QString &cacheDir)
                             }
                         }
                     }
-                    if (QFile::exists(localPath)) {
+                    if (QFile::exists(localPath) && QFileInfo(localPath).size() > 0) {
                         cssResolvedUrl = "file://" + localPath;
                     }
                 }
@@ -1798,6 +1836,8 @@ QString EpubParser::bookCss(const QString &cacheDir)
             }
         }
 
+        // Prevent embedded CSS from breaking out of <style> block
+        css.replace(QRegExp("</\\s*style", Qt::CaseInsensitive), "<\\/style");
         // Clean out @page rules that might conflict with screen paging
         css.remove(QRegExp("@page\\s*\\{[^\\}]*\\}", Qt::CaseInsensitive));
 

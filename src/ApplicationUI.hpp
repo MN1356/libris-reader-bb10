@@ -36,6 +36,7 @@ public:
     Q_INVOKABLE void promptExit();
     Q_INVOKABLE void shareFile(const QString &filePath, const QString &mimeType = "image/png");
     Q_INVOKABLE void shareText(const QString &text);
+    Q_INVOKABLE void disableFocusHighlight(QObject *obj);
 
 signals:
     void openBookRequested(const QString &filePath);
@@ -59,6 +60,7 @@ public slots:
     void onHardExitTimeout();
     void onDebugCaptureTimeout();
     void onOrientationChanged(bb::cascades::UIOrientation::Type orientation);
+    void onRetranslateMenu();
 
 private:
     BookManager m_bookManager;

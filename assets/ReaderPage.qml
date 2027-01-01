@@ -4,42 +4,6 @@ import bb.system 1.2
 Page {
     id: readerPage
 
-    // =========================================================================
-    // NATIVE BLACKBERRY 10 TOP SWIPE-DOWN APPLICATION MENU (Inside Reader)
-    // =========================================================================
-    Menu.definition: MenuDefinition {
-        helpAction: HelpActionItem {
-            title: qsTr("Giới Thiệu") + Retranslate.onLanguageChanged
-            imageSource: "asset:///icons/ic_info.png"
-            onTriggered: {
-                app.showAbout();
-            }
-        }
-        settingsAction: SettingsActionItem {
-            title: qsTr("Cài Đặt") + Retranslate.onLanguageChanged
-            imageSource: "asset:///icons/ic_settings.png"
-            onTriggered: {
-                readerPage.openSettingsSheet(false);
-            }
-        }
-        actions: [
-            ActionItem {
-                title: qsTr("Trang chủ") + Retranslate.onLanguageChanged
-                imageSource: "asset:///icons/ic_home.png"
-                onTriggered: {
-                    app.switchToTab("home");
-                }
-            },
-            ActionItem {
-                title: qsTr("Thoát") + Retranslate.onLanguageChanged
-                imageSource: "asset:///icons/ic_exit.png"
-                onTriggered: {
-                    app.promptExit();
-                }
-            }
-        ]
-    }
-
     property variant navPane: null
     property bool fullscreenMode: true
     property bool showDisplayHud: false
@@ -66,14 +30,17 @@ Page {
     property real cbzZoomScale: 1.0
     property variant jumpHistory: []
     property variant activeSettingsSheet: null
+    property bool _settingsSheetVisible: false
 
     function openSettingsSheet(toTts) {
         if (!activeSettingsSheet) {
             activeSettingsSheet = settingsSheetDef.createObject(readerPage);
             activeSettingsSheet.closed.connect(function() {
+                readerPage._settingsSheetVisible = false;
                 readerRootContainer.requestFocus();
             });
         }
+        _settingsSheetVisible = true;
         if (toTts && activeSettingsSheet.openToTts) {
             activeSettingsSheet.openToTts();
         } else {
@@ -89,6 +56,8 @@ Page {
     property variant _highlightNoteSheet: null
     property bool _isClosing: false
     property bool _activated: false
+    property bool _noteSheetVisible: false
+    property bool _dictSheetVisible: false
     property double _htmlLoadT0: 0
 
     function getBookDetailSheet() {
@@ -112,7 +81,8 @@ Page {
     function getDictSheet() {
         if (!_dictSheet) {
             _dictSheet = dictSheetDef.createObject(readerPage);
-            _dictSheet.closed.connect(function() { readerRootContainer.requestFocus(); });
+            _dictSheet.opened.connect(function() { readerPage._dictSheetVisible = true; });
+            _dictSheet.closed.connect(function() { readerPage._dictSheetVisible = false; readerRootContainer.requestFocus(); });
         }
         return _dictSheet;
     }
@@ -120,10 +90,10 @@ Page {
     function getPdfOcrTextSheet() {
         if (!_pdfOcrTextSheet) {
             _pdfOcrTextSheet = pdfOcrTextSheetDef.createObject(readerPage);
-            _pdfOcrTextSheet.closed.connect(function() { readerRootContainer.requestFocus(); });
+            _pdfOcrTextSheet.closed.connect(function() { if (!readerPage._dictSheetVisible) readerRootContainer.requestFocus(); });
             _pdfOcrTextSheet.switchToReflowRequested.connect(function() { bookManager.setIsPdfReflow(true); });
-            _pdfOcrTextSheet.lookupRequested.connect(function(word) { readerPage.getDictSheet().openWithWord(word); });
-            _pdfOcrTextSheet.translateRequested.connect(function(text) { readerPage.getDictSheet().openWithSentence(text); });
+            _pdfOcrTextSheet.lookupRequested.connect(function(word) { readerPage._dictSheetVisible = true; readerPage.getDictSheet().openWithWord(word); });
+            _pdfOcrTextSheet.translateRequested.connect(function(text) { readerPage._dictSheetVisible = true; readerPage.getDictSheet().openWithSentence(text); });
         }
         return _pdfOcrTextSheet;
     }
@@ -131,10 +101,14 @@ Page {
     function getHighlightSheet() {
         if (!_highlightSheet) {
             _highlightSheet = highlightSheetDef.createObject(readerPage);
-            _highlightSheet.closed.connect(function() { readerRootContainer.requestFocus(); });
+            _highlightSheet.closed.connect(function() { if (!readerPage._noteSheetVisible) readerRootContainer.requestFocus(); });
             _highlightSheet.highlightJumpRequested.connect(function(highlightId) {
                 readerPage.pushJumpHistory();
                 webView.evaluateJavaScript("if (typeof scrollToHighlight === 'function') scrollToHighlight(" + JSON.stringify(highlightId) + ");");
+            });
+            _highlightSheet.editNoteRequested.connect(function(highlightId, text, note, color, bookTitle) {
+                readerPage._noteSheetVisible = true;
+                readerPage.getHighlightNoteSheet().openForHighlight(highlightId, text, note, color, bookTitle, "");
             });
         }
         return _highlightSheet;
@@ -143,7 +117,7 @@ Page {
     function getHighlightNoteSheet() {
         if (!_highlightNoteSheet) {
             _highlightNoteSheet = highlightNoteSheetDef.createObject(readerPage);
-            _highlightNoteSheet.closed.connect(function() { readerRootContainer.requestFocus(); });
+            _highlightNoteSheet.closed.connect(function() { readerPage._noteSheetVisible = false; readerRootContainer.requestFocus(); });
             _highlightNoteSheet.savedCallback.connect(function(highlightId, note, color) {
                 if (bookManager.isPdf && !bookManager.isPdfReflow) {
                     pdfScrollView.refreshPdfHighlights();
@@ -157,6 +131,14 @@ Page {
             });
         }
         return _highlightNoteSheet;
+    }
+
+    function safeDecodeUri(raw) {
+        try {
+            return decodeURIComponent(raw);
+        } catch (e) {
+            return raw;
+        }
     }
 
     function pushJumpHistory() {
@@ -182,7 +164,7 @@ Page {
         var target = arr.pop();
         jumpHistory = arr;
         if (target.chapter !== bookManager.currentChapterIndex) {
-            bookManager.goToChapter(bookManager.isPdf && !bookManager.isPdfReflow ? (target.chapter + 1) : target.chapter);
+            bookManager.goToChapter(target.chapter);
         } else if (!bookManager.isPdf || bookManager.isPdfReflow) {
             webView.evaluateJavaScript("if (typeof goToPage === 'function') goToPage(" + target.page + ");");
         }
@@ -486,7 +468,9 @@ Page {
         background: bookManager.theme == "dark" ? Color.create("#000000") : 
                     (bookManager.theme == "sepia" ? Color.create("#F4ECD8") : Color.create("#FFFFFF"))
 
-        focusPolicy: FocusPolicy.KeyAndTouch
+        // Programmatic requestFocus() still routes Q10/Classic/Passport keys here,
+        // without triggering BB10's primaryColor focus-highlight tint over the reader.
+        focusPolicy: FocusPolicy.None
         inputRoute.primaryKeyTarget: true
 
         Container {
@@ -593,7 +577,7 @@ Page {
                 interval: 200
                 repeat: false
                 onTriggered: {
-                    readerRootContainer.requestFocus();
+                    if (!readerPage._settingsSheetVisible && !readerPage._noteSheetVisible && !readerPage._dictSheetVisible) readerRootContainer.requestFocus();
                 }
             },
             Timer {
@@ -674,11 +658,9 @@ Page {
                         onLayoutFrameChanged: {
                             if (layoutFrame.height > 0) {
                                 webView.preferredHeight = layoutFrame.height;
-                                webView.minHeight = layoutFrame.height;
                             }
                             if (layoutFrame.width > 0) {
                                 webView.preferredWidth = layoutFrame.width;
-                                webView.minWidth = layoutFrame.width;
                             }
                         }
                     }
@@ -736,11 +718,11 @@ Page {
                             var pendingAnc = bookManager.consumePendingScrollAnchor();
                             var initJs = "window.isChromeVisible = " + (!readerPage.fullscreenMode) + "; ";
                             if (pendingHl && pendingHl !== "") {
-                                var escHl = pendingHl.replace(/\\/g, "\\\\").replace(new RegExp("\x27", "g"), "\\\x27");
-                                initJs += "if (typeof scrollToHighlight === 'function') { scrollToHighlight('" + escHl + "'); setTimeout(function() { scrollToHighlight('" + escHl + "'); }, 120); setTimeout(function() { scrollToHighlight('" + escHl + "'); }, 320); }";
+                                var escHl = JSON.stringify(pendingHl);
+                                initJs += "if (typeof scrollToHighlight === 'function') { scrollToHighlight(" + escHl + "); setTimeout(function() { scrollToHighlight(" + escHl + "); }, 120); setTimeout(function() { scrollToHighlight(" + escHl + "); }, 320); }";
                             } else if (pendingAnc && pendingAnc !== "") {
-                                var escAnc = pendingAnc.replace(/\\/g, "\\\\").replace(new RegExp("\x27", "g"), "\\\x27");
-                                initJs += "if (typeof scrollToAnchor === 'function') scrollToAnchor('" + escAnc + "');";
+                                var escAnc = JSON.stringify(pendingAnc);
+                                initJs += "if (typeof scrollToAnchor === 'function') scrollToAnchor(" + escAnc + ");";
                             } else {
                                 initJs += "if (typeof readingMode !== 'undefined' && readingMode === 'scroll') { if (typeof savedTargetScroll !== 'undefined' && savedTargetScroll > 0) { var vp = document.getElementById('reader-viewport'); if (vp) vp.scrollTop = savedTargetScroll; if (typeof updatePageInfo === 'function') updatePageInfo(); } else if (typeof savedTargetPage !== 'undefined' && savedTargetPage > 1 && typeof goToPage === 'function') { goToPage(savedTargetPage); } else if (typeof updatePageInfo === 'function') { updatePageInfo(); } } else { if (typeof savedTargetPage !== 'undefined' && savedTargetPage > 1 && typeof goToPage === 'function') { goToPage(savedTargetPage); } else if (typeof savedTargetScroll !== 'undefined' && savedTargetScroll > 0) { var vp = document.getElementById('reader-viewport'); var h = window.innerHeight || (vp ? vp.clientHeight : 0) || 720; var p = Math.floor(savedTargetScroll / h) + 1; if (typeof goToPage === 'function') goToPage(p); } else if (typeof updatePageInfo === 'function') { updatePageInfo(); } }";
                             }
@@ -750,8 +732,8 @@ Page {
                                 var idxPending = readerPage.pendingSearchMatchIndex;
                                 readerPage.pendingSearchQuery = "";
                                 readerPage.pendingSearchMatchIndex = -1;
-                                var escQ = qPending.replace(/\\/g, "\\\\").replace(new RegExp("\x27", "g"), "\\\x27");
-                                var searchJs = "if (typeof searchInPage === 'function') { searchInPage('" + escQ + "', false); ";
+                                var escQ = JSON.stringify(qPending);
+                                var searchJs = "if (typeof searchInPage === 'function') { searchInPage(" + escQ + ", false); ";
                                 if (idxPending >= 0) {
                                     searchJs += "if (typeof jumpToMatch === 'function') jumpToMatch(" + idxPending + "); ";
                                 }
@@ -794,7 +776,7 @@ Page {
                         } else if (str.indexOf("textSelected:") === 0) {
                             var rawText = str.substr(13);
                             if (rawText.length > 0) {
-                                readerPage.selectedText = decodeURIComponent(rawText);
+                                readerPage.selectedText = readerPage.safeDecodeUri(rawText);
                             } else {
                                 readerPage.selectedText = "";
                                 if (!readerPage.searchOverlayOpen) {
@@ -804,31 +786,31 @@ Page {
                         } else if (str.indexOf("copyText:") === 0) {
                             var rawText = str.substr(9);
                             if (rawText.length > 0) {
-                                var txt = decodeURIComponent(rawText);
+                                var txt = readerPage.safeDecodeUri(rawText);
                                 bookManager.copyText(txt);
                             }
                         } else if (str.indexOf("speakText:") === 0) {
                             var rawText = str.substr(10);
                             if (rawText.length > 0) {
-                                var txt = decodeURIComponent(rawText);
+                                var txt = readerPage.safeDecodeUri(rawText);
                                 ttsManager.startWithText(txt, "", false);
                             }
                         } else if (str.indexOf("lookupWord:") === 0) {
                             var rawText = str.substr(11);
                             if (rawText.length > 0) {
-                                var txt = decodeURIComponent(rawText);
+                                var txt = readerPage.safeDecodeUri(rawText);
                                 readerPage.getDictSheet().openWithWord(txt);
                             }
                         } else if (str.indexOf("translateSentence:") === 0) {
                             var rawText = str.substr(18);
                             if (rawText.length > 0) {
-                                var txt = decodeURIComponent(rawText);
+                                var txt = readerPage.safeDecodeUri(rawText);
                                 readerPage.getDictSheet().openWithSentence(txt);
                             }
                         } else if (str.indexOf("searchKeyword:") === 0) {
                             var rawText = str.substr(14);
                             if (rawText.length > 0) {
-                                var txt = decodeURIComponent(rawText);
+                                var txt = readerPage.safeDecodeUri(rawText);
                                 readerPage.openSearchOverlay(txt);
                             }
                         } else if (str.indexOf("searchStats:") === 0) {
@@ -840,7 +822,7 @@ Page {
                         } else if (str.indexOf("requestHighlight:") === 0) {
                             var rawHl = str.substr(17);
                             if (rawHl.length > 0) {
-                                var txtHl = decodeURIComponent(rawHl);
+                                var txtHl = readerPage.safeDecodeUri(rawHl);
                                 var newHlId = bookManager.addHighlight(txtHl, "", "yellow");
                                 webView.evaluateJavaScript("if (typeof highlightTextInContainer === 'function') highlightTextInContainer(document.getElementById('reader-viewport') || document.body, " + JSON.stringify(txtHl) + ", " + JSON.stringify(newHlId) + ", 'yellow', '');");
                                 readerPage.getHighlightNoteSheet().openForHighlight(newHlId, txtHl, "", "yellow");
@@ -855,8 +837,8 @@ Page {
                             var fnPayload = str.substr(13);
                             var fnColon = fnPayload.indexOf(":");
                             if (fnColon !== -1) {
-                                var fnTitle = decodeURIComponent(fnPayload.substring(0, fnColon));
-                                var fnBody = decodeURIComponent(fnPayload.substring(fnColon + 1));
+                                var fnTitle = readerPage.safeDecodeUri(fnPayload.substring(0, fnColon));
+                                var fnBody = readerPage.safeDecodeUri(fnPayload.substring(fnColon + 1));
                                 footnoteOverlayContainer.footnoteTitle = fnTitle.length > 0 ? fnTitle : qsTr("Chú thích");
                                 footnoteOverlayContainer.footnoteBody = fnBody;
                                 footnoteOverlayContainer.visible = true;
@@ -865,15 +847,18 @@ Page {
                             var linkPayload = str.substr(17);
                             var linkColon = linkPayload.indexOf(":");
                             if (linkColon !== -1) {
-                                var linkHref = decodeURIComponent(linkPayload.substring(0, linkColon));
-                                var linkTitle = decodeURIComponent(linkPayload.substring(linkColon + 1));
+                                var linkHref = readerPage.safeDecodeUri(linkPayload.substring(0, linkColon));
+                                var linkTitle = readerPage.safeDecodeUri(linkPayload.substring(linkColon + 1));
                                 bookManager.openInternalLink(linkHref, linkTitle);
                             } else {
-                                bookManager.openInternalLink(decodeURIComponent(linkPayload), "");
+                                bookManager.openInternalLink(readerPage.safeDecodeUri(linkPayload), "");
                             }
                         } else if (str.indexOf("openExternalUrl:") === 0) {
-                            var extUrl = decodeURIComponent(str.substr(16));
-                            Qt.openUrlExternally(extUrl);
+                            var extUrl = readerPage.safeDecodeUri(str.substr(16)).trim();
+                            var extLower = extUrl.toLowerCase();
+                            if (extLower.indexOf("http://") === 0 || extLower.indexOf("https://") === 0 || extLower.indexOf("mailto:") === 0) {
+                                Qt.openUrlExternally(extUrl);
+                            }
                         }
                     }
                 }
@@ -1773,7 +1758,7 @@ Page {
                     var hls = bookManager.currentBookHighlights;
                     if (hls && hls.length > 0) {
                         for (var k = 0; k < hls.length; ++k) {
-                            if (hls[k] && hls[k].chapter === (pg - 1) && hls[k].text) {
+                            if (hls[k] && hls[k].chapterIndex === pg && hls[k].text) {
                                 hasPageHl = true;
                                 break;
                             }
@@ -1794,7 +1779,7 @@ Page {
                     if (hasPageHl && hls && hls.length > 0) {
                         for (var i = 0; i < hls.length; ++i) {
                             var h = hls[i];
-                            if (h && h.chapter === (pg - 1) && h.text) {
+                            if (h && h.chapterIndex === pg && h.text) {
                                 var hex = (h.color === "green") ? "#5522C55E" :
                                           (h.color === "blue") ? "#5538BDF8" :
                                           (h.color === "pink") ? "#55F472B6" :
@@ -2293,7 +2278,7 @@ Page {
                                         var txt = pdfScrollView.selectedPdfText;
                                         if (txt.length > 0) {
                                             var pg = pdfScrollView.selectPage;
-                                            var newHlId = bookManager.addHighlight(txt, "", "yellow", pg - 1, qsTr("Trang %1").arg(pg));
+                                            var newHlId = bookManager.addHighlight(txt, "", "yellow", pg, qsTr("Trang %1").arg(pg));
                                             pdfScrollView.exitDirectSelect();
                                             pdfScrollView.refreshPdfHighlights();
                                             readerPage.getHighlightNoteSheet().openForHighlight(newHlId, txt, "", "yellow");
@@ -3552,13 +3537,13 @@ Page {
 
                     Label {
                         topMargin: bookManager.dp(2)
-                        text: ((bookManager.isPdf && !bookManager.isPdfReflow) ? (qsTr("Trang %1/%2").replace("%1", bookManager.currentChapterIndex).replace("%2", Math.max(1, bookManager.totalChapters)) + " • ") : "") +
+                        text: (((bookManager.isPdf && !bookManager.isPdfReflow) ? (qsTr("Trang %1/%2").replace("%1", bookManager.currentChapterIndex).replace("%2", Math.max(1, bookManager.totalChapters)) + " • ") : "") +
                               (ttsManager.ttsProvider === "gemini" ?
                                (ttsManager.geminiVoice + " • " + ttsManager.geminiModel) :
                                ttsManager.ttsProvider === "espeak" ? ttsManager.voiceDisplayName :
                                (ttsManager.voiceDisplayName !== "" ? ttsManager.voiceDisplayName : qsTr("Google Dịch"))) +
                               " (" + (ttsManager.currentSentenceIndex + 1) + "/" + ttsManager.totalSentences + ")" +
-                              (ttsManager.isSleepTimerActive ? (" • ⏱ " + ttsManager.sleepTimerDisplayStr) : "")
+                              (ttsManager.isSleepTimerActive ? (" • ⏱ " + ttsManager.sleepTimerDisplayStr) : "")) + Retranslate.onLanguageChanged
                         textStyle.base: SystemDefaults.TextStyles.SmallText
                         textStyle.color: bookManager.theme === "dark" ? Color.create("#9C9488") :
                                          (bookManager.theme === "sepia" ? Color.create("#665544") : Color.create("#635B51"))
@@ -4266,6 +4251,7 @@ Page {
     }
 
     function initFocus() {
+        if (_settingsSheetVisible || _noteSheetVisible || _dictSheetVisible) return;
         readerRootContainer.requestFocus();
         if (initialFocusTimer) {
             initialFocusTimer.start();
@@ -4838,7 +4824,7 @@ Page {
         if (k === 32 || u === " ") {
             if (ttsManager.active) {
                 ttsManager.togglePlayPause();
-            } else if (event.isShiftPressed) {
+            } else if (event.shiftPressed) {
                 turnPrev();
             } else if (bookManager.readingMode === "scroll" || (bookManager.isPdf && !bookManager.isPdfReflow)) {
                 scrollLineDown();
@@ -4950,16 +4936,16 @@ Page {
             return;
         }
 
-        // 13. D: Cycle Reading Theme (Dark -> Sepia -> Light -> Dark)
+        // 13. D: Cycle Reading Theme (Dark -> Sepia -> Light -> Dark, or invert on Raster PDF)
         if (u === "d" || k === 68 || k === 100) {
-            var curTheme = bookManager.theme;
-            var nextTheme = "dark";
-            if (curTheme === "dark") nextTheme = "sepia";
-            else if (curTheme === "sepia") nextTheme = "light";
-            else nextTheme = "dark";
-            bookManager.setTheme(nextTheme);
-            readerToast.body = nextTheme === "dark" ? qsTr("Giao diện: Tối (AMOLED)") :
-                              (nextTheme === "sepia" ? qsTr("Giao diện: Vàng dịu (Sepia)") : qsTr("Giao diện: Sáng"));
+            readerPage.toggleTheme();
+            if (bookManager.isPdf && !bookManager.isPdfReflow) {
+                readerToast.body = bookManager.pdfInverted ? qsTr("Giao diện: Tối (AMOLED)") : qsTr("Giao diện: Sáng");
+            } else {
+                var curT = bookManager.theme;
+                readerToast.body = curT === "dark" ? qsTr("Giao diện: Tối (AMOLED)") :
+                                  (curT === "sepia" ? qsTr("Giao diện: Vàng dịu (Sepia)") : qsTr("Giao diện: Sáng"));
+            }
             readerToast.show();
             return;
         }
@@ -5026,16 +5012,14 @@ Page {
 
     function handleRequestScrollToAnchor(anchor) {
         if (anchor && anchor !== "") {
-            var escAnc = anchor.replace(/\\/g, "\\\\").replace(new RegExp("\x27", "g"), "\\\x27");
-            webView.evaluateJavaScript("if (typeof scrollToAnchor === 'function') scrollToAnchor('" + escAnc + "');");
+            webView.evaluateJavaScript("if (typeof scrollToAnchor === 'function') scrollToAnchor(" + JSON.stringify(anchor) + ");");
         }
     }
 
     function handleRequestScrollToHighlight(highlightId) {
         if (highlightId && highlightId !== "" && webView.loadProgress >= 100) {
             bookManager.consumePendingHighlightId();
-            var escHl = highlightId.replace(/\\/g, "\\\\").replace(new RegExp("\x27", "g"), "\\\x27");
-            webView.evaluateJavaScript("if (typeof scrollToHighlight === 'function') scrollToHighlight('" + escHl + "');");
+            webView.evaluateJavaScript("if (typeof scrollToHighlight === 'function') scrollToHighlight(" + JSON.stringify(highlightId) + ");");
         }
     }
 
@@ -5165,8 +5149,8 @@ Page {
         }
         bookManager.searchBook(q, "full");
         if (!bookManager.isPdf || bookManager.isPdfReflow) {
-            var escQ = q.replace(/\\/g, "\\\\").replace(new RegExp("\x27", "g"), "\\\x27");
-            webView.evaluateJavaScript("window._librisLastSearchTerm='" + escQ + "';if(typeof searchInPage==='function'){searchInPage('" + escQ + "',false);}");
+            var escQ = JSON.stringify(q);
+            webView.evaluateJavaScript("window._librisLastSearchTerm=" + escQ + ";if(typeof searchInPage==='function'){searchInPage(" + escQ + ",false);}");
         }
     }
 
@@ -5262,11 +5246,11 @@ Page {
             readerPage.pendingSearchMatchIndex = mIdx;
             bookManager.goToChapter(item.chapterIndex);
         } else {
-            var escQ = q.replace(/\\/g, "\\\\").replace(new RegExp("\x27", "g"), "\\\x27");
+            var escQ = JSON.stringify(q);
             webView.evaluateJavaScript(
-                "if (typeof totalMatches === 'undefined' || totalMatches === 0 || window._librisLastSearchTerm !== '" + escQ + "') {" +
-                "  window._librisLastSearchTerm = '" + escQ + "';" +
-                "  if (typeof searchInPage === 'function') searchInPage('" + escQ + "', false);" +
+                "if (typeof totalMatches === 'undefined' || totalMatches === 0 || window._librisLastSearchTerm !== " + escQ + ") {" +
+                "  window._librisLastSearchTerm = " + escQ + ";" +
+                "  if (typeof searchInPage === 'function') searchInPage(" + escQ + ", false);" +
                 "}" +
                 "if (typeof jumpToMatch === 'function') jumpToMatch(" + mIdx + ");"
             );
@@ -5279,6 +5263,15 @@ Page {
         }
         if (pdfTapTimer) {
             pdfTapTimer.stop();
+        }
+        if (pdfScrollSettleTimer) {
+            pdfScrollSettleTimer.stop();
+        }
+        if (pdfJumpSyncGuardTimer) {
+            pdfJumpSyncGuardTimer.stop();
+        }
+        if (pdfKbdScrollFlushTimer) {
+            pdfKbdScrollFlushTimer.stop();
         }
         if (inertiaTimer) {
             inertiaTimer.stop();
@@ -5349,10 +5342,8 @@ Page {
                 if (typeof bookManager !== "undefined" && bookManager) {
                     bookManager.customFontsChanged.disconnect(readerPage.markFontListDirty);
                     bookManager.languageChanged.disconnect(readerPage.markFontListDirty);
+                    bookManager.languageChanged.disconnect(readerPage.rebuildOverflowActions);
                     bookManager.screenSizeChanged.disconnect(readerPage.handleScreenSizeChanged);
-                    if (bookManager.isLandscape) {
-                        bookManager.setReaderLandscape(false);
-                    }
                 }
             } catch (e) {}
         }
@@ -5369,6 +5360,11 @@ Page {
         try {
             if (readerPage._tocSheet && typeof readerPage._tocSheet.cleanup === "function") {
                 readerPage._tocSheet.cleanup();
+            }
+        } catch (e) {}
+        try {
+            if (readerPage._pdfOcrTextSheet && typeof readerPage._pdfOcrTextSheet.cleanup === "function") {
+                readerPage._pdfOcrTextSheet.cleanup();
             }
         } catch (e) {}
         try {
@@ -5409,6 +5405,8 @@ Page {
         if (readerPage._activated) return;
         readerPage._activated = true;
         bookManager.setIsReaderActive(true);
+        app.disableFocusHighlight(readerRootContainer);
+        app.disableFocusHighlight(pdfScrollView);
         initFocus();
         bookManager.setIsLoadingBook(false);
         if (bookManager.isPdf) {
@@ -5463,6 +5461,7 @@ Page {
         bm.pdfOcrCompleted.connect(pdfScrollView.handlePdfOcrCompleted);
         bm.customFontsChanged.connect(rp.markFontListDirty);
         bm.languageChanged.connect(rp.markFontListDirty);
+        bm.languageChanged.connect(rp.rebuildOverflowActions);
         bm.screenSizeChanged.connect(rp.handleScreenSizeChanged);
         rp.syncScrubberFromBookManager();
         rp.rebuildOverflowActions();
@@ -5547,6 +5546,7 @@ Page {
         if (!bookManager.isSquareScreen) {
             readerPage.addAction(screenRotateAction, ActionBarPlacement.InOverflow);
         }
+        favActionItem.isBookFavorite = bookManager.isFavorite(bookManager.currentFilePath);
     }
 
     function handlePdfJumpToPageRequested(pageNumber) {
@@ -5686,7 +5686,7 @@ Page {
     }
 
     function toggleTheme() {
-        if (bookManager.isPdf) {
+        if (bookManager.isPdf && !bookManager.isPdfReflow) {
             bookManager.togglePdfInvert();
         } else {
             if (bookManager.theme === "dark") {
@@ -5878,6 +5878,7 @@ Page {
             onTriggered: {
                 var nb = bookManager.nextSeriesBook(bookManager.currentFilePath);
                 if (nb && nb.filePath) {
+                    readerPage.jumpHistory = [];
                     bookManager.openBook(nb.filePath);
                 }
             }

@@ -176,7 +176,7 @@ Page	頁碼
 Page 	頁 
 Cover Page	封面頁
 Find	尋找
-Read aloud	語音朗讀
+Read aloud	朗讀
 Read Aloud (TTS)	語音朗讀 (TTS)
 Stop reading	停止朗讀
 Stop TTS	停止 TTS
@@ -1301,7 +1301,7 @@ eSpeak-NG (Offline)	eSpeak-NG（離線）
 Vietnamese regional accent	越南文區域口音
 Northern	北部口音
 Southern	南部口音
-Central	中部口音
+Central	中部
 eSpeak-NG voice style	eSpeak-NG 語音風格
 Female - Smooth	女聲 - 柔順
 Female - Bright	女聲 - 明亮
@@ -1685,3 +1685,11 @@ Too many wrong attempts. Wait 30s and try again.	輸入錯誤次數過多，請�
 PIN session changed or expired. Please unlock again.	PIN 工作階段已變更或過期，請重新解鎖。
 PIN unlocked	PIN 碼已解鎖
 Lock	鎖定
+North	北部
+South	南部
+Invalid URL (only HTTP/HTTPS supported).	無效的 URL（僅支援 HTTP/HTTPS）。
+Invalid redirect URL.	無效的重導向 URL。
+Invalid download URL.	無效的下載 URL。
+Invalid download redirect URL.	無效的下載重導向 URL。
+Could not write book file to storage.	無法將書籍檔案寫入儲存空間。
+✗ Failed to play downloaded sample audio.	✗ 無法播放已下載的範例音訊。

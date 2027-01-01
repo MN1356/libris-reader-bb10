@@ -1301,7 +1301,7 @@ eSpeak-NG (Offline)	eSpeak-NG（离线）
 Vietnamese regional accent	越南语地区口音
 Northern	北部口音
 Southern	南部口音
-Central	中部口音
+Central	中部
 eSpeak-NG voice style	eSpeak-NG 音色风格
 Female - Smooth	女声 - 柔和
 Female - Bright	女声 - 清亮
@@ -1685,3 +1685,11 @@ Too many wrong attempts. Wait 30s and try again.	错误次数过多，请等待 
 PIN session changed or expired. Please unlock again.	PIN 会话已变更或过期，请重新解锁。
 PIN unlocked	PIN 已解锁
 Lock	锁定
+North	北部
+South	南部
+Invalid URL (only HTTP/HTTPS supported).	无效的 URL（仅支持 HTTP/HTTPS）。
+Invalid redirect URL.	无效的重定向 URL。
+Invalid download URL.	无效的下载 URL。
+Invalid download redirect URL.	无效的下载重定向 URL。
+Could not write book file to storage.	无法将书籍文件写入存储。
+✗ Failed to play downloaded sample audio.	✗ 无法播放已下载的示例音频。

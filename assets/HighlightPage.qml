@@ -60,53 +60,6 @@ Page {
         }
     }
 
-    Menu.definition: MenuDefinition {
-        helpAction: HelpActionItem {
-            title: qsTr("Giới Thiệu") + Retranslate.onLanguageChanged
-            imageSource: "asset:///icons/ic_info.png"
-            onTriggered: {
-                app.showAbout();
-            }
-        }
-        settingsAction: SettingsActionItem {
-            title: qsTr("Cài Đặt") + Retranslate.onLanguageChanged
-            imageSource: "asset:///icons/ic_settings.png"
-            onTriggered: {
-                app.openSettings();
-            }
-        }
-        actions: [
-            ActionItem {
-                title: qsTr("Nhập sách") + Retranslate.onLanguageChanged
-                imageSource: "asset:///icons/ic_import.png"
-                onTriggered: {
-                    app.switchToTab("import");
-                }
-            },
-            ActionItem {
-                title: qsTr("Trang chủ") + Retranslate.onLanguageChanged
-                imageSource: "asset:///icons/ic_home.png"
-                onTriggered: {
-                    app.switchToTab("home");
-                }
-            },
-            ActionItem {
-                title: qsTr("Quét lại") + Retranslate.onLanguageChanged
-                imageSource: "asset:///icons/ic_refresh.png"
-                onTriggered: {
-                    bookManager.scanLibrary();
-                }
-            },
-            ActionItem {
-                title: qsTr("Thoát") + Retranslate.onLanguageChanged
-                imageSource: "asset:///icons/ic_exit.png"
-                onTriggered: {
-                    app.promptExit();
-                }
-            }
-        ]
-    }
-
     actions: [
         ActionItem {
             title: (mainHighlightView.showCurrentBookOnly ? qsTr("Tất cả sách") : qsTr("Sách hiện tại")) + Retranslate.onLanguageChanged
@@ -149,27 +102,79 @@ Page {
     HighlightView {
         id: mainHighlightView
         showInlineActions: false
+        property string _pendingTargetPath: ""
+        property string _pendingHlId: ""
+        property string _pendingBmId: ""
+
+        function clearPendingJump() {
+            _pendingTargetPath = "";
+            _pendingHlId = "";
+            _pendingBmId = "";
+            pendingJumpTimer.stop();
+        }
+
+        function handlePendingCrossBookJump() {
+            if (_pendingTargetPath === "" || bookManager.currentFilePath !== _pendingTargetPath) {
+                return;
+            }
+            var hl = _pendingHlId;
+            var bm = _pendingBmId;
+            clearPendingJump();
+            if (hl !== "") {
+                bookManager.jumpToHighlight(hl);
+            } else if (bm !== "") {
+                bookManager.jumpToBookmark(bm);
+            }
+        }
 
         onJumpToHighlightTriggered: {
-            if (filePath && filePath !== "") {
+            clearPendingJump();
+            if (filePath && filePath !== "" && bookManager.currentFilePath !== filePath) {
+                _pendingTargetPath = filePath;
+                _pendingHlId = highlightId;
+                _pendingBmId = "";
+                pendingJumpTimer.start();
                 app.openBook(filePath);
             } else {
-                app.switchToTab("reading");
+                if (filePath && filePath !== "") {
+                    app.openBook(filePath);
+                } else {
+                    app.switchToTab("reading");
+                }
+                bookManager.jumpToHighlight(highlightId);
             }
-            bookManager.jumpToHighlight(highlightId);
         }
 
         onJumpToBookmarkTriggered: {
-            if (filePath && filePath !== "") {
+            clearPendingJump();
+            if (filePath && filePath !== "" && bookManager.currentFilePath !== filePath) {
+                _pendingTargetPath = filePath;
+                _pendingHlId = "";
+                _pendingBmId = bookmarkId;
+                pendingJumpTimer.start();
                 app.openBook(filePath);
             } else {
-                app.switchToTab("reading");
+                if (filePath && filePath !== "") {
+                    app.openBook(filePath);
+                } else {
+                    app.switchToTab("reading");
+                }
+                bookManager.jumpToBookmark(bookmarkId);
             }
-            bookManager.jumpToBookmark(bookmarkId);
         }
     }
 
+    attachedObjects: [
+        Timer {
+            id: pendingJumpTimer
+            interval: 5000
+            repeat: false
+            onTriggered: mainHighlightView.clearPendingJump()
+        }
+    ]
+
     onCreationCompleted: {
+        bookManager.currentBookChanged.connect(mainHighlightView.handlePendingCrossBookJump);
         mainHighlightView.showCurrentBookOnly = (bookManager.currentFilePath !== "" && (bookManager.currentBookHighlightCount > 0 || bookManager.currentBookBookmarkCount > 0));
     }
 

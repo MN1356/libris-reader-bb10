@@ -14,22 +14,30 @@ TabbedPane {
 
     Menu.definition: MenuDefinition {
         id: rootAppMenu
+        objectName: "rootAppMenu"
         helpAction: HelpActionItem {
-            title: qsTr("Danh mục") + Retranslate.onLanguageChanged
-            imageSource: "asset:///icons/ic_list.png"
+            objectName: "menuHelpAction"
+            title: qsTr("Giới Thiệu") + Retranslate.onLanguageChanged
+            imageSource: "asset:///icons/ic_info.png"
             onTriggered: {
-                rootTabbedPane.sidebarState = SidebarState.VisibleFull;
+                rootTabbedPane.showAbout();
             }
         }
         settingsAction: SettingsActionItem {
+            objectName: "menuSettingsAction"
             title: qsTr("Cài Đặt") + Retranslate.onLanguageChanged
             imageSource: "asset:///icons/ic_settings.png"
             onTriggered: {
-                rootTabbedPane.openSettings();
+                if (bookManager.isReaderActive && navPane.top && typeof navPane.top.openSettingsSheet === "function") {
+                    navPane.top.openSettingsSheet(false);
+                } else {
+                    rootTabbedPane.openSettings();
+                }
             }
         }
         actions: [
             ActionItem {
+                objectName: "menuImportAction"
                 title: qsTr("Nhập sách") + Retranslate.onLanguageChanged
                 imageSource: "asset:///icons/ic_import.png"
                 onTriggered: {
@@ -37,10 +45,23 @@ TabbedPane {
                 }
             },
             ActionItem {
-                title: qsTr("Quét lại") + Retranslate.onLanguageChanged
-                imageSource: "asset:///icons/ic_refresh.png"
+                objectName: "menuContextAction"
+                title: (bookManager.isReaderActive ? qsTr("Trang chủ") : qsTr("Quét lại")) + Retranslate.onLanguageChanged
+                imageSource: bookManager.isReaderActive ? "asset:///icons/ic_home.png" : "asset:///icons/ic_refresh.png"
                 onTriggered: {
-                    bookManager.scanLibrary();
+                    if (bookManager.isReaderActive) {
+                        rootTabbedPane.switchToTab("home");
+                    } else {
+                        bookManager.scanLibrary();
+                    }
+                }
+            },
+            ActionItem {
+                objectName: "menuExitAction"
+                title: qsTr("Thoát") + Retranslate.onLanguageChanged
+                imageSource: "asset:///icons/ic_exit.png"
+                onTriggered: {
+                    rootTabbedPane.promptExit();
                 }
             }
         ]
@@ -63,9 +84,20 @@ TabbedPane {
     property string pendingExternalPath: ""
     property variant _warmReader: null
 
+    function restoreReaderFocusIfActive() {
+        if (bookManager.isReaderActive && navPane.top && typeof navPane.top.initFocus === "function") {
+            navPane.top.initFocus();
+        }
+    }
+
     function openSettings() {
+        if (bookManager.isReaderActive && navPane.top && typeof navPane.top.openSettingsSheet === "function") {
+            navPane.top.openSettingsSheet(false);
+            return;
+        }
         if (!activeSettingsSheet) {
             activeSettingsSheet = settingsSheetDef.createObject(rootTabbedPane);
+            activeSettingsSheet.closed.connect(rootTabbedPane.restoreReaderFocusIfActive);
         }
         if (activeSettingsSheet) {
             activeSettingsSheet.open();
@@ -80,6 +112,7 @@ TabbedPane {
                     activeAboutSheet.destroy();
                     activeAboutSheet = null;
                 }
+                rootTabbedPane.restoreReaderFocusIfActive();
             });
         }
         activeAboutSheet.open();
@@ -136,6 +169,7 @@ TabbedPane {
                     activeImportSheet.destroy();
                     activeImportSheet = null;
                 }
+                rootTabbedPane.restoreReaderFocusIfActive();
             });
         }
         activeImportSheet.open();
@@ -244,6 +278,7 @@ TabbedPane {
                     errDetail = readerDefinition.errorString();
                 }
                 console.log("[ERROR] Failed to instantiate readerDefinition! Error:", errDetail);
+                bookManager.stopWatchdog();
                 bookManager.setIsLoadingBook(false);
                 errorToast.body = (errDetail && errDetail.length > 0) ?
                     (qsTr("Không thể khởi tạo giao diện đọc sách:\n") + errDetail + Retranslate.onLanguageChanged) :
@@ -252,6 +287,7 @@ TabbedPane {
             }
         } else {
             console.log("[ERROR] bookManager.openBook returned false for:", filePath);
+            bookManager.stopWatchdog();
             bookManager.setIsLoadingBook(false);
             errorToast.body = qsTr("Không thể mở sách. File có thể bị hỏng hoặc không được hỗ trợ.") + Retranslate.onLanguageChanged;
             errorToast.show();
@@ -280,6 +316,7 @@ TabbedPane {
     }
 
     onActiveTabChanged: {
+        if (!activeTab) return;
         console.log("[main.qml] Active tab changed:", activeTab.title);
         rootTabbedPane.resetSidebarState();
         if (activeTab === statsTab) {
@@ -295,6 +332,7 @@ TabbedPane {
             bookManager.setIsReaderActive(isReading);
         } else {
             bookManager.setIsReaderActive(false);
+            bookManager.resetReaderOrientation();
             if (activeTab === shelfTab) {
                 bookManager.setMainViewMode("shelf");
             } else if (activeTab === browserTab) {
@@ -353,9 +391,7 @@ TabbedPane {
                     }
                     bookManager.saveCurrentProgress();
                     bookManager.setIsReaderActive(false);
-                    if (bookManager.isLandscape) {
-                        bookManager.setReaderLandscape(false);
-                    }
+                    bookManager.resetReaderOrientation();
                     bookManager.stopWatchdog();
                     bookManager.setIsLoadingBook(false);
                     page.destroy();

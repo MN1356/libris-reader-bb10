@@ -136,6 +136,7 @@ public:
     Q_INVOKABLE void setTtsVoice(const QString &voice);
     Q_INVOKABLE void cycleVoice();
     QString voiceDisplayName() const;
+    void notifyLanguageChanged();
 
     QString ttsEngine() const;
     Q_INVOKABLE void setTtsEngine(const QString &engine);
@@ -269,6 +270,7 @@ private slots:
     void onSleepTimerTick();
     void onRateLimitRetryTimeout();
     void onPrefetchTimerTimeout();
+    void processNextBatchCache();
     void onEspeakSynthFinished(int gen, int index, bool ok, const QString &wavPath, const QString &err);
 
 private:
@@ -287,6 +289,7 @@ private:
 
     QTimer *m_rateLimitTimer;
     QTimer *m_prefetchTimer;
+    QTimer *m_batchCacheTimer;
     int m_rateLimitRetryCount;
     int m_pendingRetryIndex;
     QString m_pendingRetryLang;
@@ -372,7 +375,6 @@ private:
     void playCurrentSentence();
     void prefetchSentence(int index);
     void schedulePrefetch(int nextIndex);
-    void processNextBatchCache();
     void applyPitchToPlayer();
 };
 

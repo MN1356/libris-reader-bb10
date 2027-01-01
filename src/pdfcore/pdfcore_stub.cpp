@@ -5,6 +5,8 @@
 #include "pdfrenderrequest.h"
 #include "pdfabstractdocument.h"
 #include "pdfcroppads.h"
+#include "../mupdf_text_api.h"
+#include "../libris_ocr_api.h"
 #include <bb/ImageData>
 
 // ============================================================================
@@ -363,3 +365,61 @@ void NSRReaderCore::onZoomRenderDone() {}
 void NSRReaderCore::onPreloadRenderDone() {}
 void NSRReaderCore::onZoomThreadFinished() {}
 void NSRReaderCore::onPreloadThreadFinished() {}
+
+// ============================================================================
+// x86 Simulator C-API Stubs (MuPDF & OCR shared libs are ARMv7-only)
+// ============================================================================
+extern "C" {
+
+int libris_mupdf_extract_page_words(const char *, const char *, int,
+                                    LibrisPdfWordBox **out_words, int *out_count,
+                                    char **out_utf8, int *out_utf8_len)
+{
+    if (out_words) *out_words = NULL;
+    if (out_count) *out_count = 0;
+    if (out_utf8) *out_utf8 = NULL;
+    if (out_utf8_len) *out_utf8_len = 0;
+    return -1;
+}
+
+void libris_mupdf_free_words(LibrisPdfWordBox *, char *) {}
+void libris_mupdf_close_cache(void) {}
+
+int libris_mupdf_render_page(const char *, const char *, int, int, int, int, int,
+                             unsigned char **out_rgbx, int *out_width, int *out_height)
+{
+    if (out_rgbx) *out_rgbx = NULL;
+    if (out_width) *out_width = 0;
+    if (out_height) *out_height = 0;
+    return -1;
+}
+
+void libris_mupdf_free_bitmap(unsigned char *) {}
+
+int libris_mupdf_get_page_image_rects(const char *, const char *, int,
+                                      LibrisPdfImageRect **out_rects, int *out_count)
+{
+    if (out_rects) *out_rects = NULL;
+    if (out_count) *out_count = 0;
+    return -1;
+}
+
+void libris_mupdf_free_image_rects(LibrisPdfImageRect *) {}
+
+int libris_ocr_init(const char *, const char *) { return -1; }
+
+int libris_ocr_recognize_rgbx(const unsigned char *, int, int, int,
+                              LibrisOcrWord **out_words, int *out_count,
+                              char **out_utf8, int *out_utf8_len)
+{
+    if (out_words) *out_words = NULL;
+    if (out_count) *out_count = 0;
+    if (out_utf8) *out_utf8 = NULL;
+    if (out_utf8_len) *out_utf8_len = 0;
+    return -1;
+}
+
+void libris_ocr_free_result(LibrisOcrWord *, char *) {}
+void libris_ocr_shutdown(void) {}
+
+} // extern "C"

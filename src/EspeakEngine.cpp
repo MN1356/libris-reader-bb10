@@ -37,9 +37,16 @@ EspeakEngine &EspeakEngine::instance()
 
 bool EspeakEngine::isAvailable() const
 {
+    QMutexLocker lock(&m_mutex);
     if (m_sampleRate > 0) return true;
     if (m_triedInit) return false;
     return !findEspeakDataParent().isEmpty();
+}
+
+bool EspeakEngine::isInitialized() const
+{
+    QMutexLocker lock(&m_mutex);
+    return m_sampleRate > 0;
 }
 
 bool EspeakEngine::ensureInitialized()
@@ -117,8 +124,13 @@ bool EspeakEngine::synthesizeToWav(const QString &text, const QString &voiceSpec
         if (errorOut) *errorOut = "cannot write wav";
         return false;
     }
-    f.write(h);
-    f.write(pcm);
+    qint64 w1 = f.write(h);
+    qint64 w2 = f.write(pcm);
     f.close();
+    if (w1 != h.size() || w2 != pcm.size()) {
+        QFile::remove(outputWavPath);
+        if (errorOut) *errorOut = "wav write incomplete";
+        return false;
+    }
     return true;
 }

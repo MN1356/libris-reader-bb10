@@ -11,8 +11,11 @@ Container {
     property string filterQuery: ""
     property int displayCount: 0
     property bool _modelDirty: true
+    property bool deferEditNoteToHost: false
+    property double _lastNoteTapMs: 0
     signal jumpToHighlightTriggered(string filePath, int chapterIndex, string highlightId)
     signal jumpToBookmarkTriggered(string filePath, int chapterIndex, string bookmarkId)
+    signal editNoteRequested(string highlightId, string text, string note, string color, string bookTitle)
 
     function toggleScope() {
         manualFilterSelection = true;
@@ -388,7 +391,7 @@ Container {
                                             verticalAlignment: VerticalAlignment.Center
                                             text: (!ListItemData.isCurrentBook ? (ListItemData.bookTitle + " • ") : "") + ListItemData.chapterTitle + (ListItemData.progress !== undefined && ListItemData.progress > 0 ? (" (" + ListItemData.progress + "%)") : "")
                                             textStyle.base: SystemDefaults.TextStyles.SmallText
-                                            textStyle.fontWeight: FontWeight.Bold
+                                            textStyle.fontWeight: FontWeight.Normal
                                             textStyle.color: Color.create(bookManager.uiInk)
                                             multiline: true
                                             autoSize.maxLineCount: 2
@@ -429,7 +432,9 @@ Container {
 
                                         gestureHandlers: [
                                             TapHandler {
-                                                onTapped: { hlItemCell.ListItem.view.triggerEditNote(ListItemData); }
+                                                onTapped: {
+                                                    hlItemCell.ListItem.view.triggerEditNoteFromTap(ListItemData);
+                                                }
                                             }
                                         ]
 
@@ -456,9 +461,24 @@ Container {
                 }
             }
 
+            function triggerEditNoteFromTap(item) {
+                highlightViewRoot._lastNoteTapMs = Date.now();
+                triggerEditNote(item);
+            }
+
             function triggerEditNote(item) {
                 var txt = item.itemType === "bookmark" ? item.snippet : item.text;
-                noteSheet.openForHighlight(item.id, txt, item.note, item.color, item.bookTitle, "");
+                if (highlightViewRoot.deferEditNoteToHost) {
+                    highlightViewRoot.editNoteRequested(
+                        item.id ? item.id : "",
+                        txt ? txt : "",
+                        item.note ? item.note : "",
+                        item.color ? item.color : "yellow",
+                        item.bookTitle ? item.bookTitle : ""
+                    );
+                } else {
+                    noteSheet.openForHighlight(item.id, txt, item.note, item.color, item.bookTitle, "");
+                }
             }
 
             function triggerDelete(item) {
@@ -480,6 +500,9 @@ Container {
             }
 
             onTriggered: {
+                if ((Date.now() - highlightViewRoot._lastNoteTapMs) < 250) {
+                    return;
+                }
                 var item = dataModel.data(indexPath);
                 if (item) {
                     triggerJump(item);

@@ -1,0 +1,63 @@
+name: Publish to BAR Installer
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (defaults to latest release)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Prepare release BAR and verify publisher script
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          TAG="${EVENT_TAG:-${INPUT_TAG:-}}"
+          if [ -z "$TAG" ]; then
+            TAG=$(gh release view --repo "${GITHUB_REPOSITORY}" --json tagName --jq '.tagName')
+          fi
+          echo "Publishing tag: $TAG"
+
+          mkdir -p /tmp/bi
+          gh release download "$TAG" --repo "${GITHUB_REPOSITORY}" -p "Libris-*.bar" -D /tmp/bi
+          BAR_FILE="$(ls -1 /tmp/bi/Libris-*.bar | head -n 1)"
+          if [ -z "$BAR_FILE" ] || [ ! -f "$BAR_FILE" ]; then
+            echo "No Libris-*.bar asset found in release $TAG" >&2
+            exit 1
+          fi
+          echo "BAR_FILE=$BAR_FILE" >> "$GITHUB_ENV"
+
+          gh release view "$TAG" --repo "${GITHUB_REPOSITORY}" --json body --jq '.body // ""' > /tmp/bi/changes-full.txt
+          python3 -c 'import sys; sys.stdout.write(sys.stdin.read()[:1450])' < /tmp/bi/changes-full.txt > /tmp/bi/CHANGES.txt
+
+          curl -fsSL --proto '=https' --tlsv1.2 --max-time 30 --retry 3 https://barinstaller.online/assets/barinstaller-publish.sh -o /tmp/bi/barinstaller-publish.sh
+          echo "4c336c85d22cd954042739af828e44d8ef458f8a99c2d2d21d4341bccbfb68d8  /tmp/bi/barinstaller-publish.sh" | sha256sum -c -
+
+      - name: Publish release BAR to BAR Installer
+        env:
+          BI_TOKEN: ${{ secrets.BI_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BI_TOKEN:-}" ]; then
+            echo "BI_TOKEN secret is not configured; skipping BAR Installer publish."
+            exit 0
+          fi
+
+          if [ -s /tmp/bi/CHANGES.txt ]; then
+            sh /tmp/bi/barinstaller-publish.sh --package com.nhatlee.libris --bar "$BAR_FILE" --changelog-file /tmp/bi/CHANGES.txt --wait
+          else
+            sh /tmp/bi/barinstaller-publish.sh --package com.nhatlee.libris --bar "$BAR_FILE" --wait
+          fi

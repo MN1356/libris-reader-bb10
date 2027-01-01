@@ -97,6 +97,7 @@ void librisLogHandler(QtMsgType type, const QMessageLogContext &context, const Q
 
 static void closeLogger()
 {
+    qInstallMsgHandler(0);
     QMutexLocker locker(&s_logMutex);
     if (s_sharedLogFile) {
         if (s_sharedLogFile->isOpen()) {

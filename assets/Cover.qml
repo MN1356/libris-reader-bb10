@@ -213,7 +213,7 @@ Container {
             Label {
                 topMargin: coverRootContainer.isCompactCover ? bookManager.dp(2) : bookManager.dp(4)
                 horizontalAlignment: HorizontalAlignment.Center
-                text: qsTr("Mục tiêu:") + " " + bookManager.dailyGoalMinutes + " " + qsTr("phút") + " (" + goalPct + "%)"
+                text: (qsTr("Mục tiêu:") + " " + bookManager.dailyGoalMinutes + " " + qsTr("phút") + " (" + goalPct + "%)") + Retranslate.onLanguageChanged
                 textStyle.base: SystemDefaults.TextStyles.SmallText
                 textStyle.color: Color.create("#E6DFD3")
             }

@@ -44,7 +44,7 @@ Sheet {
     }
 
     function openAddCatalogPage(item) {
-        var page = addCatalogPageDef.createObject();
+        var page = addCatalogPageDef.createObject(opdsNavPane);
         if (!page) return;
 
         if (item) {
@@ -86,7 +86,7 @@ Sheet {
 
     function showBookDetailPage(item) {
         if (!item) return;
-        var page = bookDetailPageDef.createObject();
+        var page = bookDetailPageDef.createObject(opdsNavPane);
         if (!page) return;
 
         page.bookTitle = item.title ? item.title : "";
@@ -116,7 +116,7 @@ Sheet {
         backButtonsVisible: false
 
         onPopTransitionEnded: {
-            if (page) {
+            if (page && page !== opdsPage) {
                 page.destroy();
             }
         }

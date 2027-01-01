@@ -12,20 +12,35 @@ os.chdir(ROOT)
 
 def check_qstr_parity():
     qstr_rx = re.compile(r'qsTr\(\s*"((?:[^"\\]|\\.)*)"\s*\)')
+    cpp_tr_rx = re.compile(r'(?<![A-Za-z0-9_])(?:QObject::)?tr\(\s*"((?:[^"\\]|\\.)*)"\s*\)')
     qml_strings = set()
-    for fn in glob.glob("assets/*.qml"):
+    qml_files = sorted(glob.glob("assets/**/*.qml", recursive=True))
+    for fn in qml_files:
         with open(fn, encoding="utf-8", errors="replace") as f:
             for m in qstr_rx.finditer(f.read()):
                 qml_strings.add(m.group(1))
+    cpp_strings = set()
+    for fn in sorted(glob.glob("src/*.cpp")):
+        if fn.endswith("AppTranslator.cpp"):
+            continue
+        with open(fn, encoding="utf-8", errors="replace") as f:
+            for m in cpp_tr_rx.finditer(f.read()):
+                cpp_strings.add(m.group(1))
     with open("src/AppTranslator.cpp", encoding="utf-8", errors="replace") as f:
         tr_text = f.read()
-    missing = sorted(s for s in qml_strings if f'"{s}"' not in tr_text)
-    if missing:
-        print(f"FAIL i18n: {len(missing)} qsTr strings missing from AppTranslator.cpp:")
-        for s in missing[:10]:
-            print(" ", repr(s))
+    missing_qml = sorted(s for s in qml_strings if f'"{s}"' not in tr_text)
+    missing_cpp = sorted(s for s in cpp_strings if f'"{s}"' not in tr_text)
+    if missing_qml or missing_cpp:
+        if missing_qml:
+            print(f"FAIL i18n: {len(missing_qml)} QML qsTr strings missing from AppTranslator.cpp:")
+            for s in missing_qml[:10]:
+                print(" ", repr(s))
+        if missing_cpp:
+            print(f"FAIL i18n: {len(missing_cpp)} C++ tr() strings missing from AppTranslator.cpp:")
+            for s in missing_cpp[:10]:
+                print(" ", repr(s))
         return False
-    print(f"OK i18n: {len(qml_strings)} QML qsTr strings verified in AppTranslator.cpp")
+    print(f"OK i18n: {len(qml_strings)} QML qsTr ({len(qml_files)} files) + {len(cpp_strings)} C++ tr() strings verified in AppTranslator.cpp")
     return True
 
 
@@ -133,7 +148,7 @@ def _strip_comments_and_strings(src):
 
 
 def check_qml_files():
-    qml_files = sorted(glob.glob("assets/*.qml"))
+    qml_files = sorted(glob.glob("assets/**/*.qml", recursive=True))
     fn_rx = re.compile(r"\bfunction\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\(")
     for path in qml_files:
         with open(path, encoding="utf-8", errors="replace") as f:

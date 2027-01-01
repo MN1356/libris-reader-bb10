@@ -417,9 +417,17 @@ QString CbzParser::getChapterContent(int index, const QString &cacheDir)
             .arg(imgSrc).arg(escapedAlt);
     html += "</body></html>";
 
-    // Manage LRU cache of 6 pages in memory
-    if (m_contentCache.size() >= 6 && !m_cacheLru.isEmpty()) {
+    // Manage LRU cache capped by both page count (6) and byte budget (16MB UTF-16)
+    static const qint64 MAX_CBZ_CACHE_BYTES = 16LL * 1024 * 1024;
+    qint64 cachedBytes = (qint64)html.size() * 2;
+    for (QHash<int, QString>::const_iterator it = m_contentCache.constBegin();
+         it != m_contentCache.constEnd(); ++it) {
+        cachedBytes += (qint64)it.value().size() * 2;
+    }
+    while (!m_cacheLru.isEmpty() &&
+           (m_contentCache.size() >= 6 || cachedBytes > MAX_CBZ_CACHE_BYTES)) {
         int oldest = m_cacheLru.takeFirst();
+        cachedBytes -= (qint64)m_contentCache.value(oldest).size() * 2;
         m_contentCache.remove(oldest);
     }
     m_contentCache.insert(index, html);

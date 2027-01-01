@@ -290,7 +290,7 @@ Sheet {
                                 Label {
                                     topMargin: bookManager.dp(2)
                                     multiline: true
-                                    text: (ttsManager.voiceDisplayName + " • " + Number(ttsManager.speed).toFixed(1) + "x")
+                                    text: (ttsManager.voiceDisplayName + " • " + Number(ttsManager.speed).toFixed(1) + "x") + Retranslate.onLanguageChanged
                                     textStyle.base: SystemDefaults.TextStyles.SubtitleText
                                     textStyle.color: Color.create(bookManager.uiMuted)
                                 }
@@ -693,7 +693,8 @@ Sheet {
 
     onClosed: {
         cleanup();
-        if (settingsNavPane.top !== mainSettingsPage) {
+        var guard = 0;
+        while (settingsNavPane.top && settingsNavPane.top !== mainSettingsPage && guard++ < 8) {
             settingsNavPane.pop();
         }
     }

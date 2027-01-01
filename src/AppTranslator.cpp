@@ -2344,6 +2344,18 @@ void AppTranslator::initTranslations()
     add("Phiên PIN đã thay đổi hoặc hết hạn. Vui lòng nhập lại.", "PIN session changed or expired. Please unlock again.", "Phiên PIN đã thay đổi hoặc hết hạn. Vui lòng nhập lại.");
     add("Đã xác thực PIN", "PIN unlocked", "Đã xác thực PIN");
     add("Khóa lại", "Lock", "Khóa lại");
+
+    // Menu, TTS Voice Region & OPDS/TTS C++ i18n
+    add("Đọc to", "Read aloud", "Đọc to");
+    add("Bắc", "North", "Bắc");
+    add("Trung", "Central", "Trung");
+    add("Nam", "South", "Nam");
+    add("Địa chỉ URL không hợp lệ (chỉ hỗ trợ HTTP/HTTPS).", "Invalid URL (only HTTP/HTTPS supported).", "Địa chỉ URL không hợp lệ (chỉ hỗ trợ HTTP/HTTPS).");
+    add("Địa chỉ chuyển hướng không hợp lệ.", "Invalid redirect URL.", "Địa chỉ chuyển hướng không hợp lệ.");
+    add("Địa chỉ tải xuống không hợp lệ.", "Invalid download URL.", "Địa chỉ tải xuống không hợp lệ.");
+    add("Địa chỉ chuyển hướng tải xuống không hợp lệ.", "Invalid download redirect URL.", "Địa chỉ chuyển hướng tải xuống không hợp lệ.");
+    add("Không thể ghi tệp sách vào bộ nhớ.", "Could not write book file to storage.", "Không thể ghi tệp sách vào bộ nhớ.");
+    add("✗ Không thể phát âm thanh mẫu vừa tải.", "✗ Failed to play downloaded sample audio.", "✗ Không thể phát âm thanh mẫu vừa tải.");
 }
 
 QStringList AppTranslator::supportedLanguages()

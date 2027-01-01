@@ -1,3 +1,17 @@
+Version 2.3.6 (Build 347) - 2027-01-01:
+- Fixed worker shutdown, sleep persistence, library scan reconciliation, and update download isolation.
+- Fixed PDF highlight navigation, OCR sheet transitions, highlight note actions, FB2 covers, and reading statistics initialization.
+- Corrected OPDS credential scoping, HTML import sanitization, and large Wi-Fi clipboard transfers.
+
+Version 2.3.5 (Build 346) - 2026-12-31:
+- Fixed dark-mode reader screen flashing brown-red after releasing touch/swipe on BlackBerry Q10/Classic (disabled Cascades default `primaryColor` focus highlight on `readerRootContainer`/`pdfScrollView` while keeping full physical-keyboard and Passport touch-keyboard focus).
+- Unified the BB10 top-bezel Application Menu into a single 5-item `MenuDefinition` in `main.qml` with C++ live-retranslation (`ApplicationUI::onRetranslateMenu`) across all 10 languages, fixing cross-page menu conflicts and the silently dropped Exit item.
+- Fixed remaining live-retranslate gaps across Settings, Reader, Browser, Active Frame, and WebView selection bubble ("Read aloud" replacing ambiguous "Read" across all 8 TSV overlays), localized eSpeak-NG voice region names, added 6 missing C++ `tr()` keys, and extended `scripts/verify_repo.py` to check all 45 QML files and `src/*.cpp`.
+
+Version 2.3.5 (Build 345) - 2026-12-29:
+- Comprehensive security, stability & performance hardening: replaced QScriptEngine with LibrisJson for OPDS 2.0 & user data, added OpenSSL 1.0.x thread locking & poll() in TlsHttpClient, fixed WiFiDrop %00 & book-only /download scope, capped MOBI/PDF/FB2/EPUB bounds/OOM, and switched user persistence to atomic writes.
+- Reader, battery & feature upgrades: fixed 16:9 & Passport square-screen orientation handling, raster PDF highlight rendering/jumping, Shift+Space, cross-book highlight jumps, PDF Reflow theme sync, 3.7x faster FB2 metadata scans, transparent PNG & @font-face EPUB fixes, zero-wakeup sleep, OPDS inactivity timeout, per-gen eSpeak-NG WAVs, and external offline_dict.db loading.
+
 Version 2.3.5 (Build 344) - 2026-12-13:
 - Multi-Language Support (10 Languages): added 8 new UI languages — Simplified Chinese (简体中文), Traditional Chinese (繁體中文), Spanish (Español), French (Français), German (Deutsch), Russian (Русский), Japanese (日本語), and Portuguese (Português) — alongside English and Vietnamese, backed by external TSV translation tables in `assets/i18n/` with instant switching in Display Settings.
 - i18n & Code Quality Improvements: replaced remaining hardcoded EN/VI strings in `BrowserPage.qml`, `ReaderPage.qml`, `ReadingSettingsPage.qml`, `BookManager.cpp`, and `WiFiDropServer.cpp` with localized `qsTr()` keys, and added `scripts/verify_repo.py` to validate i18n coverage, QML syntax, XML, and security rules on every build.

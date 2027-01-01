@@ -9,6 +9,8 @@
 #include <bb/cascades/AbstractPane>
 #include <bb/cascades/SceneCover>
 #include <bb/cascades/Control>
+#include <bb/cascades/Navigation>
+#include <bb/cascades/NavigationFocusPolicy>
 #include <bb/cascades/Menu>
 #include <bb/cascades/ActionItem>
 #include <bb/cascades/HelpActionItem>
@@ -71,7 +73,13 @@ ApplicationUI::ApplicationUI(QObject *parent)
     }
 
     if (OrientationSupport::instance()) {
-        OrientationSupport::instance()->setSupportedDisplayOrientation(SupportedDisplayOrientation::DisplayPortrait);
+        if (m_bookManager.isSquareScreen()) {
+            OrientationSupport::instance()->setSupportedDisplayOrientation(SupportedDisplayOrientation::DisplayPortrait);
+            m_bookManager.onDisplayOrientationChanged(false);
+        } else {
+            OrientationSupport::instance()->setSupportedDisplayOrientation(SupportedDisplayOrientation::All);
+            m_bookManager.onDisplayOrientationChanged(OrientationSupport::instance()->orientation() == UIOrientation::Landscape);
+        }
         connect(OrientationSupport::instance(), SIGNAL(orientationChanged(bb::cascades::UIOrientation::Type)),
                 this, SLOT(onOrientationChanged(bb::cascades::UIOrientation::Type)));
     }
@@ -199,7 +207,7 @@ ApplicationUI::ApplicationUI(QObject *parent)
     Menu *menu = Application::instance()->menu();
     qDebug() << "ApplicationUI: Application menu after setScene is:" << menu;
     if (!menu) {
-        menu = m_rootPane->findChild<Menu*>("appMenu");
+        menu = m_rootPane->findChild<Menu*>("rootAppMenu");
         if (!menu) {
             menu = m_rootPane->findChild<Menu*>();
         }
@@ -213,6 +221,9 @@ ApplicationUI::ApplicationUI(QObject *parent)
 
     // Explicitly enable BB10 top bezel swipe Application Menu gesture
     Application::instance()->setMenuEnabled(true);
+    connect(&m_bookManager, SIGNAL(languageChanged()), this, SLOT(onRetranslateMenu()));
+    connect(&m_bookManager, SIGNAL(isReaderActiveChanged()), this, SLOT(onRetranslateMenu()));
+    onRetranslateMenu();
     qDebug() << "ApplicationUI: Application isMenuEnabled:" << Application::instance()->isMenuEnabled();
     qDebug() << "ApplicationUI: Final Application Menu ptr:" << Application::instance()->menu();
 
@@ -522,6 +533,35 @@ void ApplicationUI::onOrientationChanged(bb::cascades::UIOrientation::Type orien
     m_bookManager.onDisplayOrientationChanged(orientation == UIOrientation::Landscape);
 }
 
+void ApplicationUI::onRetranslateMenu()
+{
+    if (!Application::instance()) return;
+    Menu *menu = Application::instance()->menu();
+    if (!menu) return;
+
+    // Directly push translated titles so BB10 native top-bezel menu updates live across all 10 languages.
+    if (HelpActionItem *help = menu->helpAction()) {
+        help->setTitle(m_bookManager.tr(QString::fromUtf8("Giới Thiệu")));
+    }
+    if (SettingsActionItem *settings = menu->settingsAction()) {
+        settings->setTitle(m_bookManager.tr(QString::fromUtf8("Cài Đặt")));
+    }
+    const int count = menu->actionCount();
+    for (int i = 0; i < count; ++i) {
+        ActionItem *item = menu->actionAt(i);
+        if (!item) continue;
+        const QString name = item->objectName();
+        if (name == "menuImportAction") {
+            item->setTitle(m_bookManager.tr(QString::fromUtf8("Nhập sách")));
+        } else if (name == "menuContextAction") {
+            item->setTitle(m_bookManager.tr(QString::fromUtf8(
+                m_bookManager.isReaderActive() ? "Trang chủ" : "Quét lại")));
+        } else if (name == "menuExitAction") {
+            item->setTitle(m_bookManager.tr(QString::fromUtf8("Thoát")));
+        }
+    }
+}
+
 void ApplicationUI::shareFile(const QString &filePath, const QString &mimeType)
 {
     QString cleanPath = filePath.trimmed();
@@ -545,4 +585,14 @@ void ApplicationUI::shareText(const QString &text)
     req.setMimeType("text/plain");
     req.setData(clean.toUtf8());
     m_invokeManager.invoke(req);
+}
+
+void ApplicationUI::disableFocusHighlight(QObject *obj)
+{
+    Control *ctrl = qobject_cast<Control*>(obj);
+    if (!ctrl) return;
+    if (Navigation *nav = ctrl->navigation()) {
+        nav->setDefaultHighlightEnabled(false);
+        nav->setFocusPolicy(NavigationFocusPolicy::NotFocusable);
+    }
 }

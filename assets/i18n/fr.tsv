@@ -176,7 +176,7 @@ Page	Page
 Page 	Page 
 Cover Page	Page de couverture
 Find	Rechercher
-Read aloud	Lecture vocale
+Read aloud	Lire à voix haute
 Read Aloud (TTS)	Lecture vocale (TTS)
 Stop reading	Arrêter la lecture
 Stop TTS	Arrêter TTS
@@ -1685,3 +1685,11 @@ Too many wrong attempts. Wait 30s and try again.	Trop de tentatives erronées. P
 PIN session changed or expired. Please unlock again.	La session PIN a changé ou expiré. Veuillez déverrouiller à nouveau.
 PIN unlocked	PIN déverrouillé
 Lock	Verrouiller
+North	Nord
+South	Sud
+Invalid URL (only HTTP/HTTPS supported).	URL invalide (seul HTTP/HTTPS est pris en charge).
+Invalid redirect URL.	URL de redirection invalide.
+Invalid download URL.	URL de téléchargement invalide.
+Invalid download redirect URL.	URL de redirection de téléchargement invalide.
+Could not write book file to storage.	Impossible d'écrire le fichier du livre dans le stockage.
+✗ Failed to play downloaded sample audio.	✗ Impossible de lire l'échantillon audio téléchargé.

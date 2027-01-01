@@ -1,4 +1,5 @@
 #include "BookManager.hpp"
+#include "JsonLite.hpp"
 #include "RegexUtil.hpp"
 #include "QuoteCardRenderer.hpp"
 #include "DailyQuoteUtil.hpp"
@@ -22,8 +23,17 @@
 #include <QDateTime>
 #include <QUrl>
 #include <QRegExp>
-#include <QScriptEngine>
 #include <QTextStream>
+#include <cstdio>
+
+static bool atomicReplaceFile(const QString &tmpPath, const QString &destPath)
+{
+    if (::rename(tmpPath.toUtf8().constData(), destPath.toUtf8().constData()) == 0) {
+        return true;
+    }
+    QFile::remove(destPath);
+    return QFile::rename(tmpPath, destPath);
+}
 
 extern QString escapeJsonString(const QString &str);
 extern QStringList variantListToPaths(const QVariantList &filePaths);
@@ -84,27 +94,28 @@ void BookManager::loadHighlights()
     // Fallback: restore from external persistent highlights JSON if sandbox highlights are empty
     if (m_allHighlights.isEmpty()) {
         QFile hlFile(persistentHighlightsPath());
-        if (hlFile.exists() && hlFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-            QString content = QString::fromUtf8(hlFile.readAll());
+        if (hlFile.exists() && hlFile.open(QIODevice::ReadOnly)) {
+            QByteArray raw = hlFile.readAll();
             hlFile.close();
-            QScriptEngine engine;
-            QScriptValue root = engine.evaluate("(" + content + ")");
-            if (root.isArray()) {
-                int len = root.property("length").toInt32();
-                for (int i = 0; i < len; ++i) {
-                    QScriptValue item = root.property(i);
+            bool ok = false;
+            QVariant rootVar = LibrisJson::parse(raw, &ok);
+            if (ok && rootVar.type() == QVariant::List) {
+                const QVariantList arr = rootVar.toList();
+                for (int i = 0; i < arr.size(); ++i) {
+                    if (arr.at(i).type() != QVariant::Map) continue;
+                    const QVariantMap item = arr.at(i).toMap();
                     QVariantMap hl;
-                    hl["id"] = item.property("id").toString();
-                    hl["filePath"] = item.property("filePath").toString();
-                    hl["bookTitle"] = item.property("bookTitle").toString();
-                    hl["chapterIndex"] = item.property("chapterIndex").toInt32();
-                    hl["chapterTitle"] = item.property("chapterTitle").toString();
-                    hl["text"] = item.property("text").toString();
-                    hl["note"] = item.property("note").toString();
-                    hl["color"] = item.property("color").toString();
+                    hl["id"] = item.value("id").toString();
+                    hl["filePath"] = item.value("filePath").toString();
+                    hl["bookTitle"] = item.value("bookTitle").toString();
+                    hl["chapterIndex"] = item.value("chapterIndex").toInt();
+                    hl["chapterTitle"] = item.value("chapterTitle").toString();
+                    hl["text"] = item.value("text").toString();
+                    hl["note"] = item.value("note").toString();
+                    hl["color"] = item.value("color").toString();
                     if (hl["color"].toString().isEmpty()) hl["color"] = "yellow";
-                    hl["createdAt"] = (qlonglong)item.property("createdAt").toNumber();
-                    hl["dateStr"] = item.property("dateStr").toString();
+                    hl["createdAt"] = item.value("createdAt").toLongLong();
+                    hl["dateStr"] = item.value("dateStr").toString();
                     if (!hl["id"].toString().isEmpty() && !hl["text"].toString().isEmpty()) {
                         m_allHighlights.append(hl);
                     }
@@ -228,7 +239,7 @@ void BookManager::jumpToHighlight(const QString &id)
         return;
     }
 
-    if (isPdf() && (switchedBook ? (m_totalChapters < targetChapter || m_isLoadingBook) : false)) {
+    if (isPdf() && (m_totalChapters < targetChapter || !m_pdfParser || !m_pdfParser->isOpen())) {
         m_pendingHighlightId.clear();
         m_pendingJumpPageAfterPdfOpen = targetChapter;
     } else if (isPdf()) {
@@ -367,26 +378,27 @@ void BookManager::loadBookmarks()
     // Fallback: restore from external persistent bookmarks JSON if sandbox is empty
     if (m_allBookmarks.isEmpty()) {
         QFile bmFile(persistentBookmarksPath());
-        if (bmFile.exists() && bmFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-            QString content = QString::fromUtf8(bmFile.readAll());
+        if (bmFile.exists() && bmFile.open(QIODevice::ReadOnly)) {
+            QByteArray raw = bmFile.readAll();
             bmFile.close();
-            QScriptEngine engine;
-            QScriptValue root = engine.evaluate("(" + content + ")");
-            if (root.isArray()) {
-                int len = root.property("length").toInt32();
-                for (int i = 0; i < len; ++i) {
-                    QScriptValue item = root.property(i);
+            bool ok = false;
+            QVariant rootVar = LibrisJson::parse(raw, &ok);
+            if (ok && rootVar.type() == QVariant::List) {
+                const QVariantList arr = rootVar.toList();
+                for (int i = 0; i < arr.size(); ++i) {
+                    if (arr.at(i).type() != QVariant::Map) continue;
+                    const QVariantMap item = arr.at(i).toMap();
                     QVariantMap bm;
-                    bm["id"] = item.property("id").toString();
-                    bm["filePath"] = item.property("filePath").toString();
-                    bm["bookTitle"] = item.property("bookTitle").toString();
-                    bm["chapterIndex"] = item.property("chapterIndex").toInt32();
-                    bm["chapterTitle"] = item.property("chapterTitle").toString();
-                    bm["progress"] = item.property("progress").toInt32();
-                    bm["snippet"] = item.property("snippet").toString();
-                    bm["note"] = item.property("note").toString();
-                    bm["createdAt"] = (qlonglong)item.property("createdAt").toNumber();
-                    bm["dateStr"] = item.property("dateStr").toString();
+                    bm["id"] = item.value("id").toString();
+                    bm["filePath"] = item.value("filePath").toString();
+                    bm["bookTitle"] = item.value("bookTitle").toString();
+                    bm["chapterIndex"] = item.value("chapterIndex").toInt();
+                    bm["chapterTitle"] = item.value("chapterTitle").toString();
+                    bm["progress"] = item.value("progress").toInt();
+                    bm["snippet"] = item.value("snippet").toString();
+                    bm["note"] = item.value("note").toString();
+                    bm["createdAt"] = item.value("createdAt").toLongLong();
+                    bm["dateStr"] = item.value("dateStr").toString();
                     if (!bm["id"].toString().isEmpty() && !bm["filePath"].toString().isEmpty()) {
                         m_allBookmarks.append(bm);
                     }
@@ -529,7 +541,7 @@ void BookManager::jumpToBookmark(const QString &id)
         return;
     }
 
-    if (switchedBook && isPdf() && (m_totalChapters < targetChapter || m_isLoadingBook)) {
+    if (isPdf() && (m_totalChapters < targetChapter || !m_pdfParser || !m_pdfParser->isOpen())) {
         m_pendingJumpPageAfterPdfOpen = targetChapter;
     } else {
         goToChapter(targetChapter);
@@ -792,21 +804,26 @@ void BookManager::syncToPersistentStorage()
 
     QSettings settings("Libris", "Libris");
     QString iniPath = persistentDataFilePath();
-    QSettings persistentSettings(iniPath, QSettings::IniFormat);
-    persistentSettings.clear();
-
+    QString iniTmpPath = iniPath + ".tmp";
+    QFile::remove(iniTmpPath);
     QStringList allKeys = settings.allKeys();
     QHash<QString, QVariant> kv;
     kv.reserve(allKeys.size());
-    foreach (const QString &k, allKeys) {
-        QVariant val = settings.value(k);
-        kv.insert(k, val);
-        persistentSettings.setValue(k, val);
+    {
+        QSettings persistentSettings(iniTmpPath, QSettings::IniFormat);
+        foreach (const QString &k, allKeys) {
+            QVariant val = settings.value(k);
+            kv.insert(k, val);
+            persistentSettings.setValue(k, val);
+        }
+        persistentSettings.setValue("meta/lastSyncTime", (qlonglong)QDateTime::currentDateTime().toMSecsSinceEpoch());
+        persistentSettings.setValue("meta/syncTimestamp", QDateTime::currentDateTime().toString(Qt::ISODate));
+        persistentSettings.setValue("meta/appVersion", "2.0.0");
+        persistentSettings.sync();
     }
-    persistentSettings.setValue("meta/lastSyncTime", (qlonglong)QDateTime::currentDateTime().toMSecsSinceEpoch());
-    persistentSettings.setValue("meta/syncTimestamp", QDateTime::currentDateTime().toString(Qt::ISODate));
-    persistentSettings.setValue("meta/appVersion", "2.0.0");
-    persistentSettings.sync();
+    if (QFile::exists(iniTmpPath)) {
+        atomicReplaceFile(iniTmpPath, iniPath);
+    }
 
     // Export libris_userdata.json (atomic write via .tmp + rename)
     QString jsonPath = persistentJsonFilePath();
@@ -928,8 +945,7 @@ void BookManager::syncToPersistentStorage()
         out << "}\n";
         out.flush();
         jsonFile.close();
-        QFile::remove(jsonPath);
-        QFile::rename(jsonTmpPath, jsonPath);
+        atomicReplaceFile(jsonTmpPath, jsonPath);
     }
 
     // Export libris_highlights.json (atomic write via .tmp + rename)
@@ -959,8 +975,7 @@ void BookManager::syncToPersistentStorage()
         out << "\n]\n";
         out.flush();
         hlFile.close();
-        QFile::remove(hlPath);
-        QFile::rename(hlTmpPath, hlPath);
+        atomicReplaceFile(hlTmpPath, hlPath);
     }
 
     // Export libris_bookmarks.json (atomic write via .tmp + rename)
@@ -990,8 +1005,7 @@ void BookManager::syncToPersistentStorage()
         out << "\n]\n";
         out.flush();
         bmFile.close();
-        QFile::remove(bmPath);
-        QFile::rename(bmTmpPath, bmPath);
+        atomicReplaceFile(bmTmpPath, bmPath);
     }
 
     m_persistentStorageStatus = tr("Đã đồng bộ dữ liệu vào ") + dirPath;
@@ -1066,47 +1080,46 @@ void BookManager::restoreFromPersistentStorageInternal(bool forceOverwrite, bool
     } else if (jsonFi.exists() && (forceOverwrite || isSandboxEmpty)) {
         qDebug() << "[BookManager] Persistent INI missing, restoring from JSON fallback:" << jsonPath;
         QFile jFile(jsonPath);
-        if (jFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
-            QString content = QString::fromUtf8(jFile.readAll());
+        if (jFile.open(QIODevice::ReadOnly)) {
+            QByteArray raw = jFile.readAll();
             jFile.close();
-            QScriptEngine engine;
-            QScriptValue root = engine.evaluate("(" + content + ")");
-            if (root.isObject()) {
-                QScriptValue lb = root.property("lastBook");
-                if (lb.isObject()) {
-                    QString lbPath = lb.property("filePath").toString();
+            bool ok = false;
+            QVariant rootVar = LibrisJson::parse(raw, &ok);
+            if (ok && rootVar.type() == QVariant::Map) {
+                const QVariantMap root = rootVar.toMap();
+                const QVariantMap lb = root.value("lastBook").toMap();
+                if (!lb.isEmpty()) {
+                    QString lbPath = lb.value("filePath").toString();
                     if (!lbPath.isEmpty()) {
                         settings.setValue("lastBook/filePath", lbPath);
-                        settings.setValue("lastBook/title", lb.property("title").toString());
-                        settings.setValue("lastBook/author", lb.property("author").toString());
-                        settings.setValue("lastBook/cover", lb.property("cover").toString());
-                        settings.setValue("lastBook/format", lb.property("format").toString());
-                        settings.setValue("lastBook/progress", lb.property("progress").toInt32());
+                        settings.setValue("lastBook/title", lb.value("title").toString());
+                        settings.setValue("lastBook/author", lb.value("author").toString());
+                        settings.setValue("lastBook/cover", lb.value("cover").toString());
+                        settings.setValue("lastBook/format", lb.value("format").toString());
+                        settings.setValue("lastBook/progress", lb.value("progress").toInt());
                     }
                 }
-                QScriptValue st = root.property("readingStatistics");
-                if (st.isObject()) {
-                    settings.setValue("stats/totalReadingSeconds", st.property("totalReadingSeconds").toInt32());
-                    settings.setValue("stats/todayReadingSeconds", st.property("todayReadingSeconds").toInt32());
-                    settings.setValue("stats/todayDate", st.property("todayDate").toString());
+                const QVariantMap st = root.value("readingStatistics").toMap();
+                if (!st.isEmpty()) {
+                    settings.setValue("stats/totalReadingSeconds", st.value("totalReadingSeconds").toInt());
+                    settings.setValue("stats/todayReadingSeconds", st.value("todayReadingSeconds").toInt());
+                    settings.setValue("stats/todayDate", st.value("todayDate").toString());
                 }
-                QScriptValue booksVal = root.property("books");
-                if (booksVal.isArray()) {
-                    int bLen = booksVal.property("length").toInt32();
-                    for (int i = 0; i < bLen; ++i) {
-                        QScriptValue b = booksVal.property(i);
-                        QString bPath = b.property("filePath").toString();
-                        if (!bPath.isEmpty()) {
-                            settings.setValue(QString("progress/%1").arg(bPath), b.property("chapterIndex").toInt32());
-                            settings.setValue(QString("pageInChapter/%1").arg(bPath), b.property("pageInChapter").toInt32());
-                            settings.setValue(QString("totalPagesInChapter/%1").arg(bPath), b.property("totalPagesInChapter").toInt32());
-                            settings.setValue(QString("scrollPos/%1").arg(bPath), b.property("scrollPos").toInt32());
-                            settings.setValue(QString("progressPct/%1").arg(bPath), b.property("progress").toInt32());
-                            settings.setValue(QString("lastReadTime/%1").arg(bPath), (qlonglong)b.property("lastReadTime").toNumber());
-                            if (b.property("isFavorite").toBool()) settings.setValue(QString("favorites/%1").arg(bPath), true);
-                            if (b.property("isReadingList").toBool()) settings.setValue(QString("readingList/%1").arg(bPath), true);
-                            if (b.property("isCompleted").toBool()) settings.setValue(QString("completed/%1").arg(bPath), true);
-                        }
+                const QVariantList booksVal = root.value("books").toList();
+                for (int i = 0; i < booksVal.size(); ++i) {
+                    if (booksVal.at(i).type() != QVariant::Map) continue;
+                    const QVariantMap b = booksVal.at(i).toMap();
+                    QString bPath = b.value("filePath").toString();
+                    if (!bPath.isEmpty()) {
+                        settings.setValue(QString("progress/%1").arg(bPath), b.value("chapterIndex").toInt());
+                        settings.setValue(QString("pageInChapter/%1").arg(bPath), b.value("pageInChapter").toInt());
+                        settings.setValue(QString("totalPagesInChapter/%1").arg(bPath), b.value("totalPagesInChapter").toInt());
+                        settings.setValue(QString("scrollPos/%1").arg(bPath), b.value("scrollPos").toInt());
+                        settings.setValue(QString("progressPct/%1").arg(bPath), b.value("progress").toInt());
+                        settings.setValue(QString("lastReadTime/%1").arg(bPath), b.value("lastReadTime").toLongLong());
+                        if (b.value("isFavorite").toBool()) settings.setValue(QString("favorites/%1").arg(bPath), true);
+                        if (b.value("isReadingList").toBool()) settings.setValue(QString("readingList/%1").arg(bPath), true);
+                        if (b.value("isCompleted").toBool()) settings.setValue(QString("completed/%1").arg(bPath), true);
                     }
                 }
                 settings.sync();
@@ -2307,13 +2320,7 @@ void BookManager::checkForAppUpdate()
 {
     if (m_updateChecking || m_updateDownloading) return;
 
-    if (m_updateCheckWorker) {
-        m_updateCheckWorker->disconnect(this);
-        m_updateCheckWorker->requestCancel();
-        m_updateCheckWorker->wait(1500);
-        m_updateCheckWorker->deleteLater();
-        m_updateCheckWorker = NULL;
-    }
+    retireTlsWorker(m_updateCheckWorker, this, false);
 
     m_updateChecking = true;
     m_updateAvailable = false;
@@ -2334,10 +2341,7 @@ void BookManager::checkForAppUpdate()
 
 void BookManager::onUpdateCheckFinished(bool ok, int httpStatus, const QByteArray &body, const QString &errorString)
 {
-    if (m_updateCheckWorker) {
-        m_updateCheckWorker->deleteLater();
-        m_updateCheckWorker = NULL;
-    }
+    retireTlsWorker(m_updateCheckWorker, this, false);
 
     m_updateChecking = false;
 
@@ -2353,39 +2357,38 @@ void BookManager::onUpdateCheckFinished(bool ok, int httpStatus, const QByteArra
         return;
     }
 
-    QScriptEngine engine;
-    QScriptValue root = engine.evaluate("(" + QString::fromUtf8(body.constData(), body.size()) + ")");
-    if (engine.hasUncaughtException() || !root.isObject()) {
+    bool parseOk = false;
+    QVariant rootVar = LibrisJson::parse(body, &parseOk);
+    if (!parseOk || rootVar.type() != QVariant::Map) {
         m_updateStatusText = tr("Phản hồi từ GitHub không hợp lệ.");
         emit updateStateChanged();
         emit updateErrorOccurred(m_updateStatusText);
         return;
     }
+    const QVariantMap root = rootVar.toMap();
 
-    QString tagName = root.property("tag_name").toString().trimmed();
-    QString relName = root.property("name").toString().trimmed();
-    QString notes = root.property("body").toString().trimmed();
+    QString tagName = root.value("tag_name").toString().trimmed();
+    QString relName = root.value("name").toString().trimmed();
+    QString notes = root.value("body").toString().trimmed();
     QString verDisplay = !tagName.isEmpty() ? tagName : relName;
 
     QString bestUrl;
     QString bestName;
     qint64 bestSize = 0;
 
-    QScriptValue assets = root.property("assets");
-    if (assets.isArray()) {
-        int len = assets.property("length").toInt32();
-        for (int i = 0; i < len; ++i) {
-            QScriptValue item = assets.property(i);
-            QString aName = item.property("name").toString().trimmed();
-            QString aUrl = item.property("browser_download_url").toString().trimmed();
-            qint64 aSize = (qint64)item.property("size").toNumber();
-            if (!aName.endsWith(".bar", Qt::CaseInsensitive) || aUrl.isEmpty()) continue;
+    const QVariantList assets = root.value("assets").toList();
+    for (int i = 0; i < assets.size(); ++i) {
+        if (assets.at(i).type() != QVariant::Map) continue;
+        const QVariantMap item = assets.at(i).toMap();
+        QString aName = item.value("name").toString().trimmed();
+        QString aUrl = item.value("browser_download_url").toString().trimmed();
+        qint64 aSize = item.value("size").toLongLong();
+        if (!aName.endsWith(".bar", Qt::CaseInsensitive) || aUrl.isEmpty()) continue;
 
-            if (bestUrl.isEmpty() || (bestName.contains("simulator", Qt::CaseInsensitive) && !aName.contains("simulator", Qt::CaseInsensitive))) {
-                bestUrl = aUrl;
-                bestName = aName;
-                bestSize = aSize;
-            }
+        if (bestUrl.isEmpty() || (bestName.contains("simulator", Qt::CaseInsensitive) && !aName.contains("simulator", Qt::CaseInsensitive))) {
+            bestUrl = aUrl;
+            bestName = aName;
+            bestSize = aSize;
         }
     }
 
@@ -2430,7 +2433,7 @@ void BookManager::downloadAppUpdate()
         cleanFileName = "Libris-update.bar";
     }
     m_updateTargetBarPath = destDir + "/" + cleanFileName;
-    m_updatePartPath = m_updateTargetBarPath + ".part";
+    m_updatePartPath = m_updateTargetBarPath + ".part." + QString::number(++m_updateAttemptGeneration);
 
     if (QFile::exists(m_updatePartPath)) {
         QFile::remove(m_updatePartPath);
@@ -2446,13 +2449,7 @@ void BookManager::downloadAppUpdate()
     }
     testFile.close();
 
-    if (m_updateDownloadWorker) {
-        m_updateDownloadWorker->disconnect(this);
-        m_updateDownloadWorker->requestCancel();
-        m_updateDownloadWorker->wait(2000);
-        m_updateDownloadWorker->deleteLater();
-        m_updateDownloadWorker = NULL;
-    }
+    retireTlsWorker(m_updateDownloadWorker, this, false);
 
     m_updateDownloading = true;
     m_updateReadyToInstall = false;
@@ -2476,6 +2473,7 @@ void BookManager::downloadAppUpdate()
 
 void BookManager::onUpdateDownloadProgress(qint64 bytesReceived, qint64 bytesTotal)
 {
+    if (sender() != m_updateDownloadWorker) return;
     if (bytesTotal <= 0) return;
     int pct = qBound(0, (int)((bytesReceived * 100) / bytesTotal), 100);
     if (pct != m_updateProgress) {
@@ -2489,10 +2487,8 @@ void BookManager::onUpdateDownloadFinished(bool ok, int httpStatus, const QByteA
 {
     Q_UNUSED(httpStatus);
     Q_UNUSED(body);
-    if (m_updateDownloadWorker) {
-        m_updateDownloadWorker->deleteLater();
-        m_updateDownloadWorker = NULL;
-    }
+    if (sender() != m_updateDownloadWorker) return;
+    retireTlsWorker(m_updateDownloadWorker, this, false);
 
     m_updateDownloading = false;
 
@@ -2535,13 +2531,7 @@ void BookManager::onUpdateDownloadFinished(bool ok, int httpStatus, const QByteA
 
 void BookManager::cancelAppUpdateDownload()
 {
-    if (m_updateDownloadWorker) {
-        m_updateDownloadWorker->disconnect(this);
-        m_updateDownloadWorker->requestCancel();
-        m_updateDownloadWorker->wait(2500);
-        m_updateDownloadWorker->deleteLater();
-        m_updateDownloadWorker = NULL;
-    }
+    retireTlsWorker(m_updateDownloadWorker, this, false);
     if (!m_updatePartPath.isEmpty() && QFile::exists(m_updatePartPath)) {
         QFile::remove(m_updatePartPath);
     }

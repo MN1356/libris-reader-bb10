@@ -1,3 +1,17 @@
+Phiên bản 2.3.6 (Build 347) - 2027-01-01:
+- Sửa lỗi dừng luồng nền, lưu trạng thái khi ngủ, đồng bộ kết quả quét thư viện và tách riêng từng lượt tải bản cập nhật.
+- Sửa lỗi nhảy đến đoạn đánh dấu PDF, chuyển màn hình OCR, thao tác ghi chú, bìa FB2 và khởi tạo thống kê đọc.
+- Sửa phạm vi gửi thông tin đăng nhập OPDS, lọc nội dung HTML khi nhập và truyền văn bản dài qua Wi-Fi.
+
+Phiên bản 2.3.5 (Build 346) - 2026-12-31:
+- Sửa lỗi màn hình đọc sách nền đen bị phủ màu nâu đỏ khi thả tay sau khi vuốt trên BlackBerry Q10/Classic (tắt focus highlight mặc định màu `primaryColor` của Cascades trên `readerRootContainer`/`pdfScrollView`, vẫn giữ trọn phím tắt vật lý và cảm ứng bàn phím Passport).
+- Hợp nhất Application Menu (vuốt từ cạnh trên) về 1 cấu hình chuẩn tối đa 5 mục tại `main.qml` với đồng bộ dịch trực tiếp từ C++ (`ApplicationUI::onRetranslateMenu`) cho đủ 10 ngôn ngữ, khắc phục xung đột menu giữa các trang và lỗi cắt mục Thoát.
+- Hoàn thiện live-retranslate cho menu/nhãn trong Cài đặt, Reader, Active Frame, nút "Đọc to" trên thanh chọn chữ WebView (sửa dịch nhầm trạng thái "đã đọc" ở 8 file TSV), dịch vùng giọng eSpeak-NG (`Bắc`/`Trung`/`Nam`), bổ sung 6 chuỗi `tr()` C++ còn thiếu và mở rộng `scripts/verify_repo.py` kiểm tra đệ quy toàn bộ 45 file QML + `src/*.cpp`.
+
+Phiên bản 2.3.5 (Build 345) - 2026-12-29:
+- Tối ưu toàn diện bảo mật, ổn định & hiệu năng: thay QScriptEngine bằng LibrisJson cho OPDS 2.0/dữ liệu, bổ sung khóa đa luồng OpenSSL 1.0.x & poll() trong TlsHttpClient, vá WiFiDrop %00/giới hạn /download, chặn tràn số & OOM trong MOBI/PDF/FB2/EPUB, ghi atomic dữ liệu người dùng.
+- Cải thiện trải nghiệm đọc & pin: sửa xoay màn hình 16:9 & màn vuông Passport, sửa vẽ/nhảy highlight PDF raster, phím Shift+Space, nhảy highlight xuyên sách, đồng bộ theme PDF Reflow, quét FB2 nhanh hơn 3.7x, giữ PNG trong suốt & @font-face EPUB, tối ưu ngủ sâu không đánh thức CPU, tải OPDS lớn không ngắt 30s, TTS eSpeak-NG per-gen WAV & hỗ trợ nạp offline_dict.db ngoài thẻ nhớ.
+
 Phiên bản 2.3.5 (Build 344) - 2026-12-13:
 - Hỗ trợ đa ngôn ngữ (10 ngôn ngữ): bổ sung 8 ngôn ngữ giao diện mới gồm Tiếng Trung giản thể (简体中文), Tiếng Trung phồn thể (繁體中文), Tiếng Tây Ban Nha (Español), Tiếng Pháp (Français), Tiếng Đức (Deutsch), Tiếng Nga (Русский), Tiếng Nhật (日本語) và Tiếng Bồ Đào Nha (Português) bên cạnh Tiếng Anh & Tiếng Việt, nạp từ bảng dịch TSV trong `assets/i18n/` và chuyển đổi tức thì trong Cài đặt hiển thị.
 - Hoàn thiện i18n & kiểm tra tự động: thay thế các chuỗi EN/VI viết cứng còn lại trong `BrowserPage.qml`, `ReaderPage.qml`, `ReadingSettingsPage.qml`, `BookManager.cpp` và `WiFiDropServer.cpp` bằng `qsTr()`, đồng thời bổ sung `scripts/verify_repo.py` kiểm tra phủ dịch, cú pháp QML, XML và bảo mật trước mỗi bản build.

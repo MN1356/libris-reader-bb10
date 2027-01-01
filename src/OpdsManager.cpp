@@ -1,5 +1,6 @@
 #include "OpdsManager.hpp"
 #include "BookManager.hpp"
+#include "JsonLite.hpp"
 #include "pugixml.hpp"
 
 #include <QSettings>
@@ -12,13 +13,29 @@
 #include <QCryptographicHash>
 #include <QDebug>
 #include <QRegExp>
-#include <QScriptEngine>
-#include <QScriptValue>
-#include <QScriptValueIterator>
 #include <QDateTime>
 #include <QStringList>
 #include <QTimer>
 #include <cstring>
+
+static bool isAllowedHttpUrl(const QUrl &u)
+{
+    if (!u.isValid() || u.host().isEmpty()) return false;
+    QString s = u.scheme().toLower();
+    return (s == "http" || s == "https");
+}
+
+static bool isSameOpdsOrigin(const QUrl &a, const QUrl &b)
+{
+    if (!isAllowedHttpUrl(a) || !isAllowedHttpUrl(b)) return false;
+    QString sa = a.scheme().toLower();
+    QString sb = b.scheme().toLower();
+    if (sa != sb) return false;
+    if (a.host().compare(b.host(), Qt::CaseInsensitive) != 0) return false;
+    int pa = a.port(sa == "https" ? 443 : 80);
+    int pb = b.port(sb == "https" ? 443 : 80);
+    return pa == pb;
+}
 
 OpdsManager::OpdsManager(BookManager *bookManager, QObject *parent)
     : QObject(parent)
@@ -334,6 +351,7 @@ void OpdsManager::openCatalog(const QString &catalogId)
 
     if (chosenCat.isEmpty()) return;
 
+    m_catalogOriginUrl = chosenCat.value("url").toString().trimmed();
     m_currentUsername = chosenCat.value("username").toString();
     m_currentPassword = chosenCat.value("password").toString();
     m_historyStack.clear();
@@ -391,6 +409,16 @@ void OpdsManager::onReplyTimeout()
     }
 }
 
+void OpdsManager::onReplyActivity()
+{
+    QNetworkReply *reply = qobject_cast<QNetworkReply*>(sender());
+    if (!reply) return;
+    QTimer *t = reply->findChild<QTimer*>("opdsInactivityTimer");
+    if (t && t->isActive()) {
+        t->start(30000);
+    }
+}
+
 void OpdsManager::setupReply(QNetworkReply *reply)
 {
     if (!reply) return;
@@ -402,8 +430,11 @@ void OpdsManager::setupReply(QNetworkReply *reply)
     connect(reply, SIGNAL(sslErrors(QList<QSslError>)), this, SLOT(onSslErrors(QList<QSslError>)));
 
     QTimer *timeoutTimer = new QTimer(reply);
+    timeoutTimer->setObjectName("opdsInactivityTimer");
     timeoutTimer->setSingleShot(true);
     connect(timeoutTimer, SIGNAL(timeout()), this, SLOT(onReplyTimeout()));
+    connect(reply, SIGNAL(readyRead()), this, SLOT(onReplyActivity()));
+    connect(reply, SIGNAL(downloadProgress(qint64,qint64)), this, SLOT(onReplyActivity()));
     timeoutTimer->start(30000);
 }
 
@@ -411,7 +442,7 @@ TlsHttpWorker* OpdsManager::createOpdsTlsWorker(const QString &urlStr, const QSt
 {
     TlsHttpWorker *worker = new TlsHttpWorker(urlStr, acceptHeader, outputFilePath, this);
     worker->setUserAgent("Mozilla/5.0 (BlackBerry; U; BlackBerry 10; en-US) AppleWebKit/537.36 (KHTML, like Gecko) Libris/2.0");
-    if (!m_currentUsername.isEmpty()) {
+    if (!m_currentUsername.isEmpty() && isSameOpdsOrigin(QUrl::fromEncoded(urlStr.trimmed().toUtf8()), QUrl::fromEncoded(m_catalogOriginUrl.toUtf8()))) {
         QString auth = QString("%1:%2").arg(m_currentUsername, m_currentPassword);
         worker->addHeader("Authorization", "Basic " + QString::fromLatin1(auth.toUtf8().toBase64()));
     }
@@ -438,7 +469,16 @@ void OpdsManager::sendFeedRequest(const QString &urlStr)
     emit statusMessageChanged();
 
     const QString acceptHdr = "application/opds+json, application/opds-publication+json, application/atom+xml;profile=opds-catalog, application/atom+xml, application/xml, text/xml, application/json, */*";
-    if (urlStr.trimmed().startsWith("https://", Qt::CaseInsensitive)) {
+    QUrl url = QUrl::fromEncoded(urlStr.trimmed().toUtf8());
+    if (!isAllowedHttpUrl(url)) {
+        m_isLoading = false;
+        emit isLoadingChanged();
+        m_statusMessage = tr("Địa chỉ URL không hợp lệ (chỉ hỗ trợ HTTP/HTTPS).");
+        emit statusMessageChanged();
+        return;
+    }
+
+    if (url.scheme().compare("https", Qt::CaseInsensitive) == 0) {
         m_feedTlsWorker = createOpdsTlsWorker(urlStr.trimmed(), acceptHdr);
         m_feedTlsWorker->setProperty("reqUrl", urlStr.trimmed());
         connect(m_feedTlsWorker, SIGNAL(requestFinished(bool,int,QByteArray,QString)),
@@ -447,12 +487,11 @@ void OpdsManager::sendFeedRequest(const QString &urlStr)
         return;
     }
 
-    QUrl url = QUrl::fromEncoded(urlStr.toUtf8());
     QNetworkRequest req(url);
     prepareRequest(req);
     req.setRawHeader("Accept", acceptHdr.toUtf8());
 
-    if (!m_currentUsername.isEmpty()) {
+    if (!m_currentUsername.isEmpty() && isSameOpdsOrigin(url, QUrl::fromEncoded(m_catalogOriginUrl.toUtf8()))) {
         QString auth = QString("%1:%2").arg(m_currentUsername, m_currentPassword);
         QByteArray authData = "Basic " + auth.toUtf8().toBase64();
         req.setRawHeader("Authorization", authData);
@@ -471,7 +510,6 @@ void OpdsManager::onFeedTlsFinished(bool ok, int httpStatus, const QByteArray &d
         return;
     }
     QString contentType = worker->responseContentType();
-    QString reqUrl = worker->property("reqUrl").toString();
     m_feedTlsWorker = NULL;
     worker->deleteLater();
 
@@ -479,16 +517,6 @@ void OpdsManager::onFeedTlsFinished(bool ok, int httpStatus, const QByteArray &d
     emit isLoadingChanged();
 
     if (!ok) {
-        if (httpStatus == 0 && m_currentUsername.isEmpty() && reqUrl.startsWith("https://", Qt::CaseInsensitive) && !m_feedFailedFallbackAttempted) {
-            m_feedFailedFallbackAttempted = true;
-            QString httpUrl = "http://" + reqUrl.mid(8);
-            m_currentUrl = httpUrl;
-            emit currentUrlChanged();
-            m_statusMessage = tr("Đang thử lại kết nối HTTP...");
-            emit statusMessageChanged();
-            sendFeedRequest(m_currentUrl);
-            return;
-        }
         m_statusMessage = formatNetworkError(httpStatus, QNetworkReply::UnknownNetworkError, errorString, false);
         emit statusMessageChanged();
         return;
@@ -507,21 +535,20 @@ void OpdsManager::onFeedReplyFinished()
     // Check for HTTP redirects (301, 302, 303, 307)
     QVariant redirectVar = m_feedReply->attribute(QNetworkRequest::RedirectionTargetAttribute);
     if (!redirectVar.isNull()) {
-        QUrl redirectUrl = m_feedReply->url().resolved(redirectVar.toUrl());
+        QUrl origUrl = m_feedReply->url();
+        QUrl redirectUrl = origUrl.resolved(redirectVar.toUrl());
         m_feedReply->deleteLater();
         m_feedReply = NULL;
 
-        m_feedRedirectCount++;
-        if (m_feedRedirectCount > 5) {
-            m_statusMessage = tr("Lỗi chuyển hướng quá nhiều lần (Redirect loop)!");
+        if (!isAllowedHttpUrl(redirectUrl)) {
+            m_statusMessage = tr("Địa chỉ chuyển hướng không hợp lệ.");
             emit statusMessageChanged();
             return;
         }
 
-        // Prevent infinite loop if fallback HTTP got redirected back to failing HTTPS
-        if (m_feedFailedFallbackAttempted && redirectUrl.scheme().compare("https", Qt::CaseInsensitive) == 0) {
-            qWarning() << "[OpdsManager] HTTP fallback was redirected back to HTTPS, aborting loop for:" << redirectUrl.toString();
-            m_statusMessage = tr("Máy chủ bắt buộc dùng HTTPS với chuẩn TLS/mã hóa mới mà thiết bị BB10 chưa hỗ trợ.");
+        m_feedRedirectCount++;
+        if (m_feedRedirectCount > 5) {
+            m_statusMessage = tr("Lỗi chuyển hướng quá nhiều lần (Redirect loop)!");
             emit statusMessageChanged();
             return;
         }
@@ -537,29 +564,6 @@ void OpdsManager::onFeedReplyFinished()
         QString err = m_feedReply->errorString();
         QNetworkReply::NetworkError netErr = m_feedReply->error();
         int statusCode = m_feedReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-
-        // Smart fallback: only downgrade HTTPS->HTTP for anonymous public feeds (never leak Basic Auth credentials)
-        if ((netErr == QNetworkReply::SslHandshakeFailedError || err.contains("SSL", Qt::CaseInsensitive) || err.contains("handshake", Qt::CaseInsensitive))
-            && m_currentUsername.isEmpty()
-            && m_currentUrl.startsWith("https://", Qt::CaseInsensitive)
-            && !m_feedFailedFallbackAttempted) {
-
-            m_feedFailedFallbackAttempted = true;
-            QString httpUrl = "http://" + m_currentUrl.mid(8);
-            qWarning() << "[OpdsManager] SSL handshake error on" << m_currentUrl << "- attempting automatic fallback to:" << httpUrl;
-            m_feedReply->deleteLater();
-            m_feedReply = NULL;
-            m_currentUrl = httpUrl;
-            emit currentUrlChanged();
-
-            m_isLoading = true;
-            emit isLoadingChanged();
-            m_statusMessage = tr("Đang thử lại kết nối HTTP...");
-            emit statusMessageChanged();
-
-            sendFeedRequest(m_currentUrl);
-            return;
-        }
 
         m_statusMessage = formatNetworkError(statusCode, netErr, err, false);
         emit statusMessageChanged();
@@ -707,6 +711,7 @@ void OpdsManager::parseFeedResponse(const QByteArray &data, const QString &conte
     m_searchUrlTemplate.clear();
     m_pendingSearchQuery.clear();
     m_nextPageUrl.clear();
+    retireTlsWorker(m_openSearchTlsWorker, this, false);
     if (m_openSearchReply) {
         QNetworkReply *_dying = m_openSearchReply;
         m_openSearchReply = NULL;
@@ -750,32 +755,32 @@ void OpdsManager::parseFeedResponse(const QByteArray &data, const QString &conte
     parseAtomFeed(trimmedData);
 }
 
-static QString extractOpds2Text(const QScriptValue &val)
+static QString extractOpds2Text(const QVariant &val)
 {
-    if (!val.isValid() || val.isNull() || val.isUndefined()) return QString();
-    if (val.isString() || val.isNumber()) return val.toString().trimmed();
-    if (val.isArray()) {
-        int len = val.property("length").toInt32();
-        for (int i = 0; i < len; ++i) {
-            QString t = extractOpds2Text(val.property(i));
+    if (!val.isValid() || val.isNull()) return QString();
+    if (val.type() == QVariant::String || val.type() == QVariant::Int || val.type() == QVariant::LongLong || val.type() == QVariant::Double) {
+        return val.toString().trimmed();
+    }
+    if (val.type() == QVariant::List) {
+        const QVariantList arr = val.toList();
+        for (int i = 0; i < arr.size(); ++i) {
+            QString t = extractOpds2Text(arr.at(i));
             if (!t.isEmpty()) return t;
         }
         return QString();
     }
-    if (val.isObject()) {
-        QScriptValue enVal = val.property("en");
-        if (enVal.isString() && !enVal.toString().trimmed().isEmpty()) {
-            return enVal.toString().trimmed();
+    if (val.type() == QVariant::Map) {
+        const QVariantMap map = val.toMap();
+        if (map.contains("en")) {
+            QString s = map.value("en").toString().trimmed();
+            if (!s.isEmpty()) return s;
         }
-        QScriptValue nameVal = val.property("name");
-        if (nameVal.isValid() && !nameVal.isUndefined()) {
-            QString n = extractOpds2Text(nameVal);
+        if (map.contains("name")) {
+            QString n = extractOpds2Text(map.value("name"));
             if (!n.isEmpty()) return n;
         }
-        QScriptValueIterator it(val);
-        while (it.hasNext()) {
-            it.next();
-            if (it.value().isString() && !it.value().toString().trimmed().isEmpty()) {
+        for (QVariantMap::const_iterator it = map.constBegin(); it != map.constEnd(); ++it) {
+            if (it.value().type() == QVariant::String && !it.value().toString().trimmed().isEmpty()) {
                 return it.value().toString().trimmed();
             }
         }
@@ -783,24 +788,24 @@ static QString extractOpds2Text(const QScriptValue &val)
     return QString();
 }
 
-static QString extractOpds2Contributors(const QScriptValue &meta)
+static QString extractOpds2Contributors(const QVariantMap &meta)
 {
-    if (!meta.isObject()) return QString();
     const char *keys[] = {"author", "editor", "translator", "contributor"};
     for (int k = 0; k < 4; ++k) {
-        QScriptValue val = meta.property(keys[k]);
-        if (!val.isValid() || val.isNull() || val.isUndefined()) continue;
+        if (!meta.contains(keys[k])) continue;
+        QVariant val = meta.value(keys[k]);
+        if (!val.isValid() || val.isNull()) continue;
 
         QStringList names;
-        if (val.isArray()) {
-            int len = val.property("length").toInt32();
-            for (int i = 0; i < len; ++i) {
-                QScriptValue el = val.property(i);
-                QString n = el.isObject() ? extractOpds2Text(el.property("name")) : extractOpds2Text(el);
+        if (val.type() == QVariant::List) {
+            const QVariantList arr = val.toList();
+            for (int i = 0; i < arr.size(); ++i) {
+                const QVariant &el = arr.at(i);
+                QString n = (el.type() == QVariant::Map) ? extractOpds2Text(el.toMap().value("name")) : extractOpds2Text(el);
                 if (!n.isEmpty() && !names.contains(n)) names.append(n);
             }
-        } else if (val.isObject()) {
-            QString n = extractOpds2Text(val.property("name"));
+        } else if (val.type() == QVariant::Map) {
+            QString n = extractOpds2Text(val.toMap().value("name"));
             if (!n.isEmpty()) names.append(n);
         } else {
             QString n = extractOpds2Text(val);
@@ -813,14 +818,14 @@ static QString extractOpds2Contributors(const QScriptValue &meta)
     return QString();
 }
 
-static bool opds2LinkHasRel(const QScriptValue &linkObj, const QString &targetSubstr, bool exactToken)
+static bool opds2LinkHasRel(const QVariantMap &linkObj, const QString &targetSubstr, bool exactToken)
 {
-    QScriptValue relVal = linkObj.property("rel");
-    if (!relVal.isValid() || relVal.isNull() || relVal.isUndefined()) return false;
-    if (relVal.isArray()) {
-        int len = relVal.property("length").toInt32();
-        for (int i = 0; i < len; ++i) {
-            QString r = relVal.property(i).toString().trimmed().toLower();
+    QVariant relVal = linkObj.value("rel");
+    if (!relVal.isValid() || relVal.isNull()) return false;
+    if (relVal.type() == QVariant::List) {
+        const QVariantList arr = relVal.toList();
+        for (int i = 0; i < arr.size(); ++i) {
+            QString r = arr.at(i).toString().trimmed().toLower();
             if (exactToken ? hasSpaceSeparatedToken(r, targetSubstr) : r.contains(targetSubstr)) {
                 return true;
             }
@@ -831,15 +836,15 @@ static bool opds2LinkHasRel(const QScriptValue &linkObj, const QString &targetSu
     return exactToken ? hasSpaceSeparatedToken(r, targetSubstr) : r.contains(targetSubstr);
 }
 
-static QString opds2LinkRelJoined(const QScriptValue &linkObj)
+static QString opds2LinkRelJoined(const QVariantMap &linkObj)
 {
-    QScriptValue relVal = linkObj.property("rel");
-    if (!relVal.isValid() || relVal.isNull() || relVal.isUndefined()) return QString();
-    if (relVal.isArray()) {
+    QVariant relVal = linkObj.value("rel");
+    if (!relVal.isValid() || relVal.isNull()) return QString();
+    if (relVal.type() == QVariant::List) {
         QStringList parts;
-        int len = relVal.property("length").toInt32();
-        for (int i = 0; i < len; ++i) {
-            parts.append(relVal.property(i).toString().trimmed().toLower());
+        const QVariantList arr = relVal.toList();
+        for (int i = 0; i < arr.size(); ++i) {
+            parts.append(arr.at(i).toString().trimmed().toLower());
         }
         return parts.join(" ");
     }
@@ -848,40 +853,38 @@ static QString opds2LinkRelJoined(const QScriptValue &linkObj)
 
 void OpdsManager::parseOpds2Json(const QByteArray &data)
 {
-    QScriptEngine engine;
-    QScriptValue root = engine.evaluate("(" + QString::fromUtf8(data.constData(), data.size()) + ")");
-    if (engine.hasUncaughtException() || !root.isObject() || root.isArray()) {
+    bool parseOk = false;
+    QVariant rootVar = LibrisJson::parse(data, &parseOk);
+    if (!parseOk || rootVar.type() != QVariant::Map) {
         emit hasSearchChanged();
         m_statusMessage = tr("Không thể đọc cấu trúc danh mục OPDS 2.0 JSON!");
         emit statusMessageChanged();
         return;
     }
+    const QVariantMap root = rootVar.toMap();
 
-    QScriptValue rootMeta = root.property("metadata");
-    if (rootMeta.isObject()) {
-        QString parsedTitle = extractOpds2Text(rootMeta.property("title"));
+    QVariantMap rootMeta = root.value("metadata").toMap();
+    if (!rootMeta.isEmpty()) {
+        QString parsedTitle = extractOpds2Text(rootMeta.value("title"));
         if (!parsedTitle.isEmpty() && m_currentTitle.isEmpty()) {
             m_currentTitle = parsedTitle;
             emit currentTitleChanged();
         }
     }
 
-    QScriptValue rootLinks = root.property("links");
-    if (rootLinks.isArray()) {
-        int len = rootLinks.property("length").toInt32();
-        for (int i = 0; i < len; ++i) {
-            QScriptValue l = rootLinks.property(i);
-            if (!l.isObject()) continue;
-            QString href = l.property("href").toString().trimmed();
-            if (href.isEmpty()) continue;
+    const QVariantList rootLinks = root.value("links").toList();
+    for (int i = 0; i < rootLinks.size(); ++i) {
+        if (rootLinks.at(i).type() != QVariant::Map) continue;
+        const QVariantMap l = rootLinks.at(i).toMap();
+        QString href = l.value("href").toString().trimmed();
+        if (href.isEmpty()) continue;
 
-            if (opds2LinkHasRel(l, "search", true)) {
-                m_searchUrlTemplate = resolveUrl(m_currentUrl, href);
-                m_searchUrlTemplate.replace("%7B", "{", Qt::CaseInsensitive).replace("%7D", "}", Qt::CaseInsensitive);
-                m_hasSearch = true;
-            } else if (opds2LinkHasRel(l, "next", true) && m_nextPageUrl.isEmpty()) {
-                m_nextPageUrl = resolveUrl(m_currentUrl, href);
-            }
+        if (opds2LinkHasRel(l, "search", true)) {
+            m_searchUrlTemplate = resolveUrl(m_currentUrl, href);
+            m_searchUrlTemplate.replace("%7B", "{", Qt::CaseInsensitive).replace("%7D", "}", Qt::CaseInsensitive);
+            m_hasSearch = true;
+        } else if (opds2LinkHasRel(l, "next", true) && m_nextPageUrl.isEmpty()) {
+            m_nextPageUrl = resolveUrl(m_currentUrl, href);
         }
     }
     emit hasSearchChanged();
@@ -889,139 +892,119 @@ void OpdsManager::parseOpds2Json(const QByteArray &data)
     QVariantList items;
     int index = 0;
 
-    // Helper lambda-equivalent via local array processing for navigation entries
-    QScriptValue navArr = root.property("navigation");
-    if (navArr.isArray()) {
-        int nLen = navArr.property("length").toInt32();
-        for (int i = 0; i < nLen; ++i) {
-            QScriptValue nav = navArr.property(i);
-            if (!nav.isObject()) continue;
-            QString href = nav.property("href").toString().trimmed();
-            QString title = extractOpds2Text(nav.property("title"));
-            if (href.isEmpty() || title.isEmpty()) continue;
+    const QVariantList navArr = root.value("navigation").toList();
+    for (int i = 0; i < navArr.size(); ++i) {
+        if (navArr.at(i).type() != QVariant::Map) continue;
+        const QVariantMap nav = navArr.at(i).toMap();
+        QString href = nav.value("href").toString().trimmed();
+        QString title = extractOpds2Text(nav.value("title"));
+        if (href.isEmpty() || title.isEmpty()) continue;
 
-            QString sub = nav.property("subtitle").isValid() ? extractOpds2Text(nav.property("subtitle")) : "";
-            QScriptValue props = nav.property("properties");
-            if (sub.isEmpty() && props.isObject() && props.property("numberOfItems").isNumber()) {
-                sub = tr("%1 mục").arg(props.property("numberOfItems").toInt32());
+        QString sub = nav.contains("subtitle") ? extractOpds2Text(nav.value("subtitle")) : "";
+        QVariantMap props = nav.value("properties").toMap();
+        if (sub.isEmpty() && props.contains("numberOfItems")) {
+            sub = tr("%1 mục").arg(props.value("numberOfItems").toInt());
+        }
+
+        QVariantMap item;
+        item["entryType"] = "navigation";
+        item["isBook"] = false;
+        item["title"] = title;
+        item["author"] = "";
+        item["summary"] = sub;
+        item["coverUrl"] = "";
+        item["navUrl"] = resolveUrl(m_currentUrl, href);
+        item["subtext"] = !sub.isEmpty() ? sub : tr("Danh mục con");
+        item["sortKey"] = QString("1_%1").arg(index, 6, 10, QChar('0'));
+        items.append(item);
+        index++;
+    }
+
+    QList<QVariantMap> pubObjects;
+    const QVariantList pubsArr = root.value("publications").toList();
+    for (int i = 0; i < pubsArr.size(); ++i) {
+        if (pubsArr.at(i).type() == QVariant::Map) {
+            pubObjects.append(pubsArr.at(i).toMap());
+        }
+    }
+
+    const QVariantList groupsArr = root.value("groups").toList();
+    for (int g = 0; g < groupsArr.size(); ++g) {
+        if (groupsArr.at(g).type() != QVariant::Map) continue;
+        const QVariantMap grp = groupsArr.at(g).toMap();
+
+        QString grpTitle = extractOpds2Text(grp.value("metadata").toMap().value("title"));
+        QString grpSelfUrl;
+        const QVariantList gLinks = grp.value("links").toList();
+        for (int k = 0; k < gLinks.size(); ++k) {
+            const QVariantMap gl = gLinks.at(k).toMap();
+            if (opds2LinkHasRel(gl, "self", true) || opds2LinkHasRel(gl, "alternate", true)) {
+                grpSelfUrl = resolveUrl(m_currentUrl, gl.value("href").toString().trimmed());
+                break;
             }
+        }
+        if (!grpTitle.isEmpty() && !grpSelfUrl.isEmpty()) {
+            QVariantMap navItem;
+            navItem["entryType"] = "navigation";
+            navItem["isBook"] = false;
+            navItem["title"] = grpTitle;
+            navItem["author"] = "";
+            navItem["summary"] = "";
+            navItem["coverUrl"] = "";
+            navItem["navUrl"] = grpSelfUrl;
+            navItem["subtext"] = tr("Nhóm danh mục");
+            navItem["sortKey"] = QString("1_%1").arg(index, 6, 10, QChar('0'));
+            items.append(navItem);
+            index++;
+        }
 
+        const QVariantList gNav = grp.value("navigation").toList();
+        for (int i = 0; i < gNav.size(); ++i) {
+            if (gNav.at(i).type() != QVariant::Map) continue;
+            const QVariantMap nav = gNav.at(i).toMap();
+            QString href = nav.value("href").toString().trimmed();
+            QString title = extractOpds2Text(nav.value("title"));
+            if (href.isEmpty() || title.isEmpty()) continue;
             QVariantMap item;
             item["entryType"] = "navigation";
             item["isBook"] = false;
             item["title"] = title;
-            item["author"] = "";
-            item["summary"] = sub;
-            item["coverUrl"] = "";
             item["navUrl"] = resolveUrl(m_currentUrl, href);
-            item["subtext"] = !sub.isEmpty() ? sub : tr("Danh mục con");
+            item["subtext"] = !grpTitle.isEmpty() ? grpTitle : tr("Danh mục con");
             item["sortKey"] = QString("1_%1").arg(index, 6, 10, QChar('0'));
             items.append(item);
             index++;
         }
-    }
 
-    // Collect publications from both top-level "publications" and "groups" (OPDS 2.0 feed groups)
-    QList<QScriptValue> pubObjects;
-    QScriptValue pubsArr = root.property("publications");
-    if (pubsArr.isArray()) {
-        int pLen = pubsArr.property("length").toInt32();
-        for (int i = 0; i < pLen; ++i) {
-            pubObjects.append(pubsArr.property(i));
-        }
-    }
-
-    QScriptValue groupsArr = root.property("groups");
-    if (groupsArr.isArray()) {
-        int gLen = groupsArr.property("length").toInt32();
-        for (int g = 0; g < gLen; ++g) {
-            QScriptValue grp = groupsArr.property(g);
-            if (!grp.isObject()) continue;
-
-            QString grpTitle = extractOpds2Text(grp.property("metadata").property("title"));
-            QString grpSelfUrl;
-            QScriptValue gLinks = grp.property("links");
-            if (gLinks.isArray()) {
-                int glLen = gLinks.property("length").toInt32();
-                for (int k = 0; k < glLen; ++k) {
-                    QScriptValue gl = gLinks.property(k);
-                    if (opds2LinkHasRel(gl, "self", true) || opds2LinkHasRel(gl, "alternate", true)) {
-                        grpSelfUrl = resolveUrl(m_currentUrl, gl.property("href").toString().trimmed());
-                        break;
-                    }
-                }
-            }
-            if (!grpTitle.isEmpty() && !grpSelfUrl.isEmpty()) {
-                QVariantMap navItem;
-                navItem["entryType"] = "navigation";
-                navItem["isBook"] = false;
-                navItem["title"] = grpTitle;
-                navItem["author"] = "";
-                navItem["summary"] = "";
-                navItem["coverUrl"] = "";
-                navItem["navUrl"] = grpSelfUrl;
-                navItem["subtext"] = tr("Nhóm danh mục");
-                navItem["sortKey"] = QString("1_%1").arg(index, 6, 10, QChar('0'));
-                items.append(navItem);
-                index++;
-            }
-
-            QScriptValue gNav = grp.property("navigation");
-            if (gNav.isArray()) {
-                int gnLen = gNav.property("length").toInt32();
-                for (int i = 0; i < gnLen; ++i) {
-                    QScriptValue nav = gNav.property(i);
-                    if (!nav.isObject()) continue;
-                    QString href = nav.property("href").toString().trimmed();
-                    QString title = extractOpds2Text(nav.property("title"));
-                    if (href.isEmpty() || title.isEmpty()) continue;
-                    QVariantMap item;
-                    item["entryType"] = "navigation";
-                    item["isBook"] = false;
-                    item["title"] = title;
-                    item["navUrl"] = resolveUrl(m_currentUrl, href);
-                    item["subtext"] = !grpTitle.isEmpty() ? grpTitle : tr("Danh mục con");
-                    item["sortKey"] = QString("1_%1").arg(index, 6, 10, QChar('0'));
-                    items.append(item);
-                    index++;
-                }
-            }
-
-            QScriptValue gPubs = grp.property("publications");
-            if (gPubs.isArray()) {
-                int gpLen = gPubs.property("length").toInt32();
-                for (int i = 0; i < gpLen; ++i) {
-                    pubObjects.append(gPubs.property(i));
-                }
+        const QVariantList gPubs = grp.value("publications").toList();
+        for (int i = 0; i < gPubs.size(); ++i) {
+            if (gPubs.at(i).type() == QVariant::Map) {
+                pubObjects.append(gPubs.at(i).toMap());
             }
         }
     }
 
     for (int p = 0; p < pubObjects.size(); ++p) {
-        QScriptValue pub = pubObjects.at(p);
-        if (!pub.isObject()) continue;
-        QScriptValue meta = pub.property("metadata");
-        if (!meta.isObject()) continue;
+        const QVariantMap &pub = pubObjects.at(p);
+        QVariantMap meta = pub.value("metadata").toMap();
+        if (meta.isEmpty()) continue;
 
-        QString title = extractOpds2Text(meta.property("title"));
+        QString title = extractOpds2Text(meta.value("title"));
         if (title.isEmpty()) continue;
         QString author = extractOpds2Contributors(meta);
-        QString summary = stripHtml(extractOpds2Text(meta.property("description")));
+        QString summary = stripHtml(extractOpds2Text(meta.value("description")));
 
         QString coverUrl;
-        QScriptValue imgs = pub.property("images");
-        if (imgs.isArray()) {
-            int iLen = imgs.property("length").toInt32();
-            int bestHeight = 999999;
-            for (int i = 0; i < iLen; ++i) {
-                QScriptValue im = imgs.property(i);
-                QString ihref = im.property("href").toString().trimmed();
-                if (ihref.isEmpty()) continue;
-                int h = im.property("height").toInt32();
-                if (coverUrl.isEmpty() || (h > 0 && h < bestHeight && h >= 100)) {
-                    coverUrl = resolveUrl(m_currentUrl, ihref);
-                    if (h > 0) bestHeight = h;
-                }
+        const QVariantList imgs = pub.value("images").toList();
+        int bestHeight = 999999;
+        for (int i = 0; i < imgs.size(); ++i) {
+            const QVariantMap im = imgs.at(i).toMap();
+            QString ihref = im.value("href").toString().trimmed();
+            if (ihref.isEmpty()) continue;
+            int h = im.value("height").toInt();
+            if (coverUrl.isEmpty() || (h > 0 && h < bestHeight && h >= 100)) {
+                coverUrl = resolveUrl(m_currentUrl, ihref);
+                if (h > 0) bestHeight = h;
             }
         }
 
@@ -1031,41 +1014,38 @@ void OpdsManager::parseOpds2Json(const QByteArray &data)
         QString genericFormat;
         QString navUrl;
 
-        QScriptValue links = pub.property("links");
-        if (links.isArray()) {
-            int lLen = links.property("length").toInt32();
-            for (int i = 0; i < lLen; ++i) {
-                QScriptValue l = links.property(i);
-                if (!l.isObject()) continue;
-                QString href = l.property("href").toString().trimmed();
-                if (href.isEmpty()) continue;
-                QString typeLower = l.property("type").toString().trimmed().toLower();
-                QString relLower = opds2LinkRelJoined(l);
-                QString fullHref = resolveUrl(m_currentUrl, href);
+        const QVariantList links = pub.value("links").toList();
+        for (int i = 0; i < links.size(); ++i) {
+            if (links.at(i).type() != QVariant::Map) continue;
+            const QVariantMap l = links.at(i).toMap();
+            QString href = l.value("href").toString().trimmed();
+            if (href.isEmpty()) continue;
+            QString typeLower = l.value("type").toString().trimmed().toLower();
+            QString relLower = opds2LinkRelJoined(l);
+            QString fullHref = resolveUrl(m_currentUrl, href);
 
-                if (relLower.contains("image") || typeLower.startsWith("image/")) {
-                    if (coverUrl.isEmpty() || relLower.contains("thumbnail")) {
-                        coverUrl = fullHref;
-                    }
-                    continue;
+            if (relLower.contains("image") || typeLower.startsWith("image/")) {
+                if (coverUrl.isEmpty() || relLower.contains("thumbnail")) {
+                    coverUrl = fullHref;
                 }
+                continue;
+            }
 
-                QString inferredFmt = inferFormatFromTypeOrUrl(typeLower, fullHref);
-                bool isDirectEbook = !inferredFmt.isEmpty() && !typeLower.contains("html");
-                bool isAcq = isAcquisitionRel(relLower) && !typeLower.contains("html");
+            QString inferredFmt = inferFormatFromTypeOrUrl(typeLower, fullHref);
+            bool isDirectEbook = !inferredFmt.isEmpty() && !typeLower.contains("html");
+            bool isAcq = isAcquisitionRel(relLower) && !typeLower.contains("html");
 
-                if (isDirectEbook || isAcq) {
-                    if (inferredFmt == "epub" && epubUrl.isEmpty()) {
-                        epubUrl = fullHref;
-                    } else if (inferredFmt == "pdf" && pdfUrl.isEmpty()) {
-                        pdfUrl = fullHref;
-                    } else if (genericDownloadUrl.isEmpty()) {
-                        genericDownloadUrl = fullHref;
-                        genericFormat = inferredFmt.isEmpty() ? "epub" : inferredFmt;
-                    }
-                } else if (isNavigationLink(relLower, typeLower) && navUrl.isEmpty()) {
-                    navUrl = fullHref;
+            if (isDirectEbook || isAcq) {
+                if (inferredFmt == "epub" && epubUrl.isEmpty()) {
+                    epubUrl = fullHref;
+                } else if (inferredFmt == "pdf" && pdfUrl.isEmpty()) {
+                    pdfUrl = fullHref;
+                } else if (genericDownloadUrl.isEmpty()) {
+                    genericDownloadUrl = fullHref;
+                    genericFormat = inferredFmt.isEmpty() ? "epub" : inferredFmt;
                 }
+            } else if (isNavigationLink(relLower, typeLower) && navUrl.isEmpty()) {
+                navUrl = fullHref;
             }
         }
 
@@ -1100,33 +1080,28 @@ void OpdsManager::parseOpds2Json(const QByteArray &data)
         index++;
     }
 
-    QScriptValue facetsArr = root.property("facets");
-    if (facetsArr.isArray()) {
-        int fLen = facetsArr.property("length").toInt32();
-        for (int f = 0; f < fLen; ++f) {
-            QScriptValue facetGrp = facetsArr.property(f);
-            if (!facetGrp.isObject()) continue;
-            QString facetGrpTitle = extractOpds2Text(facetGrp.property("metadata").property("title"));
-            QScriptValue fLinks = facetGrp.property("links");
-            if (!fLinks.isArray()) continue;
-            int flLen = fLinks.property("length").toInt32();
-            for (int k = 0; k < flLen; ++k) {
-                QScriptValue fl = fLinks.property(k);
-                if (!fl.isObject()) continue;
-                QString fHref = fl.property("href").toString().trimmed();
-                QString fTitle = extractOpds2Text(fl.property("title"));
-                if (fHref.isEmpty() || fTitle.isEmpty()) continue;
+    const QVariantList facetsArr = root.value("facets").toList();
+    for (int f = 0; f < facetsArr.size(); ++f) {
+        if (facetsArr.at(f).type() != QVariant::Map) continue;
+        const QVariantMap facetGrp = facetsArr.at(f).toMap();
+        QString facetGrpTitle = extractOpds2Text(facetGrp.value("metadata").toMap().value("title"));
+        const QVariantList fLinks = facetGrp.value("links").toList();
+        for (int k = 0; k < fLinks.size(); ++k) {
+            if (fLinks.at(k).type() != QVariant::Map) continue;
+            const QVariantMap fl = fLinks.at(k).toMap();
+            QString fHref = fl.value("href").toString().trimmed();
+            QString fTitle = extractOpds2Text(fl.value("title"));
+            if (fHref.isEmpty() || fTitle.isEmpty()) continue;
 
-                QVariantMap facetItem;
-                facetItem["entryType"] = "navigation";
-                facetItem["isBook"] = false;
-                facetItem["title"] = fTitle;
-                facetItem["navUrl"] = resolveUrl(m_currentUrl, fHref);
-                facetItem["subtext"] = !facetGrpTitle.isEmpty() ? facetGrpTitle : tr("Bộ lọc danh mục");
-                facetItem["sortKey"] = QString("1_%1").arg(index, 6, 10, QChar('0'));
-                items.append(facetItem);
-                index++;
-            }
+            QVariantMap facetItem;
+            facetItem["entryType"] = "navigation";
+            facetItem["isBook"] = false;
+            facetItem["title"] = fTitle;
+            facetItem["navUrl"] = resolveUrl(m_currentUrl, fHref);
+            facetItem["subtext"] = !facetGrpTitle.isEmpty() ? facetGrpTitle : tr("Bộ lọc danh mục");
+            facetItem["sortKey"] = QString("1_%1").arg(index, 6, 10, QChar('0'));
+            items.append(facetItem);
+            index++;
         }
     }
 
@@ -1398,9 +1373,10 @@ void OpdsManager::fetchOpenSearchDescription(const QString &url)
     }
 
     QUrl qUrl = url.contains('%') ? QUrl::fromEncoded(url.toUtf8()) : QUrl::fromUserInput(url);
+    if (!isAllowedHttpUrl(qUrl)) return;
     QNetworkRequest req(qUrl);
     prepareRequest(req);
-    if (!m_currentUsername.isEmpty()) {
+    if (!m_currentUsername.isEmpty() && isSameOpdsOrigin(qUrl, QUrl::fromEncoded(m_catalogOriginUrl.toUtf8()))) {
         QString auth = QString("%1:%2").arg(m_currentUsername, m_currentPassword);
         req.setRawHeader("Authorization", "Basic " + auth.toUtf8().toBase64());
     }
@@ -1436,7 +1412,7 @@ void OpdsManager::onOpenSearchReplyFinished()
         int redirCount = reply->property("openSearchRedirCount").toInt();
         QUrl redir = reply->url().resolved(redirectVar.toUrl());
         reply->deleteLater();
-        if (redirCount < 5) {
+        if (redirCount < 5 && isAllowedHttpUrl(redir)) {
             fetchOpenSearchDescription(QString::fromUtf8(redir.toEncoded()));
             if (m_openSearchReply) {
                 m_openSearchReply->setProperty("openSearchRedirCount", redirCount + 1);
@@ -1529,7 +1505,7 @@ void OpdsManager::search(const QString &query)
     QString trimmed = query.trimmed();
     if (trimmed.isEmpty()) return;
 
-    if (m_hasSearch && m_searchUrlTemplate.isEmpty() && m_openSearchReply) {
+    if (m_hasSearch && m_searchUrlTemplate.isEmpty() && (m_openSearchReply || m_openSearchTlsWorker)) {
         m_pendingSearchQuery = trimmed;
         return;
     }
@@ -1633,6 +1609,9 @@ void OpdsManager::goHome()
 
     m_feedModel->clear();
     m_currentUrl = "";
+    m_catalogOriginUrl.clear();
+    m_currentUsername.clear();
+    m_currentPassword.clear();
     m_currentTitle = tr("Kho sách OPDS");
     emit currentTitleChanged();
     emit currentUrlChanged();
@@ -1735,10 +1714,23 @@ void OpdsManager::downloadBook(const QString &title, const QString &author, cons
     }
 
     QUrl url = QUrl::fromEncoded(downloadUrl.toUtf8());
+    if (!isAllowedHttpUrl(url)) {
+        m_isDownloading = false;
+        emit isDownloadingChanged();
+        if (m_downloadFile) {
+            m_downloadFile->close();
+            m_downloadFile->remove();
+            delete m_downloadFile;
+            m_downloadFile = NULL;
+        }
+        emit downloadFailed(tr("Địa chỉ tải xuống không hợp lệ."));
+        startNextQueuedDownload();
+        return;
+    }
     QNetworkRequest req(url);
     prepareRequest(req);
 
-    if (!m_currentUsername.isEmpty()) {
+    if (!m_currentUsername.isEmpty() && isSameOpdsOrigin(url, QUrl::fromEncoded(m_catalogOriginUrl.toUtf8()))) {
         QString auth = QString("%1:%2").arg(m_currentUsername, m_currentPassword);
         QByteArray authData = "Basic " + auth.toUtf8().toBase64();
         req.setRawHeader("Authorization", authData);
@@ -1756,20 +1748,21 @@ void OpdsManager::finishDownloadSuccess(const QString &destPath, const QString &
     m_isDownloading = false;
     emit isDownloadingChanged();
 
-    // Cache cover image if provided
-    if (!coverUrl.isEmpty() && m_bookManager) {
+    // Cache cover image if provided (never attach catalog Basic Auth to cover fetches)
+    QUrl covUrl = QUrl::fromEncoded(coverUrl.trimmed().toUtf8());
+    if (!coverUrl.isEmpty() && m_bookManager && isAllowedHttpUrl(covUrl)) {
         QString hash = QString(QCryptographicHash::hash(destPath.toUtf8(), QCryptographicHash::Md5).toHex());
         QString cacheCoverPath = QString("%1/%2.jpg").arg(m_bookManager->cacheDir(), hash);
 
-        if (coverUrl.startsWith("https://", Qt::CaseInsensitive)) {
-            TlsHttpWorker *covWorker = createOpdsTlsWorker(coverUrl, "image/*,*/*");
+        if (covUrl.scheme().compare("https", Qt::CaseInsensitive) == 0) {
+            TlsHttpWorker *covWorker = new TlsHttpWorker(coverUrl.trimmed(), "image/*,*/*", QString(), this);
+            covWorker->setUserAgent("Mozilla/5.0 (BlackBerry; U; BlackBerry 10; en-US) AppleWebKit/537.36 (KHTML, like Gecko) Libris/2.0");
             covWorker->setProperty("cachePath", cacheCoverPath);
             covWorker->setProperty("bookPath", destPath);
             connect(covWorker, SIGNAL(requestFinished(bool,int,QByteArray,QString)),
                     this, SLOT(onCoverTlsFinished(bool,int,QByteArray,QString)));
             covWorker->start();
         } else {
-            QUrl covUrl = QUrl::fromEncoded(coverUrl.toUtf8());
             QNetworkRequest req(covUrl);
             prepareRequest(req);
 
@@ -1797,29 +1790,10 @@ void OpdsManager::onDownloadTlsFinished(bool ok, int httpStatus, const QByteArra
         if (worker) worker->deleteLater();
         return;
     }
-    QString reqUrl = worker->property("reqUrl").toString();
     m_downloadTlsWorker = NULL;
     worker->deleteLater();
 
     if (!ok) {
-        if (httpStatus == 0 && m_currentUsername.isEmpty() && reqUrl.startsWith("https://", Qt::CaseInsensitive) && !m_downloadFailedFallbackAttempted) {
-            m_downloadFailedFallbackAttempted = true;
-            QString httpUrl = "http://" + reqUrl.mid(8);
-            m_downloadFile = new QFile(m_downloadDestPath);
-            if (m_downloadFile->open(QIODevice::WriteOnly)) {
-                QNetworkRequest req(QUrl::fromEncoded(httpUrl.toUtf8()));
-                prepareRequest(req);
-                m_downloadReply = m_nam->get(req);
-                setupReply(m_downloadReply);
-                connect(m_downloadReply, SIGNAL(readyRead()), this, SLOT(onDownloadDataReceived()));
-                connect(m_downloadReply, SIGNAL(downloadProgress(qint64, qint64)), this, SLOT(onDownloadProgress(qint64, qint64)));
-                connect(m_downloadReply, SIGNAL(finished()), this, SLOT(onDownloadFinished()));
-                return;
-            }
-            delete m_downloadFile;
-            m_downloadFile = NULL;
-        }
-
         m_isDownloading = false;
         emit isDownloadingChanged();
         if (!m_downloadDestPath.isEmpty() && QFile::exists(m_downloadDestPath)) {
@@ -1922,19 +1896,41 @@ void OpdsManager::onDownloadFinished()
             return;
         }
 
+        if (!isAllowedHttpUrl(redirectUrl)) {
+            m_isDownloading = false;
+            emit isDownloadingChanged();
+            if (m_downloadFile) {
+                m_downloadFile->close();
+                m_downloadFile->remove();
+                delete m_downloadFile;
+                m_downloadFile = NULL;
+            }
+            emit downloadFailed(tr("Địa chỉ chuyển hướng tải xuống không hợp lệ."));
+            startNextQueuedDownload();
+            return;
+        }
+
         qDebug() << "[OpdsManager] Download redirecting (" << m_downloadRedirectCount << ") to:" << redirectUrl.toString();
 
         if (m_downloadFile) {
             m_downloadFile->close();
             m_downloadFile->remove();
-            m_downloadFile->open(QIODevice::WriteOnly);
+            if (!m_downloadFile->open(QIODevice::WriteOnly)) {
+                delete m_downloadFile;
+                m_downloadFile = NULL;
+                m_isDownloading = false;
+                emit isDownloadingChanged();
+                emit downloadFailed(tr("Không thể ghi tệp sách vào bộ nhớ."));
+                startNextQueuedDownload();
+                return;
+            }
         }
 
         QUrl url = redirectUrl;
         QNetworkRequest req(url);
         prepareRequest(req);
 
-        if (!m_currentUsername.isEmpty()) {
+        if (!m_currentUsername.isEmpty() && isSameOpdsOrigin(url, QUrl::fromEncoded(m_catalogOriginUrl.toUtf8()))) {
             QString auth = QString("%1:%2").arg(m_currentUsername, m_currentPassword);
             QByteArray authData = "Basic " + auth.toUtf8().toBase64();
             req.setRawHeader("Authorization", authData);
@@ -1952,45 +1948,6 @@ void OpdsManager::onDownloadFinished()
         QString err = m_downloadReply->errorString();
         QNetworkReply::NetworkError netErr = m_downloadReply->error();
         int statusCode = m_downloadReply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-
-        // Only downgrade HTTPS->HTTP when no credentials are attached
-        if ((netErr == QNetworkReply::SslHandshakeFailedError || err.contains("SSL", Qt::CaseInsensitive) || err.contains("handshake", Qt::CaseInsensitive))
-            && m_currentUsername.isEmpty()
-            && m_downloadDestPath.isEmpty() == false
-            && m_downloadReply->url().toString().startsWith("https://", Qt::CaseInsensitive)
-            && !m_downloadFailedFallbackAttempted) {
-
-            m_downloadFailedFallbackAttempted = true;
-            QUrl origUrl = m_downloadReply->url();
-            QString httpUrl = "http://" + origUrl.toString().mid(8);
-            qWarning() << "[OpdsManager] Download SSL handshake error - attempting fallback to:" << httpUrl;
-
-            m_downloadReply->deleteLater();
-            m_downloadReply = NULL;
-
-            if (m_downloadFile) {
-                m_downloadFile->close();
-                m_downloadFile->remove();
-                m_downloadFile->open(QIODevice::WriteOnly);
-            }
-
-            QUrl url = QUrl::fromEncoded(httpUrl.toUtf8());
-            QNetworkRequest req(url);
-            prepareRequest(req);
-
-            if (!m_currentUsername.isEmpty()) {
-                QString auth = QString("%1:%2").arg(m_currentUsername, m_currentPassword);
-                QByteArray authData = "Basic " + auth.toUtf8().toBase64();
-                req.setRawHeader("Authorization", authData);
-            }
-
-            m_downloadReply = m_nam->get(req);
-            setupReply(m_downloadReply);
-            connect(m_downloadReply, SIGNAL(readyRead()), this, SLOT(onDownloadDataReceived()));
-            connect(m_downloadReply, SIGNAL(downloadProgress(qint64, qint64)), this, SLOT(onDownloadProgress(qint64, qint64)));
-            connect(m_downloadReply, SIGNAL(finished()), this, SLOT(onDownloadFinished()));
-            return;
-        }
 
         m_isDownloading = false;
         emit isDownloadingChanged();
@@ -2036,7 +1993,7 @@ void OpdsManager::onCoverReplyFinished()
         QString cachePath = reply->property("cachePath").toString();
         QString bookPath = reply->property("bookPath").toString();
         reply->deleteLater();
-        if (redirCount < 3 && redirUrl.isValid()) {
+        if (redirCount < 3 && isAllowedHttpUrl(redirUrl)) {
             QNetworkRequest req(redirUrl);
             prepareRequest(req);
             QNetworkReply *newReply = m_nam->get(req);

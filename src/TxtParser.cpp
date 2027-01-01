@@ -1,4 +1,5 @@
 #include "TxtParser.hpp"
+#include "RegexUtil.hpp"
 #include <QFile>
 #include <QTextStream>
 #include <QTextCodec>
@@ -552,6 +553,73 @@ bool TxtParser::open(const QString &filePath)
     return !m_chapters.isEmpty();
 }
 
+static QString sanitizeRawHtml(QString html)
+{
+    // Strip active script/embed/meta-refresh elements and inline JS event handlers from raw HTML files.
+    html.remove(minimalRx("<script\\b[^>]*>.*</script\\s*>", Qt::CaseInsensitive));
+    html.remove(minimalRx("<script\\b[^>]*/?>", Qt::CaseInsensitive));
+    html.remove(minimalRx("<iframe\\b[^>]*>.*</iframe\\s*>", Qt::CaseInsensitive));
+    html.remove(minimalRx("<iframe\\b[^>]*/?>", Qt::CaseInsensitive));
+    html.remove(minimalRx("<object\\b[^>]*>.*</object\\s*>", Qt::CaseInsensitive));
+    html.remove(minimalRx("<embed\\b[^>]*/?>", Qt::CaseInsensitive));
+    html.remove(minimalRx("<base\\b[^>]*/?>", Qt::CaseInsensitive));
+    html.remove(minimalRx("<meta\\b[^>]*http-equiv\\s*=\\s*['\"]?\\s*refresh[^>]*>", Qt::CaseInsensitive));
+
+    // Match complete attributes within quote-aware tag spans, never prose.
+    QRegExp attr("([\\s/]+)([^\\s/=<>]+)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\"'>]+))");
+    QRegExp numericEntity("&#(x[0-9a-f]+|[0-9]+);?", Qt::CaseInsensitive);
+    QRegExp badUri("^(?:(?:javascript|vbscript):|data:text/html\\b)", Qt::CaseInsensitive);
+    int pos = 0;
+    while ((pos = html.indexOf('<', pos)) >= 0) {
+        if (pos + 1 >= html.size() || !html.at(pos + 1).isLetter()) {
+            ++pos;
+            continue;
+        }
+        int end = pos + 1;
+        QChar quote;
+        for (; end < html.size(); ++end) {
+            const QChar c = html.at(end);
+            if (!quote.isNull()) {
+                if (c == quote) quote = QChar();
+            } else if (c == QLatin1Char('\'') || c == QLatin1Char('"')) {
+                quote = c;
+            } else if (c == QLatin1Char('>')) {
+                break;
+            }
+        }
+        if (end >= html.size()) break;
+        QString tag = html.mid(pos, end - pos + 1);
+        int offset = 0;
+        while ((offset = attr.indexIn(tag, offset)) >= 0) {
+            const int length = attr.matchedLength();
+            const QString name = attr.cap(2).toLower();
+            QString value = attr.cap(3) + attr.cap(4) + attr.cap(5);
+            bool remove = name.startsWith("on") && name.size() > 2;
+            if (name == "href" || name == "src" || name == "action" || name == "formaction" || name == "xlink:href") {
+                int ep = 0;
+                while ((ep = numericEntity.indexIn(value, ep)) >= 0) {
+                    const QString code = numericEntity.cap(1);
+                    bool ok = false;
+                    uint n = code.startsWith('x', Qt::CaseInsensitive) ? code.mid(1).toUInt(&ok, 16) : code.toUInt(&ok, 10);
+                    if (!ok || n > 0xffff) { ep += numericEntity.matchedLength(); continue; }
+                    value.replace(ep, numericEntity.matchedLength(), QString(QChar(static_cast<ushort>(n))));
+                    ++ep;
+                }
+                value.replace("&colon;", ":", Qt::CaseInsensitive);
+                value.replace("&Tab;", "", Qt::CaseInsensitive);
+                value.replace("&NewLine;", "", Qt::CaseInsensitive);
+                value.remove(QRegExp("[\\s\\x0000-\\x0020]+"));
+                remove = badUri.indexIn(value) == 0;
+            }
+            if (remove) tag.remove(offset, length);
+            else offset += length;
+        }
+        html.replace(pos, end - pos + 1, tag);
+        pos += tag.size();
+    }
+    return html;
+}
+
 QString TxtParser::getChapterContent(int index)
 {
     if (index < 0 || index >= m_chapterTexts.size()) {
@@ -585,10 +653,11 @@ QString TxtParser::getChapterContent(int index)
     QString ext = QFileInfo(m_filePath).suffix().toLower();
 
     if (ext == "html" || ext == "htm") {
-        if (rawText.contains("<html", Qt::CaseInsensitive) || rawText.contains("<body", Qt::CaseInsensitive)) {
-            return rawText;
+        QString safeHtml = sanitizeRawHtml(rawText);
+        if (safeHtml.contains("<html", Qt::CaseInsensitive) || safeHtml.contains("<body", Qt::CaseInsensitive)) {
+            return safeHtml;
         }
-        return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"/></head><body>" + rawText + "</body></html>";
+        return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"/></head><body>" + safeHtml + "</body></html>";
     }
 
     QString html;

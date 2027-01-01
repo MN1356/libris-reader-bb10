@@ -1301,7 +1301,7 @@ eSpeak-NG (Offline)	eSpeak-NG (офлайн)
 Vietnamese regional accent	Вьетнамский акцент
 Northern	Северный
 Southern	Южный
-Central	Центральный
+Central	Центр
 eSpeak-NG voice style	Стиль голоса eSpeak-NG
 Female - Smooth	Женский — мягкий
 Female - Bright	Женский — звонкий
@@ -1685,3 +1685,11 @@ Too many wrong attempts. Wait 30s and try again.	Слишком много не�
 PIN session changed or expired. Please unlock again.	Сеанс ПИН-кода изменился или истёк. Введите код снова.
 PIN unlocked	ПИН-код принят
 Lock	Заблокировать
+North	Север
+South	Юг
+Invalid URL (only HTTP/HTTPS supported).	Недопустимый URL (поддерживается только HTTP/HTTPS).
+Invalid redirect URL.	Недопустимый URL перенаправления.
+Invalid download URL.	Недопустимый URL загрузки.
+Invalid download redirect URL.	Недопустимый URL перенаправления загрузки.
+Could not write book file to storage.	Не удалось записать файл книги в хранилище.
+✗ Failed to play downloaded sample audio.	✗ Не удалось воспроизвести загруженный образец аудио.

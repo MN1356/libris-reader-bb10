@@ -11,6 +11,7 @@
 #include <QTextStream>
 #include <QDebug>
 #include <QRegExp>
+#include <cstdio>
 
 DictManager::DictManager(QObject *parent)
     : QObject(parent)
@@ -45,34 +46,38 @@ void DictManager::initDatabase()
     if (m_dbInitAttempted) return;
     m_dbInitAttempted = true;
 
-    QString dbPath;
+    // Prefer user-provided external dictionary DB (supports large En-Vi dictionaries on SD / shared storage),
+    // validating that the SQLite file contains the expected `words` table before falling back to bundled DB.
     QStringList candidates;
-    candidates << "app/native/assets/dict/offline_dict.db"
+    candidates << "/accounts/1000/shared/documents/Libris/offline_dict.db"
+               << "/accounts/1000/removable/sdcard/Libris/offline_dict.db"
+               << "/accounts/1000/removable/sdcard2/Libris/offline_dict.db"
+               << "/removable/sdcard/Libris/offline_dict.db"
+               << "/removable/sdcard2/Libris/offline_dict.db"
+               << "app/native/assets/dict/offline_dict.db"
                << "assets/dict/offline_dict.db"
                << QDir::currentPath() + "/assets/dict/offline_dict.db";
 
+    m_db = QSqlDatabase::addDatabase("QSQLITE", "libris_dict_db");
+    m_db.setConnectOptions("QSQLITE_OPEN_READONLY");
+
     for (int i = 0; i < candidates.size(); ++i) {
-        if (QFile::exists(candidates[i])) {
-            dbPath = candidates[i];
-            break;
+        const QString &cand = candidates.at(i);
+        if (!QFile::exists(cand) || QFileInfo(cand).size() <= 0) continue;
+        m_db.setDatabaseName(cand);
+        if (m_db.open()) {
+            QSqlQuery probe(m_db);
+            if (probe.exec("SELECT word FROM words LIMIT 1")) {
+                m_dbReady = true;
+                qDebug() << "[DictManager] Offline dictionary successfully loaded from:" << cand;
+                return;
+            }
+            qWarning() << "[DictManager] Skipping invalid dictionary DB (missing words table):" << cand;
+            m_db.close();
         }
     }
 
-    if (dbPath.isEmpty()) {
-        qWarning() << "[DictManager] Offline dictionary database not found!";
-        return;
-    }
-
-    m_db = QSqlDatabase::addDatabase("QSQLITE", "libris_dict_db");
-    m_db.setDatabaseName(dbPath);
-    m_db.setConnectOptions("QSQLITE_OPEN_READONLY");
-
-    if (!m_db.open()) {
-        qWarning() << "[DictManager] Failed to open SQLite dictionary:" << m_db.lastError().text();
-    } else {
-        m_dbReady = true;
-        qDebug() << "[DictManager] Offline dictionary successfully loaded from:" << dbPath;
-    }
+    qWarning() << "[DictManager] Offline dictionary database not found or unreadable!";
 }
 
 void DictManager::setTargetLanguage(const QString &lang)
@@ -486,11 +491,13 @@ static QString escapeVocabJson(const QString &str)
     out.reserve(str.length() + 8);
     for (int i = 0; i < str.length(); ++i) {
         QChar c = str.at(i);
+        ushort u = c.unicode();
         if (c == '\\') out += "\\\\";
         else if (c == '"') out += "\\\"";
         else if (c == '\n') out += "\\n";
         else if (c == '\r') out += "\\r";
         else if (c == '\t') out += "\\t";
+        else if (u < 0x20) out += QString("\\u%1").arg(u, 4, 16, QChar('0'));
         else out += c;
     }
     return out;
@@ -546,7 +553,9 @@ void DictManager::loadVocab()
 
 void DictManager::saveVocab() const
 {
-    QFile f(vocabFilePath());
+    QString destPath = vocabFilePath();
+    QString tmpPath = destPath + ".tmp";
+    QFile f(tmpPath);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
         return;
     }
@@ -568,7 +577,12 @@ void DictManager::saveVocab() const
         out << "\n";
     }
     out << "]\n";
+    out.flush();
     f.close();
+    if (::rename(tmpPath.toUtf8().constData(), destPath.toUtf8().constData()) != 0) {
+        QFile::remove(destPath);
+        QFile::rename(tmpPath, destPath);
+    }
 }
 
 bool DictManager::saveVocabWord(const QString &word, const QString &phonetic, const QString &meaning, const QString &context, const QString &bookTitle)

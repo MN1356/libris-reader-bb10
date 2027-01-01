@@ -2,6 +2,7 @@
 #define TLSHTTPCLIENT_HPP
 
 #include <QThread>
+#include <QAtomicInt>
 #include <QString>
 #include <QByteArray>
 #include <QList>
@@ -53,7 +54,7 @@ private:
     QList<QPair<QString, QString> > m_extraHeaders;
     QString m_responseContentType;
     QString m_effectiveUrl;
-    volatile bool m_cancelRequested;
+    QAtomicInt m_cancelRequested;
 };
 
 inline void retireTlsWorker(TlsHttpWorker *&worker, QObject *receiver, bool waitOnShutdown = false)
@@ -65,14 +66,11 @@ inline void retireTlsWorker(TlsHttpWorker *&worker, QObject *receiver, bool wait
     w->setParent(NULL);
     w->requestCancel();
     QObject::connect(w, SIGNAL(finished()), w, SLOT(deleteLater()));
-    if (w->isRunning()) {
-        if (waitOnShutdown && w->wait(2000)) {
-            QObject::disconnect(w, SIGNAL(finished()), w, SLOT(deleteLater()));
-            delete w;
-        }
-    } else {
+    if (waitOnShutdown && w->wait(2000)) {
         QObject::disconnect(w, SIGNAL(finished()), w, SLOT(deleteLater()));
         delete w;
+    } else if (w->isFinished()) {
+        w->deleteLater();
     }
 }
 

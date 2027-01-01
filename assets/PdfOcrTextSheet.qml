@@ -10,6 +10,8 @@ Sheet {
     property string htmlContent: ""
     property bool isOpen: false
     property bool ocrConnected: false
+    property string _pendingAction: ""
+    property string _pendingText: ""
 
     onOpened: {
         isOpen = true;
@@ -27,6 +29,24 @@ Sheet {
             } catch (e) {}
             ocrConnected = false;
         }
+        var action = _pendingAction;
+        var value = _pendingText;
+        _pendingAction = "";
+        _pendingText = "";
+        if (action === "lookup") lookupRequested(value);
+        else if (action === "translate") translateRequested(value);
+    }
+
+    function cleanup() {
+        if (ocrConnected) {
+            try {
+                bookManager.pdfOcrCompleted.disconnect(pdfOcrTextSheet.handleOcrCompleted);
+            } catch (e) {}
+            ocrConnected = false;
+        }
+        if (isOpen) {
+            close();
+        }
     }
 
     signal switchToReflowRequested()
@@ -38,7 +58,8 @@ Sheet {
         return s.replace(/&/g, "&amp;")
                 .replace(/</g, "&lt;")
                 .replace(/>/g, "&gt;")
-                .replace(/\"/g, "&quot;");
+                .replace(/\"/g, "&quot;")
+                .replace(/'/g, "&#39;");
     }
 
     function buildOcrHtml(txt, imgPaths) {
@@ -253,11 +274,9 @@ Sheet {
                         onLayoutFrameChanged: {
                             if (layoutFrame.width > 0) {
                                 ocrWebView.preferredWidth = layoutFrame.width;
-                                ocrWebView.minWidth = layoutFrame.width;
                             }
                             if (layoutFrame.height > 0) {
                                 ocrWebView.preferredHeight = layoutFrame.height;
-                                ocrWebView.minHeight = layoutFrame.height;
                             }
                         }
                     }
@@ -265,7 +284,7 @@ Sheet {
 
                 WebView {
                     id: ocrWebView
-                    visible: pdfOcrTextSheet.pageText.length > 0
+                    visible: pdfOcrTextSheet.htmlContent.length > 0
                     horizontalAlignment: HorizontalAlignment.Fill
                     verticalAlignment: VerticalAlignment.Fill
                     preferredWidth: bookManager.screenWidth > 0 ? bookManager.screenWidth : 720
@@ -284,13 +303,17 @@ Sheet {
                         var s = "" + message.data;
                         if (s.indexOf("sel:") === 0) {
                             var raw = s.substr(4);
-                            pdfOcrTextSheet.selectedText = raw.length > 0 ? decodeURIComponent(raw) : "";
+                            try {
+                                pdfOcrTextSheet.selectedText = raw.length > 0 ? decodeURIComponent(raw) : "";
+                            } catch (e) {
+                                pdfOcrTextSheet.selectedText = raw;
+                            }
                         }
                     }
                 }
 
                 Label {
-                    visible: pdfOcrTextSheet.pageText.length === 0 && !bookManager.pdfOcrBusy
+                    visible: pdfOcrTextSheet.htmlContent.length === 0 && !bookManager.pdfOcrBusy
                     horizontalAlignment: HorizontalAlignment.Center
                     verticalAlignment: VerticalAlignment.Center
                     leftMargin: bookManager.dp(20)
@@ -368,8 +391,9 @@ Sheet {
                         onClicked: {
                             var w = pdfOcrTextSheet.selectedText.trim();
                             if (w.length > 0) {
+                                pdfOcrTextSheet._pendingAction = "lookup";
+                                pdfOcrTextSheet._pendingText = w;
                                 pdfOcrTextSheet.close();
-                                pdfOcrTextSheet.lookupRequested(w);
                             }
                         }
                     }
@@ -381,8 +405,9 @@ Sheet {
                         onClicked: {
                             var t = pdfOcrTextSheet.activeText();
                             if (t.length > 0) {
+                                pdfOcrTextSheet._pendingAction = "translate";
+                                pdfOcrTextSheet._pendingText = t;
                                 pdfOcrTextSheet.close();
-                                pdfOcrTextSheet.translateRequested(t);
                             }
                         }
                     }
@@ -395,7 +420,7 @@ Sheet {
                         onClicked: {
                             var hl = pdfOcrTextSheet.selectedText.trim();
                             if (hl.length > 0) {
-                                bookManager.addHighlight(hl, "", "yellow", pdfOcrTextSheet.pageNumber - 1, qsTr("Trang %1").arg(pdfOcrTextSheet.pageNumber));
+                                bookManager.addHighlight(hl, "", "yellow", pdfOcrTextSheet.pageNumber, qsTr("Trang %1").arg(pdfOcrTextSheet.pageNumber));
                                 ocrToast.body = qsTr("Đã lưu highlight") + Retranslate.onLanguageChanged;
                                 ocrToast.show();
                             }

@@ -1301,7 +1301,7 @@ eSpeak-NG (Offline)	eSpeak-NG (Offline)
 Vietnamese regional accent	Vietnamesischer Regionalakzent
 Northern	Nördlich
 Southern	Südlich
-Central	Zentral
+Central	Mitte
 eSpeak-NG voice style	eSpeak-NG-Stimmstil
 Female - Smooth	Weiblich – Sanft
 Female - Bright	Weiblich – Hell
@@ -1685,3 +1685,11 @@ Too many wrong attempts. Wait 30s and try again.	Zu viele Fehlversuche. Warten S
 PIN session changed or expired. Please unlock again.	PIN-Sitzung geändert oder abgelaufen. Bitte erneut entsperren.
 PIN unlocked	PIN entsperrt
 Lock	Sperren
+North	Nord
+South	Süd
+Invalid URL (only HTTP/HTTPS supported).	Ungültige URL (nur HTTP/HTTPS wird unterstützt).
+Invalid redirect URL.	Ungültige Weiterleitungs-URL.
+Invalid download URL.	Ungültige Download-URL.
+Invalid download redirect URL.	Ungültige Download-Weiterleitungs-URL.
+Could not write book file to storage.	Buchdatei konnte nicht im Speicher gespeichert werden.
+✗ Failed to play downloaded sample audio.	✗ Heruntergeladene Audioprobe konnte nicht abgespielt werden.

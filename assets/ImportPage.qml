@@ -6,6 +6,7 @@ Page {
     id: importPage
 
     signal closeRequested()
+    signal modalActionRequested(string action)
 
     actionBarVisibility: ChromeVisibility.Hidden
 
@@ -20,46 +21,13 @@ Page {
         }
     }
 
-    Menu.definition: MenuDefinition {
-        helpAction: HelpActionItem {
-            title: qsTr("Giới Thiệu") + Retranslate.onLanguageChanged
-            imageSource: "asset:///icons/ic_info.png"
-            onTriggered: {
-                app.showAbout();
-            }
-        }
-        settingsAction: SettingsActionItem {
-            title: qsTr("Cài Đặt") + Retranslate.onLanguageChanged
-            imageSource: "asset:///icons/ic_settings.png"
-            onTriggered: {
-                app.openSettings();
-            }
-        }
-        actions: [
-            ActionItem {
-                title: qsTr("Trang chủ") + Retranslate.onLanguageChanged
-                imageSource: "asset:///icons/ic_home.png"
-                onTriggered: {
-                    app.switchToTab("home");
-                }
-            },
-            ActionItem {
-                title: qsTr("Thoát") + Retranslate.onLanguageChanged
-                imageSource: "asset:///icons/ic_exit.png"
-                onTriggered: {
-                    app.promptExit();
-                }
-            }
-        ]
-    }
-
     actions: [
         ActionItem {
             title: qsTr("Tủ Sách") + Retranslate.onLanguageChanged
             imageSource: "asset:///icons/ic_library.png"
             ActionBar.placement: ActionBarPlacement.OnBar
             onTriggered: {
-                app.switchToTab("shelf");
+                importPage.modalActionRequested("shelf");
             }
         },
         ActionItem {
@@ -67,7 +35,7 @@ Page {
             imageSource: "asset:///icons/ic_folder.png"
             ActionBar.placement: ActionBarPlacement.OnBar
             onTriggered: {
-                app.switchToTab("browser");
+                importPage.modalActionRequested("browser");
             }
         },
         ActionItem {
@@ -78,7 +46,7 @@ Page {
                 Shortcut { key: "O" }
             ]
             onTriggered: {
-                app.openFilePicker();
+                importPage.modalActionRequested("file");
             }
         }
     ]
@@ -133,7 +101,7 @@ Page {
                     gestureHandlers: [
                         TapHandler {
                             onTapped: {
-                                app.openWifiDrop();
+                                importPage.modalActionRequested("wifi");
                             }
                         }
                     ]
@@ -203,7 +171,7 @@ Page {
                     gestureHandlers: [
                         TapHandler {
                             onTapped: {
-                                app.openOpds();
+                                importPage.modalActionRequested("opds");
                             }
                         }
                     ]
@@ -273,7 +241,7 @@ Page {
                     gestureHandlers: [
                         TapHandler {
                             onTapped: {
-                                app.openFilePicker();
+                                importPage.modalActionRequested("file");
                             }
                         }
                     ]

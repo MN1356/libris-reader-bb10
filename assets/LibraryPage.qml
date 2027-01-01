@@ -34,58 +34,6 @@ Page {
         });
     }
 
-    Menu.definition: MenuDefinition {
-        id: appMenu
-        objectName: "appMenu"
-
-        helpAction: HelpActionItem {
-            title: qsTr("Giới Thiệu") + Retranslate.onLanguageChanged
-            imageSource: "asset:///icons/ic_info.png"
-            onTriggered: {
-                app.showAbout();
-            }
-        }
-
-        settingsAction: SettingsActionItem {
-            title: qsTr("Cài Đặt") + Retranslate.onLanguageChanged
-            imageSource: "asset:///icons/ic_settings.png"
-            onTriggered: {
-                app.openSettings();
-            }
-        }
-
-        actions: [
-            ActionItem {
-                title: qsTr("Nhập sách") + Retranslate.onLanguageChanged
-                imageSource: "asset:///icons/ic_import.png"
-                onTriggered: {
-                    app.switchToTab("import");
-                }
-            },
-            ActionItem {
-                title: qsTr("Trang chủ") + Retranslate.onLanguageChanged
-                imageSource: "asset:///icons/ic_home.png"
-                onTriggered: {
-                    app.switchToTab("home");
-                }
-            },
-            ActionItem {
-                title: qsTr("Quét lại") + Retranslate.onLanguageChanged
-                imageSource: "asset:///icons/ic_refresh.png"
-                onTriggered: {
-                    bookManager.scanLibrary();
-                }
-            },
-            ActionItem {
-                title: qsTr("Thoát") + Retranslate.onLanguageChanged
-                imageSource: "asset:///icons/ic_exit.png"
-                onTriggered: {
-                    app.promptExit();
-                }
-            }
-        ]
-    }
-
     actions: [
         ActionItem {
             title: qsTr("Bộ lọc") + Retranslate.onLanguageChanged

@@ -2,11 +2,13 @@
 
 #include <QUrl>
 #include <QFile>
+#include <QHostAddress>
 #include <QMutex>
 #include <QMutexLocker>
 #include <QDebug>
 
 #include <openssl/ssl.h>
+#include <openssl/crypto.h>
 #include <openssl/err.h>
 #include <openssl/pem.h>
 #include <openssl/x509.h>
@@ -15,8 +17,9 @@
 
 #include <sys/types.h>
 #include <sys/socket.h>
-#include <sys/select.h>
 #include <sys/time.h>
+#include <poll.h>
+#include <pthread.h>
 #include <netdb.h>
 #include <fcntl.h>
 #include <unistd.h>
@@ -27,6 +30,57 @@ static QMutex s_sslInitMutex;
 static bool s_sslInitialized = false;
 static QByteArray s_cachedCaPem;
 
+#if OPENSSL_VERSION_NUMBER < 0x10100000L
+static QMutex *s_sslLocks = NULL;
+static int s_sslLockCount = 0;
+
+static void sslLockingCallback(int mode, int type, const char *file, int line)
+{
+    Q_UNUSED(file);
+    Q_UNUSED(line);
+    if (!s_sslLocks || type < 0 || type >= s_sslLockCount) return;
+    if (mode & CRYPTO_LOCK) {
+        s_sslLocks[type].lock();
+    } else {
+        s_sslLocks[type].unlock();
+    }
+}
+
+static unsigned long sslThreadIdCallback()
+{
+    return (unsigned long)pthread_self();
+}
+#endif
+
+struct OpenSslThreadErrGuard {
+    ~OpenSslThreadErrGuard() {
+#if OPENSSL_VERSION_NUMBER < 0x10100000L
+        ERR_remove_thread_state(NULL);
+#endif
+    }
+};
+
+static bool isCancelSet(const QAtomicInt *flag)
+{
+    return flag && (const_cast<QAtomicInt*>(flag)->fetchAndAddOrdered(0) != 0);
+}
+
+static QString sanitizeHeaderValue(QString val)
+{
+    val.remove('\r').remove('\n').remove(QChar('\0'));
+    return val;
+}
+
+static bool isValidHeaderName(const QString &name)
+{
+    if (name.isEmpty()) return false;
+    for (int i = 0; i < name.size(); ++i) {
+        ushort u = name.at(i).unicode();
+        if (u <= 0x20 || u >= 0x7F || u == ':') return false;
+    }
+    return true;
+}
+
 static void ensureOpenSslInitialized()
 {
     QMutexLocker locker(&s_sslInitMutex);
@@ -34,6 +88,17 @@ static void ensureOpenSslInitialized()
         SSL_library_init();
         SSL_load_error_strings();
         OpenSSL_add_all_algorithms();
+#if OPENSSL_VERSION_NUMBER < 0x10100000L
+        int nLocks = CRYPTO_num_locks();
+        if (nLocks > 0 && !CRYPTO_get_locking_callback()) {
+            s_sslLockCount = nLocks;
+            s_sslLocks = new QMutex[nLocks];
+            CRYPTO_set_locking_callback(sslLockingCallback);
+        }
+        if (!CRYPTO_get_id_callback()) {
+            CRYPTO_set_id_callback(sslThreadIdCallback);
+        }
+#endif
         s_sslInitialized = true;
     }
 }
@@ -112,10 +177,16 @@ static bool matchWildcardHost(const QString &pattern, const QString &host)
     if (p.isEmpty() || h.isEmpty()) return false;
     if (p == h) return true;
 
+    // Never allow wildcard matching against IP literals
+    QHostAddress ipCheck;
+    if (ipCheck.setAddress(h)) return false;
+
     // RFC 6125 single-label wildcard matching: "*.example.com" matches "a.example.com" only
+    // Reject TLD wildcards like "*.com" or "*." by requiring a dot after "*."
     if (p.startsWith("*.")) {
+        QString afterWild = p.mid(2); // "example.com"
+        if (!afterWild.contains('.') || afterWild.startsWith('.') || afterWild.endsWith('.')) return false;
         QString suffix = p.mid(1); // ".example.com"
-        if (!suffix.contains('.')) return false;
         int firstDot = h.indexOf('.');
         if (firstDot <= 0) return false;
         QString remainder = h.mid(firstDot);
@@ -128,28 +199,58 @@ static bool verifyPeerHostname(X509 *cert, const QString &host)
 {
     if (!cert || host.isEmpty()) return false;
 
-    bool hasDnsSan = false;
+    QHostAddress ipAddr;
+    bool isIpLiteral = ipAddr.setAddress(host.trimmed());
+
+    bool hasSan = false;
     GENERAL_NAMES *sans = (GENERAL_NAMES *)X509_get_ext_d2i(cert, NID_subject_alt_name, NULL, NULL);
     if (sans) {
         int count = sk_GENERAL_NAME_num(sans);
         for (int i = 0; i < count; ++i) {
             const GENERAL_NAME *entry = sk_GENERAL_NAME_value(sans, i);
-            if (!entry || entry->type != GEN_DNS || !entry->d.dNSName) continue;
-            hasDnsSan = true;
-            const unsigned char *data = ASN1_STRING_data(entry->d.dNSName);
-            int len = ASN1_STRING_length(entry->d.dNSName);
-            if (data && len > 0) {
-                QString dnsName = QString::fromUtf8((const char *)data, len);
-                if (matchWildcardHost(dnsName, host)) {
-                    GENERAL_NAMES_free(sans);
-                    return true;
+            if (!entry) continue;
+            if (isIpLiteral) {
+                if (entry->type != GEN_IPADD || !entry->d.iPAddress) continue;
+                hasSan = true;
+                const unsigned char *data = ASN1_STRING_data(entry->d.iPAddress);
+                int len = ASN1_STRING_length(entry->d.iPAddress);
+                if (data && ipAddr.protocol() == QAbstractSocket::IPv4Protocol && len == 4) {
+                    quint32 v4 = ipAddr.toIPv4Address();
+                    unsigned char expected[4] = {
+                        (unsigned char)((v4 >> 24) & 0xFF),
+                        (unsigned char)((v4 >> 16) & 0xFF),
+                        (unsigned char)((v4 >> 8) & 0xFF),
+                        (unsigned char)(v4 & 0xFF)
+                    };
+                    if (std::memcmp(data, expected, 4) == 0) {
+                        GENERAL_NAMES_free(sans);
+                        return true;
+                    }
+                } else if (data && ipAddr.protocol() == QAbstractSocket::IPv6Protocol && len == 16) {
+                    Q_IPV6ADDR v6 = ipAddr.toIPv6Address();
+                    if (std::memcmp(data, v6.c, 16) == 0) {
+                        GENERAL_NAMES_free(sans);
+                        return true;
+                    }
+                }
+            } else {
+                if (entry->type != GEN_DNS || !entry->d.dNSName) continue;
+                hasSan = true;
+                const unsigned char *data = ASN1_STRING_data(entry->d.dNSName);
+                int len = ASN1_STRING_length(entry->d.dNSName);
+                if (data && len > 0) {
+                    QString dnsName = QString::fromUtf8((const char *)data, len);
+                    if (matchWildcardHost(dnsName, host)) {
+                        GENERAL_NAMES_free(sans);
+                        return true;
+                    }
                 }
             }
         }
         GENERAL_NAMES_free(sans);
     }
 
-    if (hasDnsSan) {
+    if (hasSan || isIpLiteral) {
         return false;
     }
 
@@ -175,23 +276,21 @@ static bool verifyPeerHostname(X509 *cert, const QString &host)
     return false;
 }
 
-static bool waitSocketReady(int fd, bool waitForWrite, int timeoutMs, volatile bool *cancelFlag)
+static bool waitSocketReady(int fd, bool waitForWrite, int timeoutMs, QAtomicInt *cancelFlag)
 {
+    if (fd < 0) return false;
     int elapsed = 0;
     const int sliceMs = 200;
     while (elapsed < timeoutMs) {
-        if (cancelFlag && *cancelFlag) return false;
+        if (isCancelSet(cancelFlag)) return false;
 
-        fd_set fds;
-        FD_ZERO(&fds);
-        FD_SET(fd, &fds);
+        struct pollfd pfd;
+        pfd.fd = fd;
+        pfd.events = waitForWrite ? POLLOUT : POLLIN;
+        pfd.revents = 0;
 
         int curSlice = qMin(sliceMs, timeoutMs - elapsed);
-        struct timeval tv;
-        tv.tv_sec = curSlice / 1000;
-        tv.tv_usec = (curSlice % 1000) * 1000;
-
-        int rc = select(fd + 1, waitForWrite ? NULL : &fds, waitForWrite ? &fds : NULL, NULL, &tv);
+        int rc = ::poll(&pfd, 1, curSlice);
         if (rc > 0) {
             return true;
         }
@@ -203,7 +302,7 @@ static bool waitSocketReady(int fd, bool waitForWrite, int timeoutMs, volatile b
     return false;
 }
 
-static int connectTcpWithTimeout(const QString &host, int port, int timeoutMs, volatile bool *cancelFlag, QString &errOut)
+static int connectTcpWithTimeout(const QString &host, int port, int timeoutMs, QAtomicInt *cancelFlag, QString &errOut)
 {
     struct addrinfo hints;
     std::memset(&hints, 0, sizeof(hints));
@@ -221,7 +320,7 @@ static int connectTcpWithTimeout(const QString &host, int port, int timeoutMs, v
 
     int connectedFd = -1;
     for (struct addrinfo *rp = res; rp != NULL; rp = rp->ai_next) {
-        if (cancelFlag && *cancelFlag) break;
+        if (isCancelSet(cancelFlag)) break;
 
         int fd = ::socket(rp->ai_family, rp->ai_socktype, rp->ai_protocol);
         if (fd < 0) continue;
@@ -251,16 +350,16 @@ static int connectTcpWithTimeout(const QString &host, int port, int timeoutMs, v
 
     freeaddrinfo(res);
     if (connectedFd < 0 && errOut.isEmpty()) {
-        errOut = (cancelFlag && *cancelFlag) ? QString("Cancelled") : QString("Connection timed out or refused (%1)").arg(host);
+        errOut = isCancelSet(cancelFlag) ? QString("Cancelled") : QString("Connection timed out or refused (%1)").arg(host);
     }
     return connectedFd;
 }
 
-static bool sslWriteAll(SSL *ssl, int fd, const char *data, int len, volatile bool *cancelFlag, QString &errOut)
+static bool sslWriteAll(SSL *ssl, int fd, const char *data, int len, QAtomicInt *cancelFlag, QString &errOut)
 {
     int sent = 0;
     while (sent < len) {
-        if (cancelFlag && *cancelFlag) {
+        if (isCancelSet(cancelFlag)) {
             errOut = "Cancelled";
             return false;
         }
@@ -288,10 +387,10 @@ static bool sslWriteAll(SSL *ssl, int fd, const char *data, int len, volatile bo
     return true;
 }
 
-static int sslReadChunk(SSL *ssl, int fd, char *buf, int bufSize, volatile bool *cancelFlag, QString &errOut)
+static int sslReadChunk(SSL *ssl, int fd, char *buf, int bufSize, QAtomicInt *cancelFlag, QString &errOut)
 {
     while (true) {
-        if (cancelFlag && *cancelFlag) {
+        if (isCancelSet(cancelFlag)) {
             errOut = "Cancelled";
             return -1;
         }
@@ -305,14 +404,14 @@ static int sslReadChunk(SSL *ssl, int fd, char *buf, int bufSize, volatile bool 
         }
         if (sslErr == SSL_ERROR_WANT_READ) {
             if (!waitSocketReady(fd, false, 25000, cancelFlag)) {
-                errOut = (cancelFlag && *cancelFlag) ? "Cancelled" : "TLS read timeout";
+                errOut = isCancelSet(cancelFlag) ? "Cancelled" : "TLS read timeout";
                 return -1;
             }
             continue;
         }
         if (sslErr == SSL_ERROR_WANT_WRITE) {
             if (!waitSocketReady(fd, true, 25000, cancelFlag)) {
-                errOut = (cancelFlag && *cancelFlag) ? "Cancelled" : "TLS read timeout";
+                errOut = isCancelSet(cancelFlag) ? "Cancelled" : "TLS read timeout";
                 return -1;
             }
             continue;
@@ -336,7 +435,7 @@ TlsHttpWorker::TlsHttpWorker(const QString &url,
     , m_outputFilePath(outputFilePath)
     , m_method("GET")
     , m_userAgent("Libris-BB10/2.3")
-    , m_cancelRequested(false)
+    , m_cancelRequested(0)
 {
 }
 
@@ -369,17 +468,19 @@ void TlsHttpWorker::setUserAgent(const QString &userAgent)
 
 void TlsHttpWorker::requestCancel()
 {
-    m_cancelRequested = true;
+    m_cancelRequested.testAndSetOrdered(0, 1);
 }
 
 bool TlsHttpWorker::isCancelled() const
 {
-    return m_cancelRequested;
+    return isCancelSet(&m_cancelRequested);
 }
 
 void TlsHttpWorker::run()
 {
     ensureOpenSslInitialized();
+    OpenSslThreadErrGuard errGuard;
+    Q_UNUSED(errGuard);
 
     QByteArray caPem = cachedCaBundlePem();
     if (caPem.isEmpty()) {
@@ -389,13 +490,14 @@ void TlsHttpWorker::run()
 
     QUrl initialUrl = QUrl::fromEncoded(m_url.toUtf8());
     QString initialHost = initialUrl.host();
+    int initialPort = initialUrl.port(443);
     QUrl currentUrl = initialUrl;
     QString method = m_method;
     QByteArray reqBody = m_postBody;
     const int maxRedirects = 8;
 
     for (int hop = 0; hop <= maxRedirects; ++hop) {
-        if (m_cancelRequested) {
+        if (isCancelled()) {
             emit requestFinished(false, 0, QByteArray(), "Cancelled");
             return;
         }
@@ -453,7 +555,7 @@ void TlsHttpWorker::run()
         SSL_set_tlsext_host_name(ssl, host.toUtf8().constData());
 
         bool handshakeOk = false;
-        while (!m_cancelRequested) {
+        while (!isCancelled()) {
             int rc = SSL_connect(ssl);
             if (rc == 1) {
                 handshakeOk = true;
@@ -462,12 +564,12 @@ void TlsHttpWorker::run()
             int sslErr = SSL_get_error(ssl, rc);
             if (sslErr == SSL_ERROR_WANT_READ) {
                 if (!waitSocketReady(fd, false, 15000, &m_cancelRequested)) {
-                    errMsg = m_cancelRequested ? "Cancelled" : "SSL handshake timeout";
+                    errMsg = isCancelled() ? "Cancelled" : "SSL handshake timeout";
                     break;
                 }
             } else if (sslErr == SSL_ERROR_WANT_WRITE) {
                 if (!waitSocketReady(fd, true, 15000, &m_cancelRequested)) {
-                    errMsg = m_cancelRequested ? "Cancelled" : "SSL handshake timeout";
+                    errMsg = isCancelled() ? "Cancelled" : "SSL handshake timeout";
                     break;
                 }
             } else {
@@ -534,26 +636,26 @@ void TlsHttpWorker::run()
         req.append("Host: ");
         req.append(hostHeader);
         req.append("\r\nUser-Agent: ");
-        req.append(m_userAgent.toUtf8());
+        req.append(sanitizeHeaderValue(m_userAgent).toUtf8());
         req.append("\r\n");
         if (!m_acceptHeader.isEmpty()) {
             req.append("Accept: ");
-            req.append(m_acceptHeader.toUtf8());
+            req.append(sanitizeHeaderValue(m_acceptHeader).toUtf8());
             req.append("\r\n");
         }
-        bool sameHostAsInitial = (host.compare(initialHost, Qt::CaseInsensitive) == 0);
+        bool sameOriginAsInitial = (host.compare(initialHost, Qt::CaseInsensitive) == 0 && port == initialPort);
         for (int h = 0; h < m_extraHeaders.size(); ++h) {
             const QString &hName = m_extraHeaders.at(h).first;
+            if (!isValidHeaderName(hName)) continue;
             QString hLow = hName.toLower();
             if (hLow == "host" || hLow == "user-agent" || hLow == "accept" ||
                 hLow == "content-length" || hLow == "content-type" || hLow == "connection") {
                 continue;
             }
-            if (hLow == "authorization" && !sameHostAsInitial) {
+            if ((hLow == "authorization" || hLow == "cookie") && !sameOriginAsInitial) {
                 continue;
             }
-            QString cleanVal = m_extraHeaders.at(h).second;
-            cleanVal.remove('\r').remove('\n');
+            QString cleanVal = sanitizeHeaderValue(m_extraHeaders.at(h).second);
             req.append(hName.toUtf8());
             req.append(": ");
             req.append(cleanVal.toUtf8());
@@ -562,7 +664,7 @@ void TlsHttpWorker::run()
         if (!reqBody.isEmpty() || method == "POST") {
             if (!m_contentTypeHeader.isEmpty()) {
                 req.append("Content-Type: ");
-                req.append(m_contentTypeHeader.toUtf8());
+                req.append(sanitizeHeaderValue(m_contentTypeHeader).toUtf8());
                 req.append("\r\n");
             }
             req.append("Content-Length: ");
@@ -703,16 +805,21 @@ void TlsHttpWorker::run()
         if (isChunked) {
             QByteArray chunkBuf = bodyLeftover;
             bool doneChunks = false;
-            while (!doneChunks && !m_cancelRequested) {
+            while (!doneChunks && !isCancelled()) {
                 int lineEnd = chunkBuf.indexOf("\r\n");
                 while (lineEnd < 0) {
+                    if (chunkBuf.size() > 4096) {
+                        errMsg = "Malformed HTTP chunk header";
+                        transferOk = false;
+                        break;
+                    }
                     int n = sslReadChunk(ssl, fd, ioBuf, sizeof(ioBuf), &m_cancelRequested, errMsg);
                     if (n < 0) { transferOk = false; break; }
                     if (n == 0) { errMsg = "Unexpected EOF in chunked stream"; transferOk = false; break; }
                     chunkBuf.append(ioBuf, n);
                     lineEnd = chunkBuf.indexOf("\r\n");
                 }
-                if (!transferOk || m_cancelRequested) break;
+                if (!transferOk || isCancelled()) break;
 
                 QByteArray sizeLine = chunkBuf.left(lineEnd);
                 int semi = sizeLine.indexOf(';');
@@ -733,7 +840,7 @@ void TlsHttpWorker::run()
                 }
 
                 qint64 remaining = chunkSize;
-                while (remaining > 0 && !m_cancelRequested) {
+                while (remaining > 0 && !isCancelled()) {
                     if (chunkBuf.isEmpty()) {
                         int n = sslReadChunk(ssl, fd, ioBuf, sizeof(ioBuf), &m_cancelRequested, errMsg);
                         if (n < 0) { transferOk = false; break; }
@@ -769,15 +876,15 @@ void TlsHttpWorker::run()
                         emit progressChanged(bytesReceived, -1);
                     }
                 }
-                if (!transferOk || m_cancelRequested) break;
+                if (!transferOk || isCancelled()) break;
 
-                while (chunkBuf.size() < 2 && !m_cancelRequested) {
+                while (chunkBuf.size() < 2 && !isCancelled()) {
                     int n = sslReadChunk(ssl, fd, ioBuf, sizeof(ioBuf), &m_cancelRequested, errMsg);
                     if (n < 0) { transferOk = false; break; }
                     if (n == 0) { errMsg = "Unexpected EOF reading chunk terminator"; transferOk = false; break; }
                     chunkBuf.append(ioBuf, n);
                 }
-                if (!transferOk || m_cancelRequested) break;
+                if (!transferOk || isCancelled()) break;
                 if (chunkBuf.at(0) != '\r' || chunkBuf.at(1) != '\n') {
                     errMsg = "Malformed HTTP chunk terminator";
                     transferOk = false;
@@ -807,7 +914,7 @@ void TlsHttpWorker::run()
                 }
             }
 
-            while (transferOk && !m_cancelRequested) {
+            while (transferOk && !isCancelled()) {
                 if (contentLength >= 0 && bytesReceived >= contentLength) {
                     break;
                 }
@@ -858,7 +965,7 @@ void TlsHttpWorker::run()
         if (writeToFile) {
             outFile.flush();
             outFile.close();
-            if (!transferOk || m_cancelRequested) {
+            if (!transferOk || isCancelled()) {
                 QFile::remove(m_outputFilePath);
             }
         }
@@ -868,7 +975,7 @@ void TlsHttpWorker::run()
         SSL_CTX_free(ctx);
         ::close(fd);
 
-        if (m_cancelRequested) {
+        if (isCancelled()) {
             emit requestFinished(false, httpStatus, QByteArray(), "Cancelled");
             return;
         }
